@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viviendum referencias visuales</title>
+<meta name="claude:search" content="Tablero de referencias visuales para un simulador de vivienda. Ocho direcciones de arte, cada una con una muestra dibujada, para qué sirve, sus riesgos y enlaces a juegos y webs de referencia. Se marcan las favoritas y se copia la elección. Parecido a un moodboard o una carta de estilos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1626);--ink:light-dark(#141a24,#eef2f8);--soft:light-dark(#5a6475,#a9b4c6);
+--blue:light-dark(#1f4fa0,#2c5fb8);--blue2:light-dark(#e8eef9,#16233b);--terra:#d9542b;--ochre:#e3a33b;--cal:light-dark(#f4f1ea,#1a2335);--line:light-dark(#dfe4ec,#25324a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.05;margin:0}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--blue);color:#fff}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(34px,5vw,52px);font-weight:800}
+.hero p{max-width:60ch;color:#dbe5f7;font-size:17px}
+.hero svg{width:100%;height:auto;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.chips span{background:rgba(255,255,255,.14);padding:6px 12px;border-radius:999px;font-size:14px}
+nav.scroll{display:flex;gap:6px;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+nav.scroll a{flex:none;text-decoration:none;font-size:14px;padding:8px 12px;border-radius:8px;background:var(--blue2)}
+.scroll{overflow-x:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:22px}
+.card{border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;background:var(--bg)}
+.card svg{display:block;width:100%;height:auto;background:var(--cal)}
+.card .in{padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px;flex:1}
+.card h3{font-size:22px;font-weight:800}
+.card .tag{font-size:14px;color:var(--soft)}
+.card dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:15px}
+.card dt{font-weight:600}
+.card dd{margin:0}
+.refs{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:6px}
+.refs a{font-size:14px;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:5px 11px}
+.refs a:hover,.refs a:focus-visible{border-color:var(--terra)}
+.pick{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;cursor:pointer}
+.pick input{width:22px;height:22px;accent-color:var(--terra)}
+.card.on{border-color:var(--terra);box-shadow:0 0 0 2px var(--terra)}
+h2{font-size:clamp(28px,3.4vw,40px);font-weight:800;margin-bottom:10px}
+.lead{color:var(--soft);max-width:70ch;margin:0 0 24px}
+.bars{display:grid;gap:14px}
+.row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:12px;align-items:center}
+.row .lab{font-weight:600;font-size:15px}
+.meters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.m{height:26px;background:var(--blue2);border-radius:5px;position:relative;overflow:hidden}
+.m i{position:absolute;inset:0 auto 0 0;background:var(--blue);border-radius:5px}
+.m.hot i{background:var(--terra)}
+.legend{display:grid;grid-template-columns:minmax(0,13em) repeat(4,minmax(0,1fr));gap:6px 12px;font-size:13px;color:var(--soft);margin-bottom:6px}
+.legend span:first-child{grid-column:1}
+.reco{background:var(--cal)}
+.reco .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px}
+.reco .box{background:var(--bg);border-radius:14px;padding:18px;border:1px solid var(--line)}
+.reco .box b{color:var(--terra)}
+.sel{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:24px}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--terra);color:#fff;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--ochre);outline-offset:2px}
+#out{font-size:15px;color:var(--soft)}
+footer{font-size:14px;color:var(--soft)}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.row,.legend{grid-template-columns:minmax(0,1fr)}.legend span:first-child{display:none}}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:p 2.4s ease-in-out infinite}@keyframes p{50%{opacity:.35}}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <h1>Viviendum: ocho caminos visuales</h1>
+   <p>Cada tarjeta trae una muestra dibujada aquí mismo, con el tema del juego, y enlaces a juegos y webs reales para verlo en movimiento. Marca las que te gusten (pueden ser dos: una para el mapa y otra para la ilustración) y copia la elección.</p>
+   <div class="chips"><span>Mapa de datos</span><span>Diorama</span><span>Edificio en corte</span><span>Panel de políticas</span><span>Propagación</span><span>Pixel art</span><span>Explicativo plano</span><span>Prensa</span></div>
+  </div>
+  <svg viewBox="0 0 520 330" role="img" aria-label="Edificio de viviendas en corte con hogares en cada piso">
+   <rect x="0" y="292" width="520" height="38" fill="#173d7d"/>
+   <polygon points="70,92 260,22 450,92" fill="#d9542b"/><polygon points="260,22 450,92 260,92" fill="#b8431f"/>
+   <rect x="80" y="92" width="360" height="200" fill="#f4f1ea"/>
+   <g stroke="#173d7d" stroke-width="3" fill="none"><rect x="80" y="92" width="360" height="200"/><line x1="80" y1="142" x2="440" y2="142"/><line x1="80" y1="192" x2="440" y2="192"/><line x1="80" y1="242" x2="440" y2="242"/><line x1="200" y1="92" x2="200" y2="292"/><line x1="320" y1="92" x2="320" y2="292"/></g>
+   <g font-family="Inter,sans-serif" font-size="12" fill="#173d7d">
+    <rect x="92" y="108" width="34" height="24" fill="#e3a33b"/><circle cx="150" cy="118" r="7" fill="#173d7d"/><rect x="144" y="125" width="12" height="15" fill="#173d7d"/><text x="92" y="104">Lucía, 27</text>
+    <rect x="212" y="100" width="96" height="34" fill="#dbe5f7"/><text x="216" y="122">piso turístico</text>
+    <circle cx="350" cy="116" r="7" fill="#d9542b"/><rect x="344" y="123" width="12" height="17" fill="#d9542b"/><circle cx="372" cy="120" r="5" fill="#d9542b"/><rect x="368" y="125" width="9" height="15" fill="#d9542b"/><text x="388" y="122">familia</text>
+    <rect x="92" y="156" width="96" height="30" fill="#c9cfd8"/><text x="104" y="175">vacía</text>
+    <circle cx="240" cy="166" r="7" fill="#173d7d"/><rect x="234" y="173" width="12" height="17" fill="#173d7d"/><text x="254" y="176">jubilado</text>
+    <rect x="330" y="150" width="100" height="36" fill="#f6d9cd"/><text x="338" y="172">en venta</text>
+    <circle cx="120" cy="216" r="7" fill="#d9542b"/><rect x="114" y="223" width="12" height="17" fill="#d9542b"/><circle cx="146" cy="216" r="7" fill="#173d7d"/><rect x="140" y="223" width="12" height="17" fill="#173d7d"/><text x="158" y="214">compartido</text>
+    <rect x="212" y="202" width="96" height="34" fill="#e3a33b" opacity=".5"/><text x="222" y="224">alquiler social</text>
+    <text x="332" y="224">casero (2 pisos)</text>
+    <rect x="80" y="242" width="360" height="50" fill="#e8eef9"/><text x="96" y="272">bajo comercial → ¿vivienda?</text>
+   </g>
+   <g fill="#fff" font-family="Archivo,sans-serif" font-weight="800"><text x="460" y="120" font-size="15">+9 %</text><text x="460" y="138" font-size="11" font-weight="400">alquiler</text></g>
+  </svg>
+ </div>
+</header>
+
+<nav class="scroll" aria-label="Secciones"><a href="#caminos">Caminos</a><a href="#comparar">Comparar</a><a href="#recomendacion">Recomendación</a><a href="#elegir">Tu elección</a></nav>
+
+<section class="band" id="caminos">
+ <div class="wrap">
+  <h2>Los ocho caminos</h2>
+  <p class="lead">«Generable en local» quiere decir si ComfyUI en tu máquina puede producir ese arte con un estilo coherente. Los elementos que llevan datos (mapa, gráficas, cifras) se dibujan siempre con código, nunca con IA.</p>
+  <div class="grid" id="cards"></div>
+ </div>
+</section>
+
+<section class="band" id="comparar" style="background:var(--blue2)">
+ <div class="wrap">
+  <h2>Cómo se comparan</h2>
+  <p class="lead">Valoración mía de 1 a 5. El naranja marca dónde el camino destaca.</p>
+  <div class="legend"><span></span><span>Viralidad</span><span>Credibilidad</span><span>Coste de producir (5 = barato)</span><span>Generable en local</span></div>
+  <div class="bars" id="bars"></div>
+ </div>
+</section>
+
+<section class="band reco" id="recomendacion">
+ <div class="wrap">
+  <h2>Mi recomendación: dos capas que no compiten</h2>
+  <p class="lead">El mapa da la credibilidad y el edificio en corte da la emoción. Juntas cubren la propuesta «obra de arte numérica» y la propuesta «viral».</p>
+  <div class="cols">
+   <div class="box"><h3>Capa de datos</h3><p><b>Mapa editorial</b> (camino 1), con la lógica de causas del <b>panel de políticas</b> (camino 4) en el modo experto. Todo vectorial y con código: lo que se ve es exactamente lo que calcula el modelo.</p></div>
+   <div class="box"><h3>Capa humana</h3><p><b>Edificio en corte</b> (camino 3): cada zona tiene su bloque de pisos, y los hogares protagonistas viven en él. Es reconocible para cualquier español (13, Rue del Percebe) y queda perfecto en vertical para Reels.</p></div>
+   <div class="box"><h3>Lo que dejaría fuera</h3><p>El <b>diorama 3D</b> es precioso pero caro de producir y pesado en móvil. El <b>pixel art</b> no casa con un juego que quiere parecer riguroso. La <b>prensa</b> sirve como recurso (titulares), no como estilo general.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="elegir">
+ <div class="wrap">
+  <h2>Tu elección</h2>
+  <p class="lead">Marca en las tarjetas los caminos que te gusten. El botón copia un texto listo para pegarme en el chat.</p>
+  <div class="sel"><button id="copy" type="button">Copiar mi elección</button><span id="out" aria-live="polite">Nada marcado todavía.</span></div>
+ </div>
+</section>
+
+<footer class="band"><div class="wrap">Muestras dibujadas para esta página; los enlaces llevan a los juegos y webs originales, de sus respectivos autores. Valoraciones orientativas.</div></footer>
+
+<script>
+{
+const C={b:'#1f4fa0',d:'#173d7d',t:'#d9542b',o:'#e3a33b',c:'#f4f1ea',p:'#dbe5f7',g:'#c9cfd8'};
+const hexes=()=>{let s='';const cols=11,rows=7;const keep=(q,r)=>!((r===0&&(q<2||q>8))||(r===6&&(q<1||q>7))||(q===10&&r>3)||(q===0&&r>4));
+for(let r=0;r<rows;r++)for(let q=0;q<cols;q++){if(!keep(q,r))continue;const x=40+q*24+(r%2)*12,y=34+r*21;const v=((q*7+r*13)%10)/10;const hot=(q===5&&r===3);
+const col=hot?C.t:v>.7?C.b:v>.4?'#5b82c4':'#a9c0e6';s+=`<polygon points="${[0,1,2,3,4,5].map(i=>{const a=Math.PI/3*i+Math.PI/6;return (x+12*Math.cos(a)).toFixed(1)+','+(y+12*Math.sin(a)).toFixed(1)}).join(' ')}" fill="${col}" stroke="#fff" stroke-width="1.5"/>`}
+return s+`<text x="167" y="122" font-size="11" font-family="Archivo" font-weight="800" fill="${C.t}" text-anchor="middle">+9 %</text><text x="12" y="186" font-size="11" font-family="Inter" fill="#5a6475">Cartograma de provincias (esquema)</text><g transform="translate(232,150)"><rect width="76" height="34" rx="4" fill="#fff" stroke="#dfe4ec"/><text x="8" y="14" font-size="10" font-family="Inter" fill="#141a24">Esfuerzo &lt;35</text><text x="8" y="28" font-size="13" font-family="Archivo" font-weight="800" fill="${C.t}">41 %</text></g>`};
+const iso=()=>{let s=`<rect width="320" height="200" fill="#bfe0f2"/><polygon points="160,60 300,130 160,200 20,130" fill="#9cc77a"/>`;
+const b=(x,y,h,roof)=>`<polygon points="${x},${y} ${x+22},${y+11} ${x+22},${y+11+h} ${x},${y+h}" fill="#e9e4da"/><polygon points="${x+22},${y+11} ${x+44},${y} ${x+44},${y+h} ${x+22},${y+11+h}" fill="#cfc8bb"/><polygon points="${x},${y} ${x+22},${y-11} ${x+44},${y} ${x+22},${y+11}" fill="${roof}"/>`;
+[[90,96,26,C.t],[136,80,40,'#b8431f'],[182,96,22,C.t],[112,118,18,C.o],[158,112,30,C.t],[204,120,16,'#b8431f'],[70,124,14,C.t]].forEach(a=>s+=b(...a));
+return s+`<circle cx="250" cy="150" r="9" fill="#5f9a4b"/><circle cx="60" cy="150" r="8" fill="#5f9a4b"/>`};
+const cut=()=>`<polygon points="70,40 160,8 250,40" fill="${C.t}"/><rect x="78" y="40" width="164" height="150" fill="#fff" stroke="${C.d}" stroke-width="2.5"/><g stroke="${C.d}" stroke-width="2"><line x1="78" y1="90" x2="242" y2="90"/><line x1="78" y1="140" x2="242" y2="140"/><line x1="160" y1="40" x2="160" y2="190"/></g><g font-family="Inter" font-size="9" fill="${C.d}"><circle cx="100" cy="62" r="6" fill="${C.d}"/><rect x="95" y="68" width="10" height="16" fill="${C.d}"/><rect x="114" y="66" width="32" height="18" fill="${C.o}"/><text x="84" y="52">estudiante</text><rect x="168" y="48" width="66" height="36" fill="${C.p}"/><text x="174" y="70">turístico</text><circle cx="98" cy="112" r="6" fill="${C.t}"/><rect x="93" y="118" width="10" height="16" fill="${C.t}"/><circle cx="118" cy="114" r="5" fill="${C.t}"/><rect x="114" y="119" width="8" height="15" fill="${C.t}"/><text x="128" y="128">familia</text><rect x="168" y="98" width="66" height="36" fill="${C.g}"/><text x="184" y="120">vacía</text><circle cx="100" cy="162" r="6" fill="${C.d}"/><rect x="95" y="168" width="10" height="16" fill="${C.d}"/><text x="112" y="172">jubilada</text><rect x="168" y="148" width="66" height="36" fill="#f6d9cd"/><text x="178" y="170">en venta</text></g><text x="258" y="70" font-family="Archivo" font-weight="800" font-size="16" fill="${C.t}">+9 %</text><text x="258" y="84" font-family="Inter" font-size="9" fill="#5a6475">alquiler</text>`;
+const net=()=>{const n=[[60,60,'Tope de alquiler',C.t],[160,40,'Oferta',C.b],[260,70,'Temporada',C.b],[110,140,'Precio',C.d],[220,150,'Esfuerzo jóvenes',C.o]];
+const e=[[0,1],[0,2],[1,3],[2,3],[3,4],[0,4]];let s=`<rect width="320" height="200" fill="#16233b"/>`;
+e.forEach(([a,b],i)=>s+=`<line x1="${n[a][0]}" y1="${n[a][1]}" x2="${n[b][0]}" y2="${n[b][1]}" stroke="${i%2?'#e3a33b':'#7aa2e3'}" stroke-width="${2+i%3}" opacity=".85"/>`);
+n.forEach(([x,y,l,c])=>s+=`<circle cx="${x}" cy="${y}" r="17" fill="${c}" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y+31}" text-anchor="middle" font-family="Inter" font-size="10" fill="#eef2f8">${l}</text>`);return s};
+const spread=()=>{let s=`<rect width="320" height="200" fill="#0b1220"/><path d="M40 70 Q90 30 170 40 T290 60 Q300 110 260 150 T150 170 Q80 165 50 130 Z" fill="#1c2a44" stroke="#2c3e60"/>`;
+const pts=[[160,100,16],[120,80,9],[200,70,8],[230,120,10],[95,125,7],[180,140,6],[140,60,5],[250,90,6],[70,95,5]];
+pts.forEach(([x,y,r],i)=>s+=`<circle cx="${x}" cy="${y}" r="${r*1.9}" fill="${C.t}" opacity=".18"/><circle class="${i<3?'pulse':''}" cx="${x}" cy="${y}" r="${r/2.2}" fill="#ff7a4d"/>`);
+return s+`<text x="16" y="24" font-family="Archivo" font-weight="800" font-size="13" fill="#ff7a4d">Pisos turísticos: 312.000</text><text x="16" y="186" font-family="Inter" font-size="10" fill="#a9b4c6">año 4 · trimestre 2</text>`};
+const pix=()=>{let s=`<rect width="320" height="200" fill="#6fb04f"/>`;const P=8;const g=['#d9542b','#b8431f','#e3a33b','#f4f1ea','#8d8d8d'];
+for(let i=0;i<14;i++){const x=24+(i%7)*40,y=30+Math.floor(i/7)*80,h=3+((i*5)%5);for(let k=0;k<h;k++)for(let j=0;j<3;j++)s+=`<rect x="${x+j*P}" y="${y+50-k*P}" width="${P}" height="${P}" fill="${k===h-1?g[i%2]:j===1&&k%2?'#3a6ea5':g[3]}" stroke="#333" stroke-width=".5"/>`}
+return s+`<rect x="0" y="92" width="320" height="16" fill="#555"/><g fill="#fff">${[0,1,2,3,4,5,6,7].map(i=>`<rect x="${10+i*40}" y="99" width="16" height="3"/>`).join('')}</g><rect x="214" y="6" width="100" height="18" fill="#000"/><text x="220" y="19" font-family="monospace" font-size="11" fill="#7CFC00">€ 1.240.000</text>`};
+const flat=()=>`<rect width="320" height="200" fill="#ffd9a8"/><circle cx="260" cy="44" r="22" fill="#fff3d6"/><rect x="34" y="96" width="70" height="80" rx="6" fill="${C.b}"/><rect x="118" y="70" width="70" height="106" rx="6" fill="${C.t}"/><rect x="202" y="110" width="70" height="66" rx="6" fill="${C.o}"/><g fill="#141a24"><circle cx="69" cy="80" r="10"/><circle cx="153" cy="54" r="10"/><circle cx="237" cy="94" r="10"/></g><g fill="#fff" font-family="Archivo" font-weight="800" font-size="12" text-anchor="middle"><text x="69" y="140">32 %</text><text x="153" y="128">58 %</text><text x="237" y="148">21 %</text></g><text x="160" y="194" text-anchor="middle" font-family="Inter" font-size="10" fill="#5a3b1a">¿Qué parte del sueldo se va en el alquiler?</text>`;
+const press=()=>`<rect width="320" height="200" fill="#f1ece0"/><rect x="18" y="12" width="284" height="178" fill="#fbf8f1" stroke="#2a2a2a"/><text x="160" y="40" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="22" fill="#2a2a2a">EL DIARIO</text><line x1="30" y1="48" x2="290" y2="48" stroke="#2a2a2a" stroke-width="2"/><text x="30" y="72" font-family="Archivo" font-weight="800" font-size="15" fill="#2a2a2a">El tope frena el alquiler…</text><text x="30" y="90" font-family="Archivo" font-weight="800" font-size="15" fill="${C.t}">y la oferta cae un 18 %</text><g fill="#c9c2b2">${[0,1,2,3,4].map(i=>`<rect x="30" y="${104+i*12}" width="${150-(i%2)*30}" height="6"/>`).join('')}</g><rect x="196" y="100" width="94" height="72" fill="#d7cfbd"/><text x="243" y="140" text-anchor="middle" font-family="Inter" font-size="9" fill="#5a5245">foto generada</text><rect x="30" y="170" width="84" height="12" fill="${C.t}"/><text x="72" y="179" text-anchor="middle" font-family="Inter" font-size="8" fill="#fff">ELEGIR POLÍTICA</text>`;
+
+const D=[
+{id:'mapa',n:'Mapa editorial de datos',tag:'Estilo FT, NYT, The Pudding',svg:hexes,good:'Credibilidad máxima. El dato es la imagen. Comparable entre países.',risk:'Frío si va solo; necesita una capa humana.',ai:'No aplica: es código (deck.gl, MapLibre).',refs:[['The Pudding','https://pudding.cool/'],['NYT: alquilar o comprar','https://www.nytimes.com/interactive/2014/upshot/buy-rent-calculator.html'],['deck.gl, ejemplos','https://deck.gl/examples'],['Kepler.gl','https://kepler.gl/'],['Our World in Data','https://ourworldindata.org/']],s:[3,5,4,1]},
+{id:'diorama',n:'Diorama isométrico',tag:'Townscaper, Islanders, Mini Motorways',svg:iso,good:'Encanto inmediato. Tejados de teja, cal y pino: España sin decir España.',risk:'Producir arquetipos 3D coherentes es caro; pesa en móvil.',ai:'Parcial: sirve para concept art, no para el juego.',refs:[['Townscaper','https://store.steampowered.com/app/1291340/'],['ISLANDERS','https://store.steampowered.com/app/1046030/'],['Mini Motorways','https://dinopoloclub.com/games/mini-motorways/'],['Pocket City 2','https://www.pocketcitygame.com/']],s:[5,3,2,2]},
+{id:'corte',n:'Edificio en corte',tag:'13, Rue del Percebe; Project Highrise; Tiny Tower',svg:cut,good:'Cada piso es un hogar con historia. Nostalgia española directa. Vertical 9:16 perfecto.',risk:'Hay que cuidar no caricaturizar a grupos sociales.',ai:'Sí: retratos y viñetas con un LoRA de estilo.',refs:[['13, Rue del Percebe','https://es.wikipedia.org/wiki/13,_Rue_del_Percebe'],['Project Highrise','https://store.steampowered.com/app/423580/'],['Tiny Tower (NimbleBit)','https://www.nimblebit.com/'],['Fallout Shelter','https://fallout.bethesda.net/en/games/fallout-shelter']],s:[5,4,3,5]},
+{id:'panel',n:'Panel de políticas',tag:'Democracy 4, Victoria 3, Debt Fixer',svg:net,good:'Enseña el porqué: palancas, efectos y grupos conectados. Ideal para el modo experto.',risk:'Intimida al jugador casual si es la primera pantalla.',ai:'Solo iconos.',refs:[['Democracy 4','https://store.steampowered.com/app/1410710/'],['Victoria 3','https://store.steampowered.com/app/529340/'],['CRFB Debt Fixer','https://www.crfb.org/debtfixer']],s:[3,5,4,2]},
+{id:'propagacion',n:'Mapa de propagación',tag:'Plague Inc, Frostpunk, Mini Metro',svg:spread,good:'Drama visual: ves la tensión extenderse por el mapa. Timelapses muy compartibles.',risk:'El tono de amenaza puede leerse como alarmismo político.',ai:'No aplica: es código.',refs:[['Plague Inc','https://www.ndemiccreations.com/en/22-plague-inc'],['Frostpunk','https://store.steampowered.com/app/323190/'],['Mini Metro','https://dinopoloclub.com/games/mini-metro/']],s:[5,3,4,1]},
+{id:'pixel',n:'Pixel art retro',tag:'SimCity 2000, eBoy',svg:pix,good:'Nostalgia gamer y producción barata.',risk:'Se lee como juguete; resta rigor a las cifras.',ai:'Regular: la IA falla con la rejilla de píxel.',refs:[['SimCity 2000','https://en.wikipedia.org/wiki/SimCity_2000'],['eBoy','https://hello.eboy.com/'],['Workers & Resources','https://store.steampowered.com/app/784150/']],s:[4,2,4,2]},
+{id:'plano',n:'Explicativo plano',tag:'Nicky Case, Kurzgesagt, explorables',svg:flat,good:'Explica el mecanismo mientras juegas. Ligero y accesible.',risk:'Muy visto; hay que darle carácter propio.',ai:'Sí, con buen control de paleta.',refs:[['Parable of the Polygons','https://ncase.me/polygons/'],['The Evolution of Trust','https://ncase.me/trust/'],['Kurzgesagt','https://kurzgesagt.org/'],['Explorable Explanations','https://explorabl.es/']],s:[4,4,4,4]},
+{id:'prensa',n:'Prensa y decisiones',tag:'Suzerain, Papers Please, Reigns',svg:press,good:'Titulares generados por la simulación: feedback narrativo y capturas compartibles.',risk:'Como estilo único cansa; mejor como recurso.',ai:'Sí: fotos de portada ficticias.',refs:[['Suzerain','https://store.steampowered.com/app/1207650/'],['Papers, Please','https://store.steampowered.com/app/239030/'],['Reigns','https://store.steampowered.com/app/474750/'],['Universal Paperclips','https://www.decisionproblem.com/paperclips/']],s:[4,3,4,4]}
+];
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let picked=[];try{picked=JSON.parse(localStorage.getItem('viviendum-refs-v1')||'[]')}catch(e){picked=[]}
+const cards=document.getElementById('cards');
+cards.innerHTML=D.map((d,i)=>`<article class="card${picked.includes(d.id)?' on':''}" id="c-${d.id}"><svg viewBox="0 0 320 200" role="img" aria-label="Muestra: ${esc(d.n)}">${d.svg()}</svg><div class="in"><h3>${i+1}. ${esc(d.n)}</h3><div class="tag">${esc(d.tag)}</div><dl><dt>Aporta</dt><dd>${esc(d.good)}</dd><dt>Riesgo</dt><dd>${esc(d.risk)}</dd><dt>En local</dt><dd>${esc(d.ai)}</dd></dl><div class="refs">${d.refs.map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}</div><label class="pick"><input type="checkbox" id="pk-${d.id}" data-id="${d.id}"${picked.includes(d.id)?' checked':''}> Me gusta</label></div></article>`).join('');
+document.getElementById('bars').innerHTML=D.map((d,i)=>`<div class="row"><div class="lab">${i+1}. ${esc(d.n)}</div><div class="meters">${d.s.map(v=>`<div class="m${v===5?' hot':''}" title="${v} de 5"><i style="width:${v*20}%"></i></div>`).join('')}</div></div>`).join('');
+const out=document.getElementById('out');
+const txt=()=>picked.length?'Viviendum, referencias elegidas: '+picked.map(id=>{const i=D.findIndex(d=>d.id===id);return (i+1)+'. '+D[i].n}).join('; '):'';
+const show=()=>{out.textContent=picked.length?txt():'Nada marcado todavía.'};show();
+cards.addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;picked=e.target.checked?[...new Set([...picked,id])]:picked.filter(x=>x!==id);document.getElementById('c-'+id).classList.toggle('on',e.target.checked);try{localStorage.setItem('viviendum-refs-v1',JSON.stringify(picked))}catch(err){}show()});
+document.getElementById('copy').addEventListener('click',async()=>{if(!picked.length){out.textContent='Marca al menos un camino.';return}try{await navigator.clipboard.writeText(txt());out.textContent='Copiado. Pégalo en el chat.'}catch(err){out.textContent=txt()+' (cópialo a mano)'}});
+}
+</script>
+</body>
+</html>
