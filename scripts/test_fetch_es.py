@@ -7,6 +7,7 @@ import sys
 import threading
 import unittest
 import urllib.request
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -76,6 +77,58 @@ class Redirects(unittest.TestCase):
                 f._OPENER.open(req, timeout=5)
         finally:
             srv.shutdown()
+            srv.server_close()
+
+
+class FileSources(unittest.TestCase):
+    def test_new_official_hosts_allowed_lookalikes_not(self):
+        for ok in ["https://www.ine.es/jaxi/files/tpx/es/csv_bdsc/59531.csv",
+                   "https://cdn.mivau.gob.es/a.xlsx", "https://cdn.transportes.gob.es/b.xls"]:
+            self.assertEqual(f.check_url(ok), ok)
+        for bad in ["https://ine.es.evil.example/x", "https://cdn.mivau.gob.es.evil.example/x",
+                    "https://mivau.gob.es/x", "http://www.ine.es/x"]:
+            with self.subTest(bad=bad), self.assertRaises(f.FetchError):
+                f.check_url(bad)
+
+    def test_plan_file_entry(self):
+        url, name, limit = f.plan_source({"key": "census_use", "kind": "file", "format": "csv",
+                                          "url": "https://www.ine.es/jaxi/files/tpx/es/csv_bdsc/59531.csv"})
+        self.assertEqual(name, "census_use.csv")
+        self.assertEqual(limit, f.MAX_BYTES)
+        _, name, limit = f.plan_source({"key": "serpavi", "kind": "file", "format": "xlsx", "max_mb": 100,
+                                        "url": "https://cdn.mivau.gob.es/x.xlsx"})
+        self.assertEqual((name, limit), ("serpavi.xlsx", 100 * 1024 * 1024))
+        _, name, _ = f.plan_source({"key": "pop", "table": 56940, "nult": 8})
+        self.assertEqual(name, "pop.json")
+
+    def test_plan_rejects_bad_file_entries(self):
+        base = {"key": "k", "kind": "file", "format": "csv", "url": "https://www.ine.es/x.csv"}
+        for bad in [{"format": "exe"}, {"format": None}, {"max_mb": 10_000}, {"max_mb": "50"}, {"max_mb": True},
+                    {"url": "https://evil.example/x.csv"}, {"url": 5}, {"kind": "shell"}]:
+            with self.subTest(bad=bad), self.assertRaises(f.FetchError):
+                f.plan_source({**base, **bad})
+
+    def test_validate_csv(self):
+        self.assertEqual(f.validate_file("\ufeffa;b;Total\nx;y;1\nx;z;2\n".encode("utf-8"), "csv"), 2)
+        for bad in [b"<!DOCTYPE html><html>404</html>", b"<html><style>p{a:b;}</style>\n<p>404</p>\n", b"", b"a;b\n", b"\xff\xfe\x00garbage;\n1;2\n"]:
+            with self.subTest(bad=bad[:12]), self.assertRaises(f.FetchError):
+                f.validate_file(bad, "csv")
+
+    def test_validate_xls_and_xlsx_by_magic_and_structure(self):
+        ole = bytes.fromhex("D0CF11E0A1B11AE1") + b"\x00" * 504
+        self.assertEqual(f.validate_file(ole, "xls"), 0)
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("[Content_Types].xml", "<x/>")
+            z.writestr("xl/workbook.xml", "<x/>")
+        self.assertEqual(f.validate_file(buf.getvalue(), "xlsx"), 0)
+        notbook = io.BytesIO()
+        with zipfile.ZipFile(notbook, "w") as z:
+            z.writestr("evil.txt", "x")
+        for data, fmt in [(b"<html>503</html>", "xls"), (ole, "xlsx"), (b"PK\x03\x04broken", "xlsx"),
+                          (notbook.getvalue(), "xlsx"), (ole, "pdf")]:
+            with self.subTest(fmt=fmt, head=data[:6]), self.assertRaises(f.FetchError):
+                f.validate_file(data, fmt)
 
 
 if __name__ == "__main__":

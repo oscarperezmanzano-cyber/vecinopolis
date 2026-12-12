@@ -4,3 +4,4 @@ web/dist/
 scratch/
 data/raw/
 __pycache__/
+.venv/

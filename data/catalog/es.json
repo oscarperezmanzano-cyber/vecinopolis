@@ -1,21 +1,171 @@
 {
   "pack": "es",
-  "note": "Open data sources for the Spain pack. Each entry says what the model uses it for. Ids are INE Tempus table ids, discovered with the TABLAS_OPERACION endpoint on 2026-12-12.",
-  "license_note": "INE data are reusable with attribution (Aviso legal INE, reuse under Law 37/2007). Raw downloads are not committed.",
+  "note": "Open data sources for the Spain pack. Each entry says what the model uses it for. Tempus entries are INE table ids (TABLAS_OPERACION, 2026-12-12); file entries are official CSV/XLS/XLSX downloads located on the publishers' result pages the same day.",
+  "license_note": "INE and MIVAU data are reusable with attribution (Law 37/2007 on the reuse of public sector information). Raw downloads are not committed.",
   "sources": [
-    {"key": "population_age", "publisher": "INE", "operation": "ECP", "table": 56940, "nult": 8, "use": "Households and cohorts: resident population by province, sex and single year of age."},
-    {"key": "households_size", "publisher": "INE", "operation": "ECP", "table": 60133, "nult": 8, "use": "Number of households per province (by size) to turn population into household cohorts."},
-    {"key": "migration_balance", "publisher": "INE", "operation": "EMCR", "table": 69764, "nult": 5, "use": "Internal and international migration balances by province and age group: migration calibration."},
-    {"key": "rent_index_province", "publisher": "INE", "operation": "IPVA", "table": 59058, "nult": 15, "use": "Rental price index by province (from tax data): rent levels and growth."},
-    {"key": "price_index_ccaa", "publisher": "INE", "operation": "IPV", "table": 80270, "nult": 80, "use": "Quarterly house price index by region since 2007: price calibration and backtest."},
-    {"key": "tourist_dwellings", "publisher": "INE", "operation": "VTE", "table": 39364, "nult": 12, "use": "Tourist dwellings and beds by province: STR stock."},
-    {"key": "tourist_share", "publisher": "INE", "operation": "VTE", "table": 46141, "nult": 12, "use": "Tourist dwellings as share of all dwellings by province: implied total stock check."}
+    {
+      "key": "population_age",
+      "publisher": "INE",
+      "operation": "ECP",
+      "table": 56940,
+      "nult": 8,
+      "use": "Households and cohorts: resident population by province, sex and single year of age."
+    },
+    {
+      "key": "households_size",
+      "publisher": "INE",
+      "operation": "ECP",
+      "table": 60133,
+      "nult": 8,
+      "use": "Number of households per province (by size) to turn population into household cohorts."
+    },
+    {
+      "key": "migration_balance",
+      "publisher": "INE",
+      "operation": "EMCR",
+      "table": 69764,
+      "nult": 5,
+      "use": "Internal and international migration balances by province and age group: migration calibration."
+    },
+    {
+      "key": "rent_index_province",
+      "publisher": "INE",
+      "operation": "IPVA",
+      "table": 59058,
+      "nult": 15,
+      "use": "Rental price index by province (from tax data): rent levels and growth."
+    },
+    {
+      "key": "price_index_ccaa",
+      "publisher": "INE",
+      "operation": "IPV",
+      "table": 80270,
+      "nult": 80,
+      "use": "Quarterly house price index by region since 2007: price calibration and backtest."
+    },
+    {
+      "key": "tourist_dwellings",
+      "publisher": "INE",
+      "operation": "VTE",
+      "table": 39364,
+      "nult": 12,
+      "use": "Tourist dwellings and beds by province: STR stock."
+    },
+    {
+      "key": "tourist_share",
+      "publisher": "INE",
+      "operation": "VTE",
+      "table": 46141,
+      "nult": 12,
+      "use": "Tourist dwellings as share of all dwellings by province: implied total stock check."
+    },
+    {
+      "key": "census_use_intensity",
+      "publisher": "INE",
+      "operation": "Censo 2021",
+      "kind": "file",
+      "format": "csv",
+      "url": "https://www.ine.es/jaxi/files/tpx/es/csv_bdsc/59531.csv",
+      "use": "Dwellings by use intensity (electricity consumption): total, empty, sporadic, by province. Splits the stock into main, second and vacant."
+    },
+    {
+      "key": "census_dwelling_type",
+      "publisher": "INE",
+      "operation": "Censo 2021",
+      "kind": "file",
+      "format": "csv",
+      "url": "https://www.ine.es/jaxi/files/tpx/es/csv_bdsc/59520.csv",
+      "use": "Dwellings by type (main or not) by province and municipality size: main-dwelling count per province."
+    },
+    {
+      "key": "census_tenure",
+      "publisher": "INE",
+      "operation": "Censo 2021",
+      "kind": "file",
+      "format": "csv",
+      "url": "https://www.ine.es/jaxi/files/tpx/es/csv_bdsc/59523.csv",
+      "use": "Main dwellings by tenure (owned, rented, other) by province: tenure split at t0."
+    },
+    {
+      "key": "ecv_tenure_ccaa",
+      "publisher": "INE",
+      "operation": "ECV",
+      "table": 9997,
+      "nult": 4,
+      "use": "Tenure by region, yearly: update of the census tenure split."
+    },
+    {
+      "key": "ecv_tenure_age",
+      "publisher": "INE",
+      "operation": "ECV",
+      "table": 9994,
+      "nult": 4,
+      "use": "Tenure by age of the reference person: tenure-by-age profile."
+    },
+    {
+      "key": "ecv_tenure_decile",
+      "publisher": "INE",
+      "operation": "ECV",
+      "table": 59953,
+      "nult": 4,
+      "use": "Persons by income decile and tenure: tenure-by-income profile."
+    },
+    {
+      "key": "ecv_decile_limits",
+      "publisher": "INE",
+      "operation": "ECV",
+      "table": 9957,
+      "nult": 4,
+      "use": "Lower limits of income deciles: income distribution shape."
+    },
+    {
+      "key": "ecv_decile_ccaa",
+      "publisher": "INE",
+      "operation": "ECV",
+      "table": 9956,
+      "nult": 4,
+      "use": "Population by income decile and region: regional income position."
+    },
+    {
+      "key": "ecv_income_ccaa",
+      "publisher": "INE",
+      "operation": "ECV",
+      "table": 49146,
+      "nult": 4,
+      "use": "Mean income per household by region: income level per zone."
+    },
+    {
+      "key": "valor_tasado",
+      "publisher": "MIVAU",
+      "operation": "Valor tasado de la vivienda",
+      "kind": "file",
+      "format": "xls",
+      "url": "https://cdn.transportes.gob.es/estadistica/BoletinOnline2/35101000.xls",
+      "use": "Mean appraised value of free-market housing, EUR/m2, by region and province, quarterly since 1995: price level P."
+    },
+    {
+      "key": "tasaciones",
+      "publisher": "MIVAU",
+      "operation": "Valor tasado de la vivienda",
+      "kind": "file",
+      "format": "xls",
+      "url": "https://cdn.transportes.gob.es/estadistica/BoletinOnline2/35103000.xls",
+      "use": "Number of appraisals by province, quarterly: activity proxy for the ownership market."
+    },
+    {
+      "key": "serpavi",
+      "publisher": "MIVAU",
+      "operation": "SERPAVI",
+      "kind": "file",
+      "format": "xlsx",
+      "max_mb": 100,
+      "url": "https://cdn.mivau.gob.es/portal-web-mivau/vivienda/serpavi/2026-03_09_bd_SERPAVI_2011-2024%20-%20DEFINITIVO%20WEB_v2.xlsx",
+      "use": "State rental reference database 2011-2024 (tax returns): median rent EUR/month and EUR/m2 by province: rent level R."
+    }
   ],
   "pending": [
-    "Housing stock by use (main, secondary, vacant) and tenure by province: Census 2021 housing tables or MIVAU 'parque de viviendas'. Locate the machine-readable source.",
-    "Household income by province and quintile: INE ADRH (one table per province) and ECV.",
-    "Completions and permits by province: MIVAU 'certificados de fin de obra' and 'visados'.",
-    "Valor tasado and transactions by province: MIVAU quarterly bulletins.",
-    "Public housing stock: MIVAU 'vivienda protegida' series."
+    "Completions and permits by province: MIVAU 'certificados de fin de obra' and 'visados' bulletins (same cdn, BoletinOnline2).",
+    "Public housing stock by province: MIVAU 'vivienda protegida' series; the census does not separate social rent.",
+    "Household income by province (not region): INE ADRH, one table per province at municipal level; heavy, deferred."
   ]
 }

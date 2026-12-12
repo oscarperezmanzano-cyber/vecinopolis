@@ -6,7 +6,9 @@ The bytes come from outside, so the client is deliberately narrow:
 - only https to an allowlisted host, and redirects are refused (no silent hop to another host);
 - connect/read timeout and a hard size cap read before parsing;
 - JSON parsed with duplicate keys rejected and deep nesting turned into FetchError;
-- output file names come from our catalogue (validated integers), never from the server;
+- spreadsheets and CSV files are checked by structure (OLE/ZIP magic, workbook part, delimited rows), so an
+  HTML error page served with status 200 is rejected instead of being saved as data;
+- output file names come from our catalogue (validated key and format), never from the server;
 - atomic writes and a manifest with URL, size, sha256 and retrieval time.
 Standard library only, so the public repository has no Python dependency.
 """
@@ -14,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import logging
 import os
@@ -22,6 +25,7 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -30,9 +34,13 @@ ROOT = Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "data" / "catalog" / "es.json"
 RAW = ROOT / "data" / "raw" / "es"
 
-ALLOWED_HOSTS = frozenset({"servicios.ine.es"})
+# Official publishers only: INE (Tempus API and jaxi CSV exports) and the housing ministry CDNs (MIVAU).
+ALLOWED_HOSTS = frozenset({"servicios.ine.es", "www.ine.es", "cdn.mivau.gob.es", "cdn.transportes.gob.es"})
 INE_TABLE_URL = "https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/{table}"
 MAX_BYTES = 60 * 1024 * 1024
+HARD_MAX_MB = 120
+FILE_FORMATS = ("csv", "xls", "xlsx")
+OLE_MAGIC = bytes.fromhex("D0CF11E0A1B11AE1")
 TIMEOUT_S = 60
 USER_AGENT = "vecinopolis-data-fetch/0.1 (open-source housing simulator)"
 
@@ -93,13 +101,13 @@ def parse_json(data: bytes) -> object:
         raise FetchError(f"invalid JSON: {e}") from e
 
 
-def fetch(url: str, opener=_OPENER) -> bytes:
-    req = urllib.request.Request(check_url(url), headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+def fetch(url: str, opener=_OPENER, limit: int = MAX_BYTES) -> bytes:
+    req = urllib.request.Request(check_url(url), headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
     try:
         with opener.open(req, timeout=TIMEOUT_S) as resp:
             if resp.status != 200:
                 raise FetchError(f"HTTP {resp.status} for {url}")
-            return read_capped(resp)
+            return read_capped(resp, limit)
     except FetchError:
         raise
     except urllib.error.HTTPError as e:
@@ -116,6 +124,54 @@ def validate_ine_table(doc: object) -> int:
         if type(s) is not dict or type(s.get("Nombre")) is not str or type(s.get("Data")) is not list:
             raise FetchError("INE table: series without Nombre/Data")
     return len(doc)
+
+
+def plan_source(s: dict) -> tuple[str, str, int]:
+    """URL, output file name and size limit for one catalogue entry. Everything is validated here."""
+    kind = s.get("kind", "tempus")
+    if kind == "tempus":
+        return table_url(s.get("table"), s.get("nult")), f"{s['key']}.json", MAX_BYTES
+    if kind != "file":
+        raise FetchError(f"{s['key']}: unknown kind {kind!r}")
+    fmt, url, max_mb = s.get("format"), s.get("url"), s.get("max_mb")
+    if fmt not in FILE_FORMATS:
+        raise FetchError(f"{s['key']}: unsupported format {fmt!r}")
+    if type(url) is not str:
+        raise FetchError(f"{s['key']}: url must be a string")
+    if max_mb is None:
+        limit = MAX_BYTES
+    elif type(max_mb) is int and 0 < max_mb <= HARD_MAX_MB:
+        limit = max_mb * 1024 * 1024
+    else:
+        raise FetchError(f"{s['key']}: max_mb must be an int in 1..{HARD_MAX_MB}")
+    return check_url(url), f"{s['key']}.{fmt}", limit
+
+
+def validate_file(data: bytes, fmt: str) -> int:
+    """Structural check of a downloaded file. Returns data rows for CSV, 0 for spreadsheets."""
+    if fmt == "csv":
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeDecodeError as e:
+            raise FetchError(f"CSV is not UTF-8: {e}") from e
+        lines = [ln for ln in text.splitlines() if ln.strip()]
+        if len(lines) < 2 or ";" not in lines[0] or lines[0].lstrip().startswith("<"):
+            raise FetchError("CSV: expected a ';' header and at least one data row")
+        return len(lines) - 1
+    if fmt == "xls":
+        if not data.startswith(OLE_MAGIC):
+            raise FetchError("XLS: not an OLE2 compound file")
+        return 0
+    if fmt == "xlsx":
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:  # reads the central directory only, no decompression
+                names = set(z.namelist())
+        except (zipfile.BadZipFile, ValueError, OSError) as e:
+            raise FetchError(f"XLSX: not a ZIP archive: {e}") from e
+        if not {"[Content_Types].xml", "xl/workbook.xml"} <= names:
+            raise FetchError("XLSX: ZIP without a workbook part")
+        return 0
+    raise FetchError(f"unsupported format {fmt!r}")
 
 
 def write_atomic(path: Path, data: bytes) -> None:
@@ -152,24 +208,27 @@ def run(apply: bool, only: set[str] | None = None) -> int:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
     failures = 0
     for s in sources:
-        url = table_url(s.get("table"), s.get("nult"))
-        target = RAW / f"{s['key']}.json"
+        url, name, limit = plan_source(s)
+        target = RAW / name
         if not apply:
             LOG.info("[dry-run] %s <- %s -> %s", s["key"], url, target.relative_to(ROOT))
             continue
         try:
-            data = fetch(url)
-            n = validate_ine_table(parse_json(data))
+            data = fetch(url, limit=limit)
+            if name.endswith(".json"):
+                n = validate_ine_table(parse_json(data))
+            else:
+                n = validate_file(data, s["format"])
         except FetchError as e:
             LOG.error("%s: %s", s["key"], e)
             failures += 1
             continue
         write_atomic(target, data)
         manifest[s["key"]] = {
-            "url": url, "bytes": len(data), "series": n, "sha256": hashlib.sha256(data).hexdigest(),
+            "url": url, "file": name, "bytes": len(data), "items": n, "sha256": hashlib.sha256(data).hexdigest(),
             "retrieved": datetime.now(timezone.utc).isoformat(timespec="seconds"), "publisher": s.get("publisher"),
         }
-        LOG.info("%s: %d series, %d bytes", s["key"], n, len(data))
+        LOG.info("%s: %d items, %d bytes", s["key"], n, len(data))
     if apply:
         write_atomic(manifest_path, (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
     return 1 if failures else 0
