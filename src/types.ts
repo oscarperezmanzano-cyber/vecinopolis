@@ -113,11 +113,22 @@ export interface Pack {
   };
   params: Params;
   baseShock: Shock;
+  /** Provenance for real packs: data vintage, sources and every assumption that is not data. */
+  meta?: PackMeta;
+}
+
+export interface PackMeta {
+  vintage: string;
+  sources: string;
+  rentImputed?: string[];
+  assumptions: Record<string, { value: unknown; why: string }>;
+  [k: string]: unknown;
 }
 
 export interface ZoneInit {
   id: string;
   name: string;
+  code?: string; // official code of the area (INE province code for Spain)
   D: Stock;
   occupied: { rent: number; temp: number; soc: number };
   nohh: number;

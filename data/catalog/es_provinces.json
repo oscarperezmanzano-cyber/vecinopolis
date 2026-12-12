@@ -1,0 +1,605 @@
+{
+ "note": "Canonical list of the 52 Spanish provinces (INE codes), their region, approximate coordinates of the provincial capital (for migration distances) and name aliases used to match publisher spellings. Aliases are compared after lowercasing, removing accents and cutting the text at '(' or ','.",
+ "regions": [
+  {
+   "code": "01",
+   "name": "Andalucía",
+   "aliases": [
+    "andalucia"
+   ]
+  },
+  {
+   "code": "02",
+   "name": "Aragón",
+   "aliases": [
+    "aragon"
+   ]
+  },
+  {
+   "code": "03",
+   "name": "Asturias",
+   "aliases": [
+    "asturias"
+   ]
+  },
+  {
+   "code": "04",
+   "name": "Illes Balears",
+   "aliases": [
+    "balears",
+    "illes balears"
+   ]
+  },
+  {
+   "code": "05",
+   "name": "Canarias",
+   "aliases": [
+    "canarias"
+   ]
+  },
+  {
+   "code": "06",
+   "name": "Cantabria",
+   "aliases": [
+    "cantabria"
+   ]
+  },
+  {
+   "code": "07",
+   "name": "Castilla y León",
+   "aliases": [
+    "castilla y leon"
+   ]
+  },
+  {
+   "code": "08",
+   "name": "Castilla-La Mancha",
+   "aliases": [
+    "castilla - la mancha",
+    "castilla-la mancha",
+    "castilla la mancha"
+   ]
+  },
+  {
+   "code": "09",
+   "name": "Cataluña",
+   "aliases": [
+    "cataluna",
+    "catalunya"
+   ]
+  },
+  {
+   "code": "10",
+   "name": "Comunitat Valenciana",
+   "aliases": [
+    "comunitat valenciana",
+    "comunidad valenciana"
+   ]
+  },
+  {
+   "code": "11",
+   "name": "Extremadura",
+   "aliases": [
+    "extremadura"
+   ]
+  },
+  {
+   "code": "12",
+   "name": "Galicia",
+   "aliases": [
+    "galicia"
+   ]
+  },
+  {
+   "code": "13",
+   "name": "Madrid",
+   "aliases": [
+    "madrid"
+   ]
+  },
+  {
+   "code": "14",
+   "name": "Murcia",
+   "aliases": [
+    "murcia"
+   ]
+  },
+  {
+   "code": "15",
+   "name": "Navarra",
+   "aliases": [
+    "navarra"
+   ]
+  },
+  {
+   "code": "16",
+   "name": "País Vasco",
+   "aliases": [
+    "pais vasco",
+    "euskadi"
+   ]
+  },
+  {
+   "code": "17",
+   "name": "La Rioja",
+   "aliases": [
+    "rioja",
+    "la rioja"
+   ]
+  },
+  {
+   "code": "18",
+   "name": "Ceuta",
+   "aliases": [
+    "ceuta"
+   ]
+  },
+  {
+   "code": "19",
+   "name": "Melilla",
+   "aliases": [
+    "melilla"
+   ]
+  }
+ ],
+ "provinces": [
+  {
+   "code": "01",
+   "name": "Araba/Álava",
+   "ccaa": "16",
+   "lat": 42.85,
+   "lon": -2.67,
+   "aliases": [
+    "araba",
+    "alava"
+   ]
+  },
+  {
+   "code": "02",
+   "name": "Albacete",
+   "ccaa": "08",
+   "lat": 38.99,
+   "lon": -1.86,
+   "aliases": []
+  },
+  {
+   "code": "03",
+   "name": "Alicante/Alacant",
+   "ccaa": "10",
+   "lat": 38.35,
+   "lon": -0.48,
+   "aliases": [
+    "alicante",
+    "alacant"
+   ]
+  },
+  {
+   "code": "04",
+   "name": "Almería",
+   "ccaa": "01",
+   "lat": 36.84,
+   "lon": -2.46,
+   "aliases": []
+  },
+  {
+   "code": "05",
+   "name": "Ávila",
+   "ccaa": "07",
+   "lat": 40.66,
+   "lon": -4.7,
+   "aliases": []
+  },
+  {
+   "code": "06",
+   "name": "Badajoz",
+   "ccaa": "11",
+   "lat": 38.88,
+   "lon": -6.97,
+   "aliases": []
+  },
+  {
+   "code": "07",
+   "name": "Illes Balears",
+   "ccaa": "04",
+   "lat": 39.57,
+   "lon": 2.65,
+   "aliases": [
+    "balears",
+    "illes balears",
+    "baleares"
+   ],
+   "insular": "baleares"
+  },
+  {
+   "code": "08",
+   "name": "Barcelona",
+   "ccaa": "09",
+   "lat": 41.39,
+   "lon": 2.17,
+   "aliases": []
+  },
+  {
+   "code": "09",
+   "name": "Burgos",
+   "ccaa": "07",
+   "lat": 42.34,
+   "lon": -3.7,
+   "aliases": []
+  },
+  {
+   "code": "10",
+   "name": "Cáceres",
+   "ccaa": "11",
+   "lat": 39.47,
+   "lon": -6.37,
+   "aliases": []
+  },
+  {
+   "code": "11",
+   "name": "Cádiz",
+   "ccaa": "01",
+   "lat": 36.53,
+   "lon": -6.29,
+   "aliases": []
+  },
+  {
+   "code": "12",
+   "name": "Castellón/Castelló",
+   "ccaa": "10",
+   "lat": 39.99,
+   "lon": -0.05,
+   "aliases": [
+    "castellon",
+    "castello"
+   ]
+  },
+  {
+   "code": "13",
+   "name": "Ciudad Real",
+   "ccaa": "08",
+   "lat": 38.99,
+   "lon": -3.93,
+   "aliases": []
+  },
+  {
+   "code": "14",
+   "name": "Córdoba",
+   "ccaa": "01",
+   "lat": 37.89,
+   "lon": -4.78,
+   "aliases": []
+  },
+  {
+   "code": "15",
+   "name": "A Coruña",
+   "ccaa": "12",
+   "lat": 43.36,
+   "lon": -8.41,
+   "aliases": [
+    "coruna",
+    "a coruna",
+    "la coruna"
+   ]
+  },
+  {
+   "code": "16",
+   "name": "Cuenca",
+   "ccaa": "08",
+   "lat": 40.07,
+   "lon": -2.13,
+   "aliases": []
+  },
+  {
+   "code": "17",
+   "name": "Girona",
+   "ccaa": "09",
+   "lat": 41.98,
+   "lon": 2.82,
+   "aliases": [
+    "gerona"
+   ]
+  },
+  {
+   "code": "18",
+   "name": "Granada",
+   "ccaa": "01",
+   "lat": 37.18,
+   "lon": -3.6,
+   "aliases": []
+  },
+  {
+   "code": "19",
+   "name": "Guadalajara",
+   "ccaa": "08",
+   "lat": 40.63,
+   "lon": -3.17,
+   "aliases": []
+  },
+  {
+   "code": "20",
+   "name": "Gipuzkoa",
+   "ccaa": "16",
+   "lat": 43.32,
+   "lon": -1.98,
+   "aliases": [
+    "gipuzkoa",
+    "guipuzcoa"
+   ]
+  },
+  {
+   "code": "21",
+   "name": "Huelva",
+   "ccaa": "01",
+   "lat": 37.26,
+   "lon": -6.95,
+   "aliases": []
+  },
+  {
+   "code": "22",
+   "name": "Huesca",
+   "ccaa": "02",
+   "lat": 42.14,
+   "lon": -0.41,
+   "aliases": []
+  },
+  {
+   "code": "23",
+   "name": "Jaén",
+   "ccaa": "01",
+   "lat": 37.77,
+   "lon": -3.79,
+   "aliases": []
+  },
+  {
+   "code": "24",
+   "name": "León",
+   "ccaa": "07",
+   "lat": 42.6,
+   "lon": -5.57,
+   "aliases": []
+  },
+  {
+   "code": "25",
+   "name": "Lleida",
+   "ccaa": "09",
+   "lat": 41.62,
+   "lon": 0.62,
+   "aliases": [
+    "lerida"
+   ]
+  },
+  {
+   "code": "26",
+   "name": "La Rioja",
+   "ccaa": "17",
+   "lat": 42.47,
+   "lon": -2.45,
+   "aliases": [
+    "rioja",
+    "la rioja"
+   ]
+  },
+  {
+   "code": "27",
+   "name": "Lugo",
+   "ccaa": "12",
+   "lat": 43.01,
+   "lon": -7.56,
+   "aliases": []
+  },
+  {
+   "code": "28",
+   "name": "Madrid",
+   "ccaa": "13",
+   "lat": 40.42,
+   "lon": -3.7,
+   "aliases": []
+  },
+  {
+   "code": "29",
+   "name": "Málaga",
+   "ccaa": "01",
+   "lat": 36.72,
+   "lon": -4.42,
+   "aliases": []
+  },
+  {
+   "code": "30",
+   "name": "Murcia",
+   "ccaa": "14",
+   "lat": 37.99,
+   "lon": -1.13,
+   "aliases": []
+  },
+  {
+   "code": "31",
+   "name": "Navarra",
+   "ccaa": "15",
+   "lat": 42.81,
+   "lon": -1.64,
+   "aliases": []
+  },
+  {
+   "code": "32",
+   "name": "Ourense",
+   "ccaa": "12",
+   "lat": 42.34,
+   "lon": -7.86,
+   "aliases": [
+    "orense"
+   ]
+  },
+  {
+   "code": "33",
+   "name": "Asturias",
+   "ccaa": "03",
+   "lat": 43.36,
+   "lon": -5.85,
+   "aliases": []
+  },
+  {
+   "code": "34",
+   "name": "Palencia",
+   "ccaa": "07",
+   "lat": 42.01,
+   "lon": -4.53,
+   "aliases": []
+  },
+  {
+   "code": "35",
+   "name": "Las Palmas",
+   "ccaa": "05",
+   "lat": 28.12,
+   "lon": -15.43,
+   "aliases": [
+    "palmas",
+    "las palmas"
+   ],
+   "insular": "canarias"
+  },
+  {
+   "code": "36",
+   "name": "Pontevedra",
+   "ccaa": "12",
+   "lat": 42.43,
+   "lon": -8.64,
+   "aliases": []
+  },
+  {
+   "code": "37",
+   "name": "Salamanca",
+   "ccaa": "07",
+   "lat": 40.97,
+   "lon": -5.66,
+   "aliases": []
+  },
+  {
+   "code": "38",
+   "name": "Santa Cruz de Tenerife",
+   "ccaa": "05",
+   "lat": 28.47,
+   "lon": -16.25,
+   "aliases": [],
+   "insular": "canarias"
+  },
+  {
+   "code": "39",
+   "name": "Cantabria",
+   "ccaa": "06",
+   "lat": 43.46,
+   "lon": -3.8,
+   "aliases": []
+  },
+  {
+   "code": "40",
+   "name": "Segovia",
+   "ccaa": "07",
+   "lat": 40.95,
+   "lon": -4.12,
+   "aliases": []
+  },
+  {
+   "code": "41",
+   "name": "Sevilla",
+   "ccaa": "01",
+   "lat": 37.39,
+   "lon": -5.98,
+   "aliases": []
+  },
+  {
+   "code": "42",
+   "name": "Soria",
+   "ccaa": "07",
+   "lat": 41.76,
+   "lon": -2.47,
+   "aliases": []
+  },
+  {
+   "code": "43",
+   "name": "Tarragona",
+   "ccaa": "09",
+   "lat": 41.12,
+   "lon": 1.25,
+   "aliases": []
+  },
+  {
+   "code": "44",
+   "name": "Teruel",
+   "ccaa": "02",
+   "lat": 40.34,
+   "lon": -1.11,
+   "aliases": []
+  },
+  {
+   "code": "45",
+   "name": "Toledo",
+   "ccaa": "08",
+   "lat": 39.86,
+   "lon": -4.03,
+   "aliases": []
+  },
+  {
+   "code": "46",
+   "name": "Valencia/València",
+   "ccaa": "10",
+   "lat": 39.47,
+   "lon": -0.38,
+   "aliases": [
+    "valencia"
+   ]
+  },
+  {
+   "code": "47",
+   "name": "Valladolid",
+   "ccaa": "07",
+   "lat": 41.65,
+   "lon": -4.72,
+   "aliases": []
+  },
+  {
+   "code": "48",
+   "name": "Bizkaia",
+   "ccaa": "16",
+   "lat": 43.26,
+   "lon": -2.93,
+   "aliases": [
+    "bizkaia",
+    "vizcaya"
+   ]
+  },
+  {
+   "code": "49",
+   "name": "Zamora",
+   "ccaa": "07",
+   "lat": 41.5,
+   "lon": -5.75,
+   "aliases": []
+  },
+  {
+   "code": "50",
+   "name": "Zaragoza",
+   "ccaa": "02",
+   "lat": 41.65,
+   "lon": -0.89,
+   "aliases": []
+  },
+  {
+   "code": "51",
+   "name": "Ceuta",
+   "ccaa": "18",
+   "lat": 35.89,
+   "lon": -5.32,
+   "aliases": [],
+   "insular": "ceuta"
+  },
+  {
+   "code": "52",
+   "name": "Melilla",
+   "ccaa": "19",
+   "lat": 35.29,
+   "lon": -2.94,
+   "aliases": [],
+   "insular": "melilla"
+  }
+ ]
+}

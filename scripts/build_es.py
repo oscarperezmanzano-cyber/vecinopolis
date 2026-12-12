@@ -1,0 +1,444 @@
+"""Build the Spain pack (packs/es.json) from the open data downloaded into data/raw/es/.
+
+Dry run by default: prints the zone table and the national checks. --apply writes packs/es.json.
+Run scripts/fetch_es.py --apply first. Needs pandas, xlrd and openpyxl (scripts/requirements.txt).
+
+Every number that does not come from a source is a named entry in ASSUMPTIONS. The pack carries them in its
+meta block, with the sources, so anyone can see which part of the baseline is data and which is a guess.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import math
+import re
+import sys
+import unicodedata
+from dataclasses import dataclass
+from pathlib import Path
+
+import pandas as pd
+
+LOG = logging.getLogger("build_es")
+ROOT = Path(__file__).resolve().parent.parent
+RAW = ROOT / "data" / "raw" / "es"
+PROVINCES = ROOT / "data" / "catalog" / "es_provinces.json"
+OUT = ROOT / "packs" / "es.json"
+
+AGE_BANDS = [(18, 34), (35, 49), (50, 64), (65, 200)]
+RHO = 2.5  # slots per seasonal/room dwelling; must match DEFAULT_PARAMS.rho in src/params.ts
+
+ASSUMPTIONS: dict[str, dict] = {
+    "dwelling_m2": {"value": 90, "why": "Typical built area to turn appraised EUR/m2 into a dwelling price."},
+    "new_contract_premium": {"value": 1.25, "why": "SERPAVI is the median of all declared contracts (the stock); a new contract costs more. To calibrate in F3 against new-contract series."},
+    "rt_over_r": {"value": 0.42, "why": "Seasonal or room rent per slot as a share of a long-contract rent."},
+    "temp_share_of_market_renters": {"value": 0.10, "why": "Share of market renters on seasonal or room contracts; no official series."},
+    "rent_frictional_vacancy": {"value": 0.05, "why": "Long-rental dwellings between tenants, taken from the census empty stock."},
+    "temp_occupancy": {"value": 0.88, "why": "Occupied share of seasonal/room slots."},
+    "soc_occupancy": {"value": 0.98, "why": "Occupied share of below-market rental dwellings."},
+    "nohh_share_of_youth": {"value": 0.25, "why": "People aged 18-34 living in someone else's home who would form a household if they could. To calibrate against CJE emancipation data."},
+    "homeless_total": {"value": 28552, "why": "People using homeless services (INE, Encuesta a las personas sin hogar 2022), spread by households."},
+    "persons_per_migrant_household": {"value": 2.5, "why": "Turns the net international migration of persons into households."},
+    "quintile_income_ratios": {"value": [0.38, 0.66, 0.93, 1.23, 1.80], "why": "Mean income of each household quintile over the mean (S80/S20 about 4.7). Same in every region until microdata are used."},
+    "income_age": {"value": [0.75, 1.1, 1.15, 0.8], "why": "Income of each age band of the reference person over the mean."},
+    "head_age_share": {"value": [0.11, 0.27, 0.30, 0.32], "why": "Households by age of the reference person (18-34, 35-49, 50-64, 65+)."},
+    "str_revenue_over_annual_rent": {"value": 1.4, "why": "Gross yearly revenue of a tourist flat over a yearly long-contract rent."},
+    "km_per_distance_unit": {"value": 400, "why": "Distance unit of the migration cost."},
+    "sea_crossing": {"value": 1.0, "why": "Extra migration cost to or from the islands, Ceuta and Melilla."},
+    "eg_bounds": {"value": [0.0, 0.02], "why": "Clamp of the expected quarterly price growth taken from the last year of appraisals."},
+    "min_vacancy_share": {"value": 0.01, "why": "Floor of the empty stock when rolling the census forward leaves too few empty dwellings."},
+    "mortgage_rate": {"value": 0.03, "why": "Annual mortgage rate of the base scenario."},
+}
+
+
+def A(key: str):
+    return ASSUMPTIONS[key]["value"]
+
+
+class BuildError(Exception):
+    """Raised when a source does not have the shape this builder expects."""
+
+
+# ---------- names and numbers ----------
+
+def norm_keys(name: str) -> list[str]:
+    """Comparable keys of a place name: no accents, lowercase, cut at '(' or ',', split on '/'."""
+    s = unicodedata.normalize("NFKD", str(name))
+    s = "".join(ch for ch in s if not unicodedata.combining(ch)).lower()
+    s = re.split(r"[(,]", s, maxsplit=1)[0]
+    s = re.sub(r"^\d{2,5}\s+", "", s.strip())  # leading INE code, as in "04 Almeria"
+    return [re.sub(r"\s+", " ", p).strip(" .") for p in s.split("/") if p.strip(" .")]
+
+
+def es_number(text) -> float:
+    """Spanish-formatted number ('26.623.708', '1.234,5') to float; blanks and '..' to NaN."""
+    if text is None or (isinstance(text, float) and math.isnan(text)):
+        return math.nan
+    if isinstance(text, (int, float)):
+        return float(text)
+    s = str(text).strip()
+    if not s or s in {"..", "-", "n.r", "n.d"}:
+        return math.nan
+    s = s.replace(".", "").replace(",", ".")
+    try:
+        return float(s)
+    except ValueError:
+        return math.nan
+
+
+@dataclass(frozen=True)
+class Province:
+    code: str
+    name: str
+    ccaa: str
+    lat: float
+    lon: float
+    insular: str | None
+    keys: frozenset[str]
+
+
+class Geo:
+    def __init__(self, path: Path = PROVINCES):
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        self.provinces = [
+            Province(p["code"], p["name"], p["ccaa"], p["lat"], p["lon"], p.get("insular"),
+                     frozenset(norm_keys(p["name"]) + p["aliases"]))
+            for p in doc["provinces"]
+        ]
+        self.regions = {r["code"]: (r["name"], frozenset(norm_keys(r["name"]) + r["aliases"])) for r in doc["regions"]}
+        if len(self.provinces) != 52:
+            raise BuildError("expected 52 provinces")
+
+    def province(self, name: str) -> str | None:
+        keys = set(norm_keys(name))
+        hits = {p.code for p in self.provinces if keys & p.keys}
+        return hits.pop() if len(hits) == 1 else None
+
+    def region(self, name: str) -> str | None:
+        keys = set(norm_keys(name))
+        hits = {c for c, (_, k) in self.regions.items() if keys & k}
+        return hits.pop() if len(hits) == 1 else None
+
+
+# ---------- sources ----------
+
+def _tempus(raw: Path, key: str) -> list[dict]:
+    doc = json.loads((raw / f"{key}.json").read_text(encoding="utf-8"))
+    if type(doc) is not list:
+        raise BuildError(f"{key}: not a Tempus table")
+    return doc
+
+
+def latest_value(series: dict) -> float:
+    pts = [d for d in series.get("Data", []) if isinstance(d.get("Valor"), (int, float))]
+    if not pts:
+        return math.nan
+    return float(max(pts, key=lambda d: (d.get("Fecha") or 0, d.get("Anyo") or 0))["Valor"])
+
+
+def tempus_by_place(raw: Path, key: str, pattern: str, match, part: int = 0) -> dict[str, float]:
+    """Latest value of the series whose name matches `pattern`, keyed by the place in name part `part`."""
+    out: dict[str, float] = {}
+    rx = re.compile(pattern)
+    for s in _tempus(raw, key):
+        name = s.get("Nombre", "")
+        if not rx.search(name):
+            continue
+        code = match(name.split(". ")[part])
+        if code and code not in out:
+            out[code] = latest_value(s)
+    return out
+
+
+def _census_frame(raw: Path, key: str) -> pd.DataFrame:
+    df = pd.read_csv(raw / f"{key}.csv", sep=";", dtype=str, encoding="utf-8-sig")
+    df["value"] = df.iloc[:, -1].map(es_number)
+    return df
+
+
+def _province_rows(df: pd.DataFrame, col: str, geo: Geo) -> pd.Series:
+    """Province code of each row whose place column is a province (code prefix agrees with the name)."""
+    def code(v):
+        if not isinstance(v, str) or not re.match(r"^\d{2} ", v):
+            return None
+        c = geo.province(v)
+        return c if c == v[:2] else None
+    return df[col].map(code)
+
+
+def load_census(raw: Path, geo: Geo) -> pd.DataFrame:
+    use = _census_frame(raw, "census_use_intensity")
+    use = use[use.iloc[:, 3].isna()].copy()  # province totals, not municipalities
+    use["code"] = _province_rows(use, use.columns[2], geo)
+    cat = use.columns[4]
+    pick = {"total": "Viviendas totales", "vacant": "Viviendas vacías", "sporadic": "Viviendas de uso esporádico"}
+    out = pd.DataFrame({k: use[use[cat] == v].dropna(subset=["code"]).set_index("code")["value"] for k, v in pick.items()})
+
+    typ = _census_frame(raw, "census_dwelling_type")
+    typ = typ[typ.iloc[:, 2].str.startswith("Total", na=False)].copy()
+    typ["code"] = _province_rows(typ, typ.columns[1], geo)
+    typ = typ.dropna(subset=["code"])
+    for k, v in {"main": "Vivienda principal", "nonmain": "Vivienda no principal"}.items():
+        out[k] = typ[typ.iloc[:, 0] == v].set_index("code")["value"]
+
+    ten = _census_frame(raw, "census_tenure")
+    ten = ten[ten.iloc[:, 2].str.startswith("Total", na=False)].copy()
+    ten["code"] = _province_rows(ten, ten.columns[0], geo)
+    ten = ten.dropna(subset=["code"])
+    for k, v in {"own": "En propiedad", "rent": "En alquiler", "other": "Otro régimen de tenencia"}.items():
+        out[k] = ten[ten.iloc[:, 1] == v].set_index("code")["value"]
+    out = out.sort_index()
+    if len(out) != 52 or out.isna().any().any():
+        raise BuildError(f"census: incomplete province table ({len(out)} rows, {int(out.isna().sum().sum())} gaps)")
+    return out
+
+
+def load_appraisals(raw: Path, geo: Geo) -> pd.DataFrame:
+    """Latest appraised EUR/m2 per province and the value four quarters earlier (MIVAU, last sheet)."""
+    sheets = pd.read_excel(raw / "valor_tasado.xls", header=None, sheet_name=None, engine="xlrd")
+    frame = sheets[list(sheets)[-1]].iloc[:, 1:].reset_index(drop=True)  # last sheet: the four latest years
+    frame.columns = range(frame.shape[1])
+    names = frame.iloc[:, 0]
+    top = next((i for i, n in names.items() if isinstance(n, str) and n.strip().upper() == "TOTAL NACIONAL"), None)
+    if top is None or top == 0:
+        raise BuildError("valor tasado: TOTAL NACIONAL row not found")
+    quarter_cols = [j for j in frame.columns[1:] if re.match(r"^\s*[1-4]\D", str(frame.iloc[top - 1, j]))]
+    if len(quarter_cols) < 5:
+        raise BuildError("valor tasado: fewer than five quarter columns")
+    rows = {}
+    for i, n in names.items():
+        if not isinstance(n, str):
+            continue
+        code = geo.province(n)
+        if code and code not in rows:
+            vals = [v for v in (es_number(frame.iloc[i, j]) for j in quarter_cols) if not math.isnan(v)]
+            if len(vals) >= 5:
+                rows[code] = {"eur_m2": vals[-1], "eur_m2_year_before": vals[-5]}
+    out = pd.DataFrame.from_dict(rows, orient="index").sort_index()
+    if len(out) != 52:
+        raise BuildError(f"valor tasado: {len(out)} provinces matched, expected 52")
+    return out
+
+
+def load_serpavi(raw: Path, year: int = 24) -> pd.DataFrame:
+    import openpyxl
+    wb = openpyxl.load_workbook(raw / "serpavi.xlsx", read_only=True)
+    try:
+        rows = list(wb["Provincias"].iter_rows(values_only=True))
+    finally:
+        wb.close()
+    head = list(rows[0])
+    col = {h: i for i, h in enumerate(head)}
+    need = [f"BI_ALVHEPCO_TVC_{year}", f"BI_ALVHEPCO_TVU_{year}", f"ALQTBID12_M_VC_{year}", f"ALQTBID12_M_VU_{year}"]
+    if "CPRO" not in col or any(n not in col for n in need):
+        raise BuildError("SERPAVI: expected columns not found")
+    out = {}
+    for r in rows[1:]:
+        code = r[col["CPRO"]]
+        if not isinstance(code, str) or not re.fullmatch(r"\d{2}", code):
+            continue
+        nc, nu, mc, mu = (r[col[n]] for n in need)
+        parts = [(n, m) for n, m in ((nc, mc), (nu, mu)) if isinstance(n, (int, float)) and isinstance(m, (int, float)) and n > 0]
+        if parts:
+            out[code] = sum(n * m for n, m in parts) / sum(n for n, _ in parts)
+    return pd.Series(out, name="rent").sort_index()
+
+
+def youth_per_household(raw: Path, geo: Geo, households: pd.Series) -> dict[str, float]:
+    """Residents aged 18-34 per household, by region (ECP by single age is regional only)."""
+    young: dict[str, float] = {}
+    for s in _tempus(raw, "population_age"):
+        parts = s.get("Nombre", "").split(". ")
+        if len(parts) < 3 or parts[0] != "Total":
+            continue
+        m = re.match(r"(\d+) años?$", parts[1])
+        if not m or not 18 <= int(m.group(1)) <= 34:
+            continue
+        code = geo.region(parts[2])
+        if code:
+            young[code] = young.get(code, 0.0) + latest_value(s)
+    hh_region: dict[str, float] = {}
+    for p in geo.provinces:
+        hh_region[p.ccaa] = hh_region.get(p.ccaa, 0.0) + households[p.code]
+    if set(young) != set(hh_region):
+        raise BuildError(f"population: regions missing {sorted(set(hh_region) - set(young))}")
+    return {c: young[c] / hh_region[c] for c in hh_region}
+
+
+def ecv_profiles(raw: Path) -> dict:
+    """Tenure spread over age bands and income quintiles (national ECV, latest year)."""
+    tenure_names = {"own": ["Propiedad", "Cesión"], "rent": ["Alquiler a precio de mercado"], "soc": ["Alquiler inferior al precio de mercado"]}
+    ages = ["De 16 a 29 años", "De 30 a 44 años", "De 45 a 64 años", "65 y más años"]
+    by_age = {}
+    series = {s["Nombre"]: latest_value(s) for s in _tempus(raw, "ecv_tenure_age")}
+    for t, names in tenure_names.items():
+        by_age[t] = [A("head_age_share")[i] * sum(series[f"Ambos sexos. {a}. Total Nacional. {n}. Hogar. "] for n in names) / 100
+                     for i, a in enumerate(ages)]
+    deciles = ["Primer", "Segundo", "Tercer", "Cuarto", "Quinto", "Sexto", "Septimo", "Octavo", "Noveno", "Décimo"]
+    series = {s["Nombre"]: latest_value(s) for s in _tempus(raw, "ecv_tenure_decile")}
+    by_q = {}
+    for t, names in tenure_names.items():
+        if t == "own":
+            names = ["Propiedad"]  # the decile table has no 'Cesión' row of its own
+        d = [sum(series[f"Total Nacional. {n}. {x} decil. Total. Base 2013. Personas. "] for n in names) for x in deciles]
+        by_q[t] = [round((d[2 * i] + d[2 * i + 1]) / 100, 4) for i in range(5)]
+    return {t: {"age": [round(x, 4) for x in by_age[t]], "q": by_q[t]} for t in tenure_names}
+
+
+# ---------- assembly ----------
+
+def slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", norm_keys(name.split("/")[0])[0]).strip("-")
+
+
+def haversine_km(a: Province, b: Province) -> float:
+    la1, lo1, la2, lo2 = map(math.radians, (a.lat, a.lon, b.lat, b.lon))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 2 * 6371 * math.asin(math.sqrt(h))
+
+
+def distance_matrix(provs: list[Province]) -> list[list[float]]:
+    unit, sea = A("km_per_distance_unit"), A("sea_crossing")
+    return [[0.0 if a is b else round(haversine_km(a, b) / unit + (sea if a.insular != b.insular else 0.0), 3)
+             for b in provs] for a in provs]
+
+
+def build_pack(raw: Path = RAW, geo: Geo | None = None) -> dict:
+    geo = geo or Geo()
+    match_p = geo.province
+    census = load_census(raw, geo)
+    households = pd.Series(tempus_by_place(raw, "households_size", r"\. Total\. Hogares en viviendas familiares", match_p)).sort_index()
+    tourist = pd.Series(tempus_by_place(raw, "tourist_dwellings", r"\. Viviendas turísticas\. Dato base", match_p)).sort_index()
+    for name, s in [("households", households), ("tourist dwellings", tourist)]:
+        if len(s) != 52 or s.isna().any():
+            raise BuildError(f"{name}: {len(s)} provinces")
+    appraisal = load_appraisals(raw, geo)
+    rents = load_serpavi(raw)
+    income = tempus_by_place(raw, "ecv_income_ccaa", r"Renta neta media por hogar", geo.region)
+    market = tempus_by_place(raw, "ecv_tenure_ccaa", r"\. Alquiler a precio de mercado\. Hogar", geo.region)
+    below = tempus_by_place(raw, "ecv_tenure_ccaa", r"\. Alquiler inferior al precio de mercado\. Hogar", geo.region)
+    youth = youth_per_household(raw, geo, households)
+    net_abroad = next(latest_value(s) for s in _tempus(raw, "migration_balance")
+                      if s["Nombre"].startswith("Total Nacional. Total. Total. Ambos sexos. Saldo exterior."))
+
+    price = appraisal["eur_m2"] * A("dwelling_m2")
+    with_rent = [c for c in rents.index if c in price.index]
+    gross_yield = float((12 * rents[with_rent] / price[with_rent]).median())
+    hh_total = float(households.sum())
+    zones, filled = [], []
+    for p in geo.provinces:
+        c, cz = p.code, census.loc[p.code]
+        hh = float(households[c])
+        tenure_total = cz["own"] + cz["rent"] + cz["other"]
+        owners = hh * (cz["own"] + cz["other"]) / tenure_total
+        renters = hh * cz["rent"] / tenure_total
+        bm = below[p.ccaa] / (market[p.ccaa] + below[p.ccaa])
+        soc_hh = renters * bm
+        temp_hh = (renters - soc_hh) * A("temp_share_of_market_renters")
+        rent_hh = renters - soc_hh - temp_hh
+        d = {
+            "ownocc": owners,
+            "rent": rent_hh / (1 - A("rent_frictional_vacancy")),
+            "temp": temp_hh / (RHO * A("temp_occupancy")),
+            "soc": soc_hh / A("soc_occupancy"),
+            "str": float(tourist[c]),
+            "second": max(cz["nonmain"] - cz["vacant"] - float(tourist[c]), 0.0),
+        }
+        total = cz["total"] + (hh - cz["main"])
+        floor = A("min_vacancy_share") * total
+        vacant = total - sum(d.values())
+        if vacant < floor:
+            d["second"] = max(d["second"] - (floor - vacant), 0.0)
+            vacant = floor
+        d["vacant"] = vacant
+        if c in rents.index:
+            r = float(rents[c]) * A("new_contract_premium")
+        else:
+            r = gross_yield * float(price[c]) / 12 * A("new_contract_premium")
+            filled.append(p.name)
+        lo, hi = A("eg_bounds")
+        eg = min(max((appraisal.loc[c, "eur_m2"] / appraisal.loc[c, "eur_m2_year_before"]) ** 0.25 - 1, lo), hi)
+        y = income[p.ccaa] / 12
+        zones.append({
+            "id": slug(p.name), "name": p.name, "code": c,
+            "D": {k: round(d[k]) for k in ["ownocc", "rent", "temp", "soc", "str", "second", "vacant"]},
+            "occupied": {"rent": round(rent_hh), "temp": round(temp_hh), "soc": round(soc_hh)},
+            "nohh": round(youth[p.ccaa] * hh * A("nohh_share_of_youth")),
+            "homeless": round(A("homeless_total") * hh / hh_total),
+            "R": round(r), "RT": round(r * A("rt_over_r")), "P": round(float(price[c]), -2), "Eg": round(float(eg), 5),
+            "incomeByQ": [round(y * k) for k in A("quintile_income_ratios")],
+            "incomeAge": A("income_age"),
+        })
+    # rounding can push occupied above capacity by one unit; the engine validates strictly
+    for z in zones:
+        z["D"]["rent"] = max(z["D"]["rent"], z["occupied"]["rent"])
+        z["D"]["soc"] = max(z["D"]["soc"], z["occupied"]["soc"])
+        z["D"]["temp"] = max(z["D"]["temp"], math.ceil(z["occupied"]["temp"] / RHO))
+
+    prof = ecv_profiles(raw)
+    lab_like = {"temp": {"age": [0.75, 0.15, 0.06, 0.04], "q": [1.3, 1.2, 1, 0.8, 0.6]},
+                "nohh": {"age": [0.85, 0.1, 0.04, 0.01], "q": [1.2, 1.1, 1, 0.9, 0.8]}}
+    intl_q, intl_a = [0.3, 0.27, 0.2, 0.13, 0.1], [0.55, 0.3, 0.1, 0.05]
+    intl = [intl_q[q] * intl_a[a] for q in range(5) for a in range(4)]
+    return {
+        "id": "es", "name": "España (provincias)", "synthetic": False,
+        "meta": {
+            "vintage": "Stock and tenure: Census 2021 rolled forward to the latest household count (ECP). Rents: SERPAVI 2024 (declared contracts) times a new-contract premium. Prices: MIVAU appraisals, latest quarter. Income and rental split: ECV, latest year, by region.",
+            "sources": "data/catalog/es.json",
+            "rentImputed": filled,
+            "grossYieldUsedForImputation": round(gross_yield, 4),
+            "assumptions": ASSUMPTIONS,
+        },
+        "zones": zones,
+        "dist": distance_matrix(geo.provinces),
+        "intlProfile": [x / sum(intl) for x in intl],
+        "profiles": {
+            "tenure": {"own": prof["own"], "rent": prof["rent"], "temp": lab_like["temp"], "soc": prof["soc"], "nohh": lab_like["nohh"]},
+            "savingsYears": {"age": [0.3, 1.2, 2.5, 3.5], "q": [0.2, 0.5, 1, 1.6, 2.8]},
+        },
+        "baseShock": {
+            "gY": 0, "i": A("mortgage_rate"),
+            "str": [round(12 * z["R"] * A("str_revenue_over_annual_rent")) for z in zones],
+            "intl": round(net_abroad / A("persons_per_migrant_household") / 4), "cc": 1,
+        },
+    }
+
+
+def summary(pack: dict) -> str:
+    zs = pack["zones"]
+    tot = {k: sum(z["D"][k] for z in zs) for k in zs[0]["D"]}
+    hh = sum(z["D"]["ownocc"] + z["occupied"]["rent"] + z["occupied"]["temp"] + z["occupied"]["soc"] for z in zs)
+    lines = [f"{'zone':<24}{'stock':>10}{'hh':>10}{'rent%':>7}{'vac%':>6}{'R':>6}{'P':>9}{'Eg':>7}"]
+    for z in sorted(zs, key=lambda z: -sum(z["D"].values()))[:12]:
+        s = sum(z["D"].values())
+        h = z["D"]["ownocc"] + z["occupied"]["rent"] + z["occupied"]["temp"] + z["occupied"]["soc"]
+        lines.append(f"{z['name'][:23]:<24}{s:>10,}{round(h):>10,}{100 * z['occupied']['rent'] / h:>7.1f}"
+                     f"{100 * z['D']['vacant'] / s:>6.1f}{z['R']:>6}{z['P']:>9,.0f}{z['Eg']:>7.3f}")
+    lines.append(f"Spain: stock {sum(tot.values()):,.0f} | households {hh:,.0f} | " + ", ".join(f"{k} {v:,.0f}" for k, v in tot.items()))
+    lines.append(f"Imputed rents (foral tax regimes): {', '.join(pack['meta']['rentImputed']) or 'none'}; intl households/quarter {pack['baseShock']['intl']:,}")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--apply", action="store_true", help="write packs/es.json (default: dry run)")
+    a = ap.parse_args()
+    try:
+        pack = build_pack()
+    except (BuildError, FileNotFoundError, KeyError) as e:
+        LOG.error("build failed: %s", e)
+        return 1
+    print(summary(pack))
+    if a.apply:
+        OUT.write_text(json.dumps(pack, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+        LOG.info("wrote %s (%d bytes)", OUT.relative_to(ROOT), OUT.stat().st_size)
+    else:
+        LOG.info("[dry-run] would write %s", OUT.relative_to(ROOT))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
