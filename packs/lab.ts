@@ -1,5 +1,6 @@
 // "Lab" pack: three SYNTHETIC zones with plausible magnitudes. For the tutorial, tests and the prototype.
 // No number here describes a real place.
+import { DEFAULT_PARAMS } from '../src/params';
 import { N_C, ca, cq, type Pack } from '../src/types';
 
 const intlW = Array.from({ length: N_C }, (_, c) => [0.3, 0.27, 0.2, 0.13, 0.1][cq(c)]! * [0.55, 0.3, 0.1, 0.05][ca(c)]!);
@@ -48,19 +49,6 @@ export const lab: Pack = {
     },
     savingsYears: { age: [0.3, 1.2, 2.5, 3.5], q: [0.2, 0.5, 1, 1.6, 2.8] },
   },
-  params: {
-    rho: 2.5,
-    hR: 1 / 20, hT: 0.5, hO: 0, sigma: 0.08, // owner-to-owner churn is not modelled in v0
-    formation: 0.0035, dissolution: 0.0125, ageRate: [1 / 68, 1 / 60, 1 / 60],
-    migShare: 0.15, betaY: 1, betaH: 1, distCost: 1.5,
-    vR: 0.05, vT: 0.15, cR: 1200, cT: 2500, cS: 6000, tauR: 0.12, tauT: 0.2, defaultProb: 0.03,
-    thetaL: 60, reallocShare: 0.25,
-    betaC: 4, gamma: { own: 0.5, rent: 0.3, temp: 1.2, soc: 0.2, nohh: 5.5 }, nohhCostShare: 0.15,
-    LTV: 0.8, mortgageYears: 25, dstiMax: 0.35, costMax: 0.65, incomeSd: 0.4, savingsSd: 1.1,
-    itp: 0.08, ibiRate: 0.006, maintRate: 0.008, socRentShare: 0.25, socApply: 0.05, socHomelessPriority: 0.2,
-    alpha: 0.5, mu: { rent: 0.9, temp: 1, own: 0.6 }, forSaleShare: 0.5, homelessShare: 0.03, homelessExit: 0.2,
-    kappaR: 0.06, kappaT: 0.08, kappaP: 0.04, omega: 0.5, lambda: 0.3, maxStep: 0.06,
-    starts0: 0.0009, eps: [0.6, 1.5, 2], L: 10, Ls: 12, ruin: 0.002, socUnitCost: 160_000,
-  },
+  params: DEFAULT_PARAMS,
   baseShock: { gY: 0, i: 0.035, str: [22_000, 9_000, 7_000], intl: 3_000, cc: 1 },
 };
