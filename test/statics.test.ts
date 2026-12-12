@@ -1,0 +1,65 @@
+// Comparative statics (spec 12): the SIGN of each effect is a property of the model, whatever the parameters.
+import { describe, expect, it } from 'vitest';
+import { lab } from '../packs/lab';
+import type { ZoneIndicators } from '../src/indicators';
+import { simulate } from '../src/simulate';
+import type { Policy, Shock } from '../src/types';
+
+const Q = 20;
+const CAP = 0; // Capital zone index
+const at = (policy: Partial<Policy>, shocks?: (t: number, b: Shock) => Shock): ZoneIndicators =>
+  simulate(lab, { quarters: Q, policy, shocks }).series[Q]!.zones[CAP]!;
+const base = at({});
+
+describe('comparative statics (Capital, 5 years)', () => {
+  it('a binding rent cap shrinks long rental and grows seasonal letting', () => {
+    // The seasonal price itself is NOT sign-tested: spillover demand pushes it up, flats switching to
+    // seasonal (2.5 slots each) push it down. Which wins is a calibration question (spec 6.6).
+    const r = at({ rentCap: [1100, null, null] });
+    expect(r.rent).toBe(1100);
+    expect(r.rentShadow).toBeGreaterThan(1100);
+    expect(r.stockRent).toBeLessThan(base.stockRent);
+    expect(r.stockTemp).toBeGreaterThan(base.stockTemp);
+  });
+
+  it('a tourist-flat quota returns flats to long rental and lowers rent', () => {
+    const r = at({ strQuota: [10_000, null, null] });
+    expect(r.stockStr).toBeLessThanOrEqual(10_000 + 1e-6); // the quota binds at once on free units
+    expect(r.stockRent).toBeGreaterThan(base.stockRent);
+    expect(r.rentShadow).toBeLessThan(base.rentShadow);
+  });
+
+  it('more elastic supply lowers prices', () => {
+    const r = at({ epsMultiplier: 2.5 });
+    expect(r.price).toBeLessThan(base.price);
+    expect(r.stock).toBeGreaterThan(base.stock);
+  });
+
+  it('a demand-side rent subsidy raises the market rent', () => {
+    expect(at({ bono: 250 }).rentShadow).toBeGreaterThan(base.rentShadow);
+  });
+
+  it('a vacancy surcharge reduces empty dwellings', () => {
+    expect(at({ vacancySurcharge: 1.5 }).stockVacant).toBeLessThan(base.stockVacant);
+  });
+
+  it('stronger immigration raises rents', () => {
+    expect(at({}, (_t, b) => ({ ...b, intl: b.intl * 4 })).rentShadow).toBeGreaterThan(base.rentShadow);
+  });
+
+  it('building public housing grows the social stock and lowers homelessness', () => {
+    const r = at({ socBuild: [800, 0, 0] });
+    expect(r.stock).toBeGreaterThan(base.stock);
+    expect(r.homeless).toBeLessThan(base.homeless);
+  });
+
+  it('banning seasonal letting empties it and moves flats to long rental', () => {
+    const r = at({ legalT: 0 });
+    expect(r.stockTemp).toBeLessThan(base.stockTemp * 0.1);
+    expect(r.stockRent).toBeGreaterThan(base.stockRent);
+  });
+
+  it('higher mortgage rates lower sale prices', () => {
+    expect(at({}, (_t, b) => ({ ...b, i: 0.06 })).price).toBeLessThan(base.price);
+  });
+});

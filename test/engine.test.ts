@@ -1,0 +1,68 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { lab } from '../packs/lab';
+import { basePolicy, initWorld } from '../src/init';
+import { simulate } from '../src/simulate';
+import { step } from '../src/step';
+import type { Policy } from '../src/types';
+
+const policyArb: fc.Arbitrary<Partial<Policy>> = fc.record({
+  rentCap: fc.tuple(fc.option(fc.integer({ min: 500, max: 1600 })), fc.option(fc.integer({ min: 400, max: 1100 })), fc.option(fc.integer({ min: 250, max: 700 }))),
+  legalT: fc.constantFrom(0, 0.5, 1),
+  strQuota: fc.tuple(fc.option(fc.integer({ min: 0, max: 30_000 })), fc.option(fc.integer({ min: 0, max: 6_000 })), fc.option(fc.integer({ min: 0, max: 10_000 }))),
+  vacancySurcharge: fc.double({ min: 0, max: 1.5, noNaN: true }),
+  bono: fc.integer({ min: 0, max: 400 }),
+  socBuild: fc.tuple(fc.integer({ min: 0, max: 2000 }), fc.integer({ min: 0, max: 1000 }), fc.integer({ min: 0, max: 300 })),
+  licenceLag: fc.option(fc.integer({ min: 4, max: 20 })),
+  epsMultiplier: fc.double({ min: 0.2, max: 3, noNaN: true }),
+  recoveryMonths: fc.integer({ min: 1, max: 30 }),
+});
+
+describe('engine invariants', () => {
+  it('baseline runs 10 years without violating I1-I5', () => {
+    expect(() => simulate(lab, { quarters: 40 })).not.toThrow();
+  });
+
+  it('any lever combination and shock path keeps I1-I5', () => {
+    fc.assert(
+      fc.property(
+        policyArb,
+        fc.double({ min: -0.01, max: 0.015, noNaN: true }),
+        fc.double({ min: 0, max: 0.08, noNaN: true }),
+        fc.integer({ min: 0, max: 15_000 }),
+        fc.double({ min: 0.7, max: 1.5, noNaN: true }),
+        (policy, gY, i, intl, cc) => {
+          const res = simulate(lab, { quarters: 24, policy, shocks: (_t, b) => ({ ...b, gY, i, intl, cc }) });
+          return res.violations.length === 0;
+        },
+      ),
+      { numRuns: 40 },
+    );
+  }, 60_000);
+
+  it('is deterministic', () => {
+    const policy: Partial<Policy> = { rentCap: [1100, null, null], bono: 250 };
+    const a = JSON.stringify(simulate(lab, { quarters: 20, policy }).series);
+    const b = JSON.stringify(simulate(lab, { quarters: 20, policy }).series);
+    expect(a).toBe(b);
+  });
+
+  it('runs 10 years of 3 zones in well under a frame budget per quarter', () => {
+    const t0 = performance.now();
+    simulate(lab, { quarters: 40 });
+    expect(performance.now() - t0).toBeLessThan(1000);
+  });
+});
+
+describe('sequential search', () => {
+  it('people who find no long rental spill over into seasonal letting', () => {
+    const pol = basePolicy(lab);
+    const w = initWorld(lab, pol);
+    // Same world, but the long-rental market barely matches (e.g. landlords demand guarantees nobody has).
+    const frictional = { ...lab, params: { ...lab.params, mu: { ...lab.params.mu, rent: 0.05 } } };
+    const plenty = step(w, lab, pol, lab.baseShock, { dryRun: true }).stats[0]!;
+    const tight = step(w, frictional, pol, lab.baseShock, { dryRun: true }).stats[0]!;
+    expect(tight.matches.rent).toBeLessThan(plenty.matches.rent);
+    expect(tight.seekers.temp).toBeGreaterThan(plenty.seekers.temp * 1.05);
+  });
+});

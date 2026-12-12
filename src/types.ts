@@ -1,0 +1,126 @@
+// Core types of the Viviendum engine. Spec: docs/specs/2026-12-12-viviendum-design.md section 6.
+
+export const TENURES = ['own', 'rent', 'temp', 'soc', 'nohh'] as const;
+export type Tenure = (typeof TENURES)[number];
+export const T = { own: 0, rent: 1, temp: 2, soc: 3, nohh: 4 } as const;
+
+export const USES = ['ownocc', 'rent', 'temp', 'soc', 'str', 'second', 'vacant'] as const;
+export type Use = (typeof USES)[number];
+export type Stock = Record<Use, number>;
+
+export const N_Q = 5; // income quintiles
+export const AGES = ['18-34', '35-49', '50-64', '65+'] as const;
+export const N_A = AGES.length;
+export const N_C = N_Q * N_A; // cohorts
+/** Cohort index from quintile (0..4) and age band (0..3). */
+export const cix = (q: number, a: number): number => q * N_A + a;
+export const cq = (c: number): number => Math.floor(c / N_A);
+export const ca = (c: number): number => c % N_A;
+
+export interface ZoneState {
+  id: string;
+  /** Households by cohort and tenure: H[c][T.own..T.nohh]. */
+  H: number[][];
+  homeless: number;
+  D: Stock;
+  /** Private completions due in 1..L quarters (index 0 completes next). */
+  pipe: number[];
+  socPipe: number[];
+  R: number; // market rent of a new long contract, EUR/month (shadow price when capped)
+  RT: number; // seasonal/room rent, EUR/month per slot
+  P: number; // sale price, EUR/dwelling
+  Eg: number; // expected quarterly price growth
+  Y: number[]; // monthly household income per cohort
+  S: number[]; // liquid savings per cohort (EUR)
+  calib: ZoneCalib;
+}
+
+/** Constants fitted at t0 so the observed state is the baseline (alternative-specific constants). */
+export interface ZoneCalib {
+  ascLandlord: Record<LandlordUse, number>;
+  ascTenure: number[]; // tenure constants (T index; nohh fixed at 0)
+  ascZone: number; // migration attractiveness constant
+  thetaStar: Record<Market, number>; // baseline tightness per market
+  Pref: number;
+}
+
+export type LandlordUse = 'rent' | 'temp' | 'str' | 'vacant';
+export const LANDLORD_USES: LandlordUse[] = ['rent', 'temp', 'str', 'vacant'];
+export type Market = 'rent' | 'temp' | 'own';
+
+export interface WorldState {
+  t: number;
+  zones: ZoneState[];
+  fiscal: number; // cumulative public balance (EUR)
+}
+
+export interface Params {
+  rho: number; // slots per seasonal/room dwelling
+  hR: number; hT: number; hO: number; sigma: number; // quarterly search hazards
+  formation: number; // new potential households per quarter, share of all households in zone
+  dissolution: number; // quarterly dissolution rate of 65+ households
+  ageRate: number[]; // quarterly transition rate from band a to a+1
+  migShare: number; betaY: number; betaH: number; distCost: number;
+  vR: number; vT: number; // expected vacancy share of the year
+  cR: number; cT: number; cS: number; // annual operating cost per dwelling (EUR)
+  tauR: number; tauT: number; // effective tax rate on rental income
+  defaultProb: number; // annual probability of non-payment
+  thetaL: number; // landlord logit sensitivity to yield
+  reallocShare: number; // share of free units re-deciding their use each quarter
+  betaC: number; gamma: Record<Tenure, number>; nohhCostShare: number;
+  LTV: number; mortgageYears: number; dstiMax: number; costMax: number;
+  incomeSd: number; savingsSd: number; // within-cohort log-sd of income and savings
+  itp: number; ibiRate: number; maintRate: number; socRentShare: number;
+  alpha: number; mu: Record<Market, number>; forSaleShare: number; homelessShare: number;
+  homelessExit: number;
+  kappaR: number; kappaT: number; kappaP: number; omega: number; lambda: number; maxStep: number;
+  starts0: number; eps: number[]; L: number; Ls: number; ruin: number; socUnitCost: number;
+}
+
+export interface Policy {
+  rentCap: (number | null)[]; // EUR/month per zone, null = no cap
+  legalT: number; // 0 = seasonal letting banned, 1 = free
+  strQuota: (number | null)[]; // max STR dwellings per zone
+  vacancySurcharge: number; // multiplier on IBI for vacant dwellings (0..1.5)
+  bono: number; // EUR/month for renters aged 18-34 in quintiles 1-3
+  socBuild: number[]; // public dwellings started per quarter per zone
+  licenceLag: number | null; // overrides params.L
+  epsMultiplier: number;
+  recoveryMonths: number; // months to recover a dwelling after non-payment
+}
+
+export interface Shock {
+  gY: number; // quarterly real income growth
+  i: number; // annual mortgage rate
+  str: number[]; // annual gross STR revenue per dwelling, per zone
+  intl: number; // net international household arrivals per quarter (whole country)
+  cc: number; // construction cost index (1 = base)
+}
+
+export interface Pack {
+  id: string;
+  name: string;
+  synthetic: boolean;
+  zones: ZoneInit[];
+  dist: number[][];
+  intlProfile: number[]; // share of arrivals per cohort (sums to 1)
+  /** How each tenure spreads over age bands and quintiles (relative weights), and savings in years of income. */
+  profiles: {
+    tenure: Record<Tenure, { age: number[]; q: number[] }>;
+    savingsYears: { age: number[]; q: number[] };
+  };
+  params: Params;
+  baseShock: Shock;
+}
+
+export interface ZoneInit {
+  id: string;
+  name: string;
+  D: Stock;
+  occupied: { rent: number; temp: number; soc: number };
+  nohh: number;
+  homeless: number;
+  R: number; RT: number; P: number; Eg: number;
+  incomeByQ: number[];
+  incomeAge: number[];
+}

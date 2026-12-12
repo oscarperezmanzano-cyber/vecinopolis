@@ -1,0 +1,21 @@
+{
+  "name": "viviendum",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Argumentable housing-stock simulator (engine + country packs)",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "sim": "tsx src/cli.ts",
+    "build:web": "esbuild web/main.ts --bundle --format=iife --outfile=web/dist/app.js"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.6",
+    "esbuild": "0.28.2",
+    "fast-check": "4.11.0",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

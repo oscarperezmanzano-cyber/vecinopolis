@@ -1,0 +1,304 @@
+// One quarter of the simulation. Spec section 6.4. Every phase keeps invariants I1-I5.
+import { attractiveness, bonoFor, landlordWeights, landlordYields, postedRent, tenureOptions, tenureShares } from './econ';
+import { clamp, match, softmax, sum, tightness } from './math';
+import { LANDLORD_USES, N_A, N_C, N_Q, T, cix, cq, type LandlordUse, type Market, type Pack, type Policy, type Shock, type WorldState, type ZoneState } from './types';
+
+export interface Ledger {
+  formed: number; dissolved: number; intl: number; completions: number; ruin: number;
+}
+
+export interface ZoneStats {
+  theta: Record<Market, number>; // tightness before matching
+  matches: Record<Market | 'soc', number>;
+  seekers: Record<Market | 'soc', number>;
+}
+
+export interface StepResult { state: WorldState; ledger: Ledger; stats: ZoneStats[] }
+
+export interface StepOptions {
+  /** Stop after matching and skip prices, construction and fiscal effects (used to calibrate t0). */
+  dryRun?: boolean;
+}
+
+export const cloneWorld = (w: WorldState): WorldState => structuredClone(w);
+
+export function step(prev: WorldState, pack: Pack, pol: Policy, sh: Shock, opts: StepOptions = {}): StepResult {
+  const w = cloneWorld(prev);
+  const led: Ledger = { formed: 0, dissolved: 0, intl: 0, completions: 0, ruin: 0 };
+
+  w.zones.forEach((z) => demography(z, pack, led));
+  const seekers = w.zones.map((z) => leaveForSearch(z, pack));
+  migrate(w, pack, pol, seekers, sh, led);
+  w.zones.forEach((z, zi) => landlords(z, zi, pack, pol, sh));
+  const stats = w.zones.map((z, zi) => chooseAndMatch(w, z, zi, pack, pol, sh, seekers[zi]!));
+  if (opts.dryRun) return { state: w, ledger: led, stats };
+
+  w.zones.forEach((z, zi) => {
+    prices(z, stats[zi]!, pack);
+    construction(w, z, zi, pack, pol, sh, led);
+    fiscal(w, z, zi, pack, pol);
+    for (let c = 0; c < N_C; c++) {
+      z.Y[c] = z.Y[c]! * (1 + sh.gY);
+      z.S[c] = z.S[c]! * (1 + sh.gY);
+    }
+  });
+  w.t += 1;
+  return { state: w, ledger: led, stats };
+}
+
+/** Ageing, dissolution of 65+ households and arrival of new potential households. */
+function demography(z: ZoneState, pack: Pack, led: Ledger): void {
+  const p = pack.params;
+  for (let a = N_A - 2; a >= 0; a--) {
+    const rate = p.ageRate[a] ?? 0;
+    for (let q = 0; q < N_Q; q++) {
+      const from = z.H[cix(q, a)]!;
+      const to = z.H[cix(q, a + 1)]!;
+      for (let k = 0; k < from.length; k++) {
+        const mv = rate * from[k]!;
+        from[k]! -= mv;
+        to[k]! += mv;
+      }
+    }
+  }
+  for (let q = 0; q < N_Q; q++) {
+    const h = z.H[cix(q, N_A - 1)]!;
+    for (let k = 0; k < h.length; k++) {
+      const out = p.dissolution * h[k]!;
+      h[k]! -= out;
+      led.dissolved += out;
+      if (k === T.own) {
+        z.D.ownocc -= out;
+        z.D.vacant += out;
+      }
+    }
+  }
+  const total = sum(z.H.map((h) => sum(h)));
+  const inflow = p.formation * total;
+  const young = Array.from({ length: N_Q }, (_, q) => sum(z.H[cix(q, 0)]!));
+  const ys = sum(young);
+  for (let q = 0; q < N_Q; q++) {
+    const share = ys > 0 ? young[q]! / ys : 1 / N_Q;
+    z.H[cix(q, 0)]![T.nohh]! += inflow * share;
+  }
+  led.formed += inflow;
+}
+
+/** Contract ends, owner moves and young people trying to leave home join the search. */
+function leaveForSearch(z: ZoneState, pack: Pack): number[] {
+  const p = pack.params;
+  const s = new Array<number>(N_C).fill(0);
+  for (let c = 0; c < N_C; c++) {
+    const h = z.H[c]!;
+    const r = p.hR * h[T.rent]!;
+    const tm = p.hT * h[T.temp]!;
+    const o = p.hO * h[T.own]!;
+    const n = p.sigma * h[T.nohh]!;
+    h[T.rent]! -= r;
+    h[T.temp]! -= tm;
+    h[T.own]! -= o;
+    h[T.nohh]! -= n;
+    z.D.ownocc -= o;
+    z.D.vacant += o;
+    s[c] = r + tm + o + n;
+  }
+  const back = p.homelessExit * z.homeless;
+  z.homeless -= back;
+  s[cix(0, 0)]! += back;
+  return s;
+}
+
+/** Internal moves between zones and international arrivals, by a logit on attractiveness. */
+function migrate(w: WorldState, pack: Pack, pol: Policy, seekers: number[][], sh: Shock, led: Ledger): void {
+  const p = pack.params;
+  const nz = w.zones.length;
+  for (let c = 0; c < N_C; c++) {
+    const A = w.zones.map((z, zi) => attractiveness(z, zi, c, p, pol));
+    const moved = new Array<number>(nz).fill(0);
+    for (let o = 0; o < nz; o++) {
+      const movers = p.migShare * seekers[o]![c]!;
+      seekers[o]![c]! -= movers;
+      const pr = softmax(A.map((a, d) => a - p.distCost * (pack.dist[o]?.[d] ?? 0)));
+      pr.forEach((x, d) => (moved[d]! += movers * x));
+    }
+    const arrivals = sh.intl * (pack.intlProfile[c] ?? 0);
+    softmax(A).forEach((x, d) => (moved[d]! += arrivals * x));
+    moved.forEach((m, d) => (seekers[d]![c]! += m));
+    led.intl += arrivals;
+  }
+}
+
+/**
+ * Landlords move their pool (long rent, seasonal, tourist, vacant) towards target shares given by a logit
+ * on net yields. Only free units can switch use: nobody is evicted to change use. At t0 the targets equal
+ * the observed shares, so the baseline does not drift by construction.
+ */
+function landlords(z: ZoneState, zi: number, pack: Pack, pol: Policy, sh: Shock): void {
+  const p = pack.params;
+  const occ: Record<LandlordUse, number> = {
+    rent: sum(z.H.map((h) => h[T.rent]!)),
+    temp: sum(z.H.map((h) => h[T.temp]!)) / p.rho,
+    str: 0,
+    vacant: 0,
+  };
+  const K = sum(LANDLORD_USES.map((u) => z.D[u]));
+  if (K <= 0) return;
+  const share = softmax(landlordWeights(landlordYields(z, zi, p, pol, sh), z, p, pol));
+  const target = Object.fromEntries(LANDLORD_USES.map((u, i) => [u, K * share[i]!])) as Record<LandlordUse, number>;
+  const quota = pol.strQuota[zi];
+  const capped = (u: LandlordUse) => (u === 'str' && quota != null) || (u === 'temp' && pol.legalT <= 0);
+  if (quota != null && target.str > quota) {
+    const excess = target.str - quota;
+    target.str = quota;
+    spreadOver(target, excess, share, capped);
+  }
+
+  const free = (u: LandlordUse) => Math.max(0, z.D[u] - occ[u]);
+  const dec: Record<LandlordUse, number> = { rent: 0, temp: 0, str: 0, vacant: 0 };
+  const inc: Record<LandlordUse, number> = { rent: 0, temp: 0, str: 0, vacant: 0 };
+  for (const u of LANDLORD_USES) {
+    const want = p.reallocShare * (target[u] - z.D[u]);
+    if (want < 0) dec[u] = Math.min(free(u), -want);
+    else if (!capped(u)) inc[u] = want;
+  }
+  // Legal limits bind at once on free units: tourist flats over the quota and free seasonal flats under a ban.
+  if (quota != null && z.D.str > quota) dec.str = Math.max(dec.str, z.D.str - quota);
+  if (pol.legalT <= 0) dec.temp = free('temp');
+
+  const moved = sum(LANDLORD_USES.map((u) => dec[u]));
+  const wanted = sum(LANDLORD_USES.map((u) => inc[u]));
+  const add: Record<LandlordUse, number> = { rent: 0, temp: 0, str: 0, vacant: 0 };
+  if (wanted >= moved) {
+    for (const u of LANDLORD_USES) add[u] = wanted > 0 ? (inc[u] * moved) / wanted : 0;
+  } else {
+    for (const u of LANDLORD_USES) add[u] = inc[u];
+    spreadOver(add, moved - wanted, share, (u) => capped(u) || dec[u] > 0);
+  }
+  for (const u of LANDLORD_USES) z.D[u] += add[u] - dec[u];
+}
+
+/** Adds x to the uses not excluded, in proportion to their logit share (to vacant if none is left). */
+function spreadOver(acc: Record<LandlordUse, number>, x: number, share: number[], excluded: (u: LandlordUse) => boolean): void {
+  const open = LANDLORD_USES.filter((u) => !excluded(u));
+  const s = sum(open.map((u) => share[LANDLORD_USES.indexOf(u)]!));
+  if (open.length === 0 || s <= 0) {
+    acc.vacant += x;
+    return;
+  }
+  for (const u of open) acc[u] += (x * share[LANDLORD_USES.indexOf(u)]!) / s;
+}
+
+/**
+ * Searchers choose a tenure and markets match with friction, in sequence (buy, long rent, seasonal,
+ * social). Whoever is not matched in one market re-chooses among the markets still open or stays put:
+ * this is how a shortage in one segment spills over into the next one.
+ */
+function chooseAndMatch(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: Policy, sh: Shock, s: number[]): ZoneStats {
+  const p = pack.params;
+  const opts = Array.from({ length: N_C }, (_, c) => tenureOptions(z, zi, c, p, pol, sh));
+  const dem = Array.from({ length: 5 }, () => new Array<number>(N_C).fill(0));
+  for (let c = 0; c < N_C; c++) {
+    if (s[c]! <= 0) continue;
+    const sh2 = tenureShares(opts[c]!);
+    for (let k = 0; k < 5; k++) dem[k]![c] = s[c]! * sh2[k]!;
+  }
+  const occ = (k: number) => sum(z.H.map((h) => h[k]!));
+  const free = {
+    rent: Math.max(0, z.D.rent - occ(T.rent)),
+    temp: Math.max(0, p.rho * z.D.temp - occ(T.temp)),
+    own: Math.max(0, p.forSaleShare * z.D.vacant),
+    soc: Math.max(0, z.D.soc - occ(T.soc)),
+  };
+  const stats: ZoneStats = {
+    theta: { rent: 1, temp: 1, own: 1 },
+    matches: { rent: 0, temp: 0, own: 0, soc: 0 },
+    seekers: { rent: 0, temp: 0, own: 0, soc: 0 },
+  };
+  const order: [Market | 'soc', number][] = [['own', T.own], ['rent', T.rent], ['temp', T.temp], ['soc', T.soc]];
+  const unmatchedSoc = new Array<number>(N_C).fill(0);
+  order.forEach(([m, k], step) => {
+    const d = dem[k]!;
+    const U = sum(d);
+    const V = free[m];
+    const M = m === 'soc' ? Math.min(U, V) : match(U, V, p.mu[m], p.alpha);
+    const f = U > 0 ? M / U : 0;
+    if (m !== 'soc') stats.theta[m] = tightness(U, V);
+    stats.matches[m] = M;
+    stats.seekers[m] = U;
+    if (m === 'own') {
+      z.D.vacant -= M;
+      z.D.ownocc += M;
+      w.fiscal += p.itp * z.P * M;
+    }
+    const later = order.slice(step + 1).map(([, kk]) => kk);
+    for (let c = 0; c < N_C; c++) {
+      z.H[c]![k]! += d[c]! * f;
+      const left = d[c]! * (1 - f);
+      if (left <= 0) continue;
+      if (m === 'soc') {
+        unmatchedSoc[c] = left;
+        continue;
+      }
+      // Second choice among the markets still open and staying put.
+      const u = opts[c]!.u.map((x, kk) => (kk === T.nohh || later.includes(kk) ? x : -Infinity));
+      softmax(u).forEach((x, kk) => (dem[kk]![c]! += left * x));
+    }
+  });
+  for (let c = 0; c < N_C; c++) {
+    const stay = dem[T.nohh]![c]! + unmatchedSoc[c]!;
+    const fall = cq(c) === 0 ? p.homelessShare * stay : 0;
+    z.homeless += fall;
+    z.H[c]![T.nohh]! += stay - fall;
+  }
+  return stats;
+}
+
+/** Prices move with tightness relative to the calibrated baseline; sale prices also carry expectations. */
+function prices(z: ZoneState, st: ZoneStats, pack: Pack): void {
+  const p = pack.params;
+  const ts = z.calib.thetaStar;
+  const g = (k: number, m: Market) => clamp(k * Math.log(st.theta[m] / ts[m]), -p.maxStep, p.maxStep);
+  z.R *= Math.exp(g(p.kappaR, 'rent'));
+  z.RT *= Math.exp(g(p.kappaT, 'temp'));
+  const gP = clamp(p.kappaP * Math.log(st.theta.own / ts.own) + p.omega * z.Eg, -p.maxStep, p.maxStep);
+  z.P *= Math.exp(gP);
+  z.Eg += p.lambda * (gP - z.Eg);
+}
+
+/** Starts respond to price over cost; completions arrive after the licence-and-build lag. */
+function construction(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: Policy, sh: Shock, led: Ledger): void {
+  const p = pack.params;
+  const eps = (p.eps[zi] ?? 1) * pol.epsMultiplier;
+  const stock = sum(Object.values(z.D));
+  const starts = p.starts0 * stock * (z.P / z.calib.Pref / sh.cc) ** eps;
+  const L = Math.max(1, Math.round(pol.licenceLag ?? p.L));
+  const done = z.pipe.shift() ?? 0;
+  while (z.pipe.length < L) z.pipe.push(0);
+  z.pipe[L - 1]! += starts;
+  z.D.vacant += done;
+
+  const socDone = z.socPipe.shift() ?? 0;
+  while (z.socPipe.length < p.Ls) z.socPipe.push(0);
+  z.socPipe[p.Ls - 1]! += pol.socBuild[zi] ?? 0;
+  z.D.soc += socDone;
+  w.fiscal -= p.socUnitCost * (pol.socBuild[zi] ?? 0);
+  led.completions += done + socDone;
+
+  const rv = p.ruin * z.D.vacant;
+  const rs = p.ruin * z.D.second;
+  z.D.vacant -= rv;
+  z.D.second -= rs;
+  led.ruin += rv + rs;
+}
+
+/** Quarterly public balance: tax on rents, vacancy surcharge, transfer tax already booked; minus rent subsidy. */
+function fiscal(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: Policy): void {
+  const p = pack.params;
+  const posted = postedRent(z, pol.rentCap[zi] ?? null);
+  const occRent = sum(z.H.map((h) => h[T.rent]!));
+  w.fiscal += p.tauR * posted * 3 * occRent;
+  w.fiscal += (pol.vacancySurcharge * p.ibiRate * z.P * z.D.vacant) / 4;
+  let bono = 0;
+  for (let c = 0; c < N_C; c++) bono += bonoFor(c, pol) * 3 * z.H[c]![T.rent]!;
+  w.fiscal -= bono;
+}
