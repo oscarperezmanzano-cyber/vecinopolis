@@ -1,7 +1,8 @@
 {
-  "name": "viviendum",
+  "name": "vecinopolis",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Argumentable housing-stock simulator (engine + country packs)",
   "type": "module",
   "scripts": {

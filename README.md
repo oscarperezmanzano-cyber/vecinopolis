@@ -1,4 +1,4 @@
-# Viviendum (working name)
+# Vecinópolis
 
 An argumentable simulator of a housing stock: who lives where, at what price, and what happens when the
 rules change (rent caps, tourist-flat quotas, vacancy taxes, youth rent bonus, land and permits, public
@@ -34,3 +34,8 @@ npm run build:web     # bundles web/main.ts -> web/dist/app.js; then serve web/ 
 - One engine (TypeScript), no second implementation: calibration in Python will call the CLI.
 - Every effect is tested by sign, not by magnitude; magnitudes come from calibration (spec section 9).
 - Simplifications are listed in the page itself. The model is there to be argued with.
+
+## License
+
+- Code: [GNU AGPL-3.0](LICENSE). If you run a modified version as a public web service, publish your changes.
+- Data packs (`packs/`), documentation (`docs/`) and simulation outputs: [CC BY 4.0](LICENSE-DATA).

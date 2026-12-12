@@ -1,4 +1,4 @@
-// Core types of the Viviendum engine. Spec: docs/specs/2026-12-12-viviendum-design.md section 6.
+// Core types of the Vecinopolis engine. Spec: docs/specs/2026-12-12-vecinopolis-design.md section 6.
 
 export const TENURES = ['own', 'rent', 'temp', 'soc', 'nohh'] as const;
 export type Tenure = (typeof TENURES)[number];

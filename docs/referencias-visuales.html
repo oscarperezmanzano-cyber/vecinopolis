@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Viviendum referencias visuales</title>
+<title>Vecinópolis: referencias visuales</title>
 <meta name="claude:search" content="Tablero de referencias visuales para un simulador de vivienda. Ocho direcciones de arte, cada una con una muestra dibujada, para qué sirve, sus riesgos y enlaces a juegos y webs de referencia. Se marcan las favoritas y se copia la elección. Parecido a un moodboard o una carta de estilos.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
@@ -72,7 +72,7 @@ footer{font-size:14px;color:var(--soft)}
 <header class="band">
  <div class="wrap hero">
   <div>
-   <h1>Viviendum: ocho caminos visuales</h1>
+   <h1>Vecinópolis: ocho caminos visuales</h1>
    <p>Cada tarjeta trae una muestra dibujada aquí mismo, con el tema del juego, y enlaces a juegos y webs reales para verlo en movimiento. Marca las que te gusten (pueden ser dos: una para el mapa y otra para la ilustración) y copia la elección.</p>
    <div class="chips"><span>Mapa de datos</span><span>Diorama</span><span>Edificio en corte</span><span>Panel de políticas</span><span>Propagación</span><span>Pixel art</span><span>Explicativo plano</span><span>Prensa</span></div>
   </div>
@@ -181,7 +181,7 @@ const cards=document.getElementById('cards');
 cards.innerHTML=D.map((d,i)=>`<article class="card${picked.includes(d.id)?' on':''}" id="c-${d.id}"><svg viewBox="0 0 320 200" role="img" aria-label="Muestra: ${esc(d.n)}">${d.svg()}</svg><div class="in"><h3>${i+1}. ${esc(d.n)}</h3><div class="tag">${esc(d.tag)}</div><dl><dt>Aporta</dt><dd>${esc(d.good)}</dd><dt>Riesgo</dt><dd>${esc(d.risk)}</dd><dt>En local</dt><dd>${esc(d.ai)}</dd></dl><div class="refs">${d.refs.map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}</div><label class="pick"><input type="checkbox" id="pk-${d.id}" data-id="${d.id}"${picked.includes(d.id)?' checked':''}> Me gusta</label></div></article>`).join('');
 document.getElementById('bars').innerHTML=D.map((d,i)=>`<div class="row"><div class="lab">${i+1}. ${esc(d.n)}</div><div class="meters">${d.s.map(v=>`<div class="m${v===5?' hot':''}" title="${v} de 5"><i style="width:${v*20}%"></i></div>`).join('')}</div></div>`).join('');
 const out=document.getElementById('out');
-const txt=()=>picked.length?'Viviendum, referencias elegidas: '+picked.map(id=>{const i=D.findIndex(d=>d.id===id);return (i+1)+'. '+D[i].n}).join('; '):'';
+const txt=()=>picked.length?'Vecinópolis, referencias elegidas: '+picked.map(id=>{const i=D.findIndex(d=>d.id===id);return (i+1)+'. '+D[i].n}).join('; '):'';
 const show=()=>{out.textContent=picked.length?txt():'Nada marcado todavía.'};show();
 cards.addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;picked=e.target.checked?[...new Set([...picked,id])]:picked.filter(x=>x!==id);document.getElementById('c-'+id).classList.toggle('on',e.target.checked);try{localStorage.setItem('viviendum-refs-v1',JSON.stringify(picked))}catch(err){}show()});
 document.getElementById('copy').addEventListener('click',async()=>{if(!picked.length){out.textContent='Marca al menos un camino.';return}try{await navigator.clipboard.writeText(txt());out.textContent='Copiado. Pégalo en el chat.'}catch(err){out.textContent=txt()+' (cópialo a mano)'}});

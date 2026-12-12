@@ -1,12 +1,11 @@
-# Viviendum: diseño v0 (producto y modelo)
+# Vecinópolis: diseño v0 (producto y modelo)
 
-> **2026-12-12. Versión v0 para revisión de Oscar.** Sustituye las partes de diseño de
-> `docs/2026-12-12-auditoria-y-plan.md`; la auditoría y el calendario siguen valiendo.
-> «Viviendum» es un nombre provisional (§3). La palabra «juego» designa el producto y «modelo» el núcleo numérico.
+> **2026-12-12. Versión v0.** El proyecto se llamó «Viviendum» hasta el 2026-12-12; el nombre elegido es
+> **Vecinópolis** (§3). La palabra «juego» designa el producto y «modelo» el núcleo numérico.
 
 ## 1. Propósito y criterio de éxito
 
-Viviendum es un simulador **argumentable** de un parque de viviendas. Sirve para ver qué pasa cuando
+Vecinópolis es un simulador **argumentable** de un parque de viviendas. Sirve para ver qué pasa cuando
 cambian la oferta, la demanda, la población, la migración o las políticas (topes, impuestos,
 pisos turísticos, vivienda pública). Va dirigido a jóvenes de 20 a 35 años y a la ciudadanía general,
 y tiene un modo experto. **No defiende ninguna tesis.**
@@ -27,8 +26,8 @@ el sistema visual (§5), el modelo v0 (§6–7) y la forma del primer prototipo 
 ## 3. Nombre y URL
 
 **URL.** Mientras no haya un prototipo que lo merezca, se trabaja **en local**. Después se publica en
-`tqh.es/viviendum/`, sin dominio nuevo. Para no tocar el build de `tqh-web`, la publicación será un
-proyecto de Pages propio enrutado por el Worker `tqh-edge` en `/viviendum/*` (detalle en el plan de
+`tqh.es/vecinopolis/`, sin dominio nuevo. Para no tocar el build de `tqh-web`, la publicación será un
+proyecto de Pages propio enrutado por el Worker `tqh-edge` en `/vecinopolis/*` (detalle en el plan de
 despliegue, no ahora). La ruta pública usará el nombre que se elija.
 
 **Nombre.** Candidatos comprobados el 2026-12-12 en la OEPM (búsqueda «contiene») y en dominios
@@ -45,9 +44,8 @@ despliegue, no ahora). La ruta pública usará el nombre que se elija.
 | Rellano | 23 coincidencias por subcadena; ELRELLANO.COM en clase 38 | ocupado | ocupado | Bonito, pero saturado |
 | Azotea | 32 coincidencias, entre ellas AZOTEA INMOBILIARIA | — | — | Descartado |
 
-Recomendación: **Vecinópolis**, por neutralidad, dominios libres para cuando toque y por su encaje
-visual. Mientras Oscar no elija, el código usa el identificador neutro `viviendum` y los textos
-visibles leen el nombre de una sola constante.
+**Decisión (2026-12-12): Vecinópolis**, por neutralidad, dominios libres para cuando toque y por su encaje
+visual. Identificador técnico: `vecinopolis`.
 
 ## 4. Lo que enseñan los juegos de una sola mecánica
 
@@ -56,7 +54,7 @@ código ni la expresión concreta de ningún juego. Fuentes leídas: Inside the 
 DOMA/doma.play, Rent Hike y Parable of the Polygons. ULI, Next City, Planetizen y The Tyee rechazaron
 la lectura automática (403).
 
-| Lección | De dónde | Cómo entra en Viviendum |
+| Lección | De dónde | Cómo entra en Vecinópolis |
 |---|---|---|
 | Una sola idea por pantalla. La mecánica se entiende jugando, no leyendo | Polygons, Inside the Rent | Cada reto aísla **una** palanca y **un** efecto (p. ej. «el tope y la temporada») |
 | Un parámetro pequeño cruza un umbral y el resultado cambia de golpe | Polygons | Los deslizadores marcan el umbral donde la política pasa a ser vinculante (p. ej. tope < alquiler de mercado) |
@@ -340,7 +338,6 @@ fases F4–F8.
 
 ## 14. Preguntas abiertas para Oscar
 
-1. Nombre: Vecinópolis (recomendado), Ladrillópolis, Habitópolis o Viviendum.
-2. ¿Te vale el reparto de los siete estilos por nivel de zoom del §5?
-3. Licencia del repositorio: recomiendo **AGPL-3.0** para el código (quien lo reutilice en una web tiene
-   que publicar sus cambios) y CC BY 4.0 para los datos derivados. La alternativa permisiva es MIT.
+1. ~~Nombre~~ → **Vecinópolis** (2026-12-12).
+2. ~~Reparto de los siete estilos por nivel de zoom del §5~~ → aprobado con el prototipo (2026-12-12).
+3. ~~Licencia~~ → **AGPL-3.0** para el código y **CC BY 4.0** para los datos y documentos (2026-12-12).
