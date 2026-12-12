@@ -284,6 +284,11 @@ packs/<id>/levers.json     palancas disponibles, base legal e instituciones que 
 Un esquema y un test validan cualquier paquete. `lab` (3 zonas sintéticas: Capital, Corona e Interior) es
 el primero: sirve para el tutorial, los tests y el prototipo. `es` llega en F1.
 
+**Estado (2026-12-12):** `packs/es.json`, 52 provincias, generado por `scripts/build_es.py` desde INE y MIVAU,
+en un único JSON (no en los cinco ficheros de arriba, que quedan para cuando haya escenarios y palancas por país).
+Reproduce los hogares de la ECP y el parque del Censo 2021 llevado al último recuento de hogares. Lo que no es
+dato va como supuesto con nombre en el bloque `meta`.
+
 ## 9. Calibración y validación (F3)
 
 - **Priors** del §6.6. **Ajuste bayesiano** a las series 2008–2025 (precio, alquiler, compraventas, visados,
@@ -329,6 +334,8 @@ Para decidir si merece la pena un dominio:
   - Vivienda pública → baja `homeless` del quintil 1.
 - **Determinismo:** misma entrada, misma salida, byte a byte.
 - **Rendimiento:** 80 trimestres × 400 zonas en menos de 1 s (benchmark en CI cuando exista `es`).
+  Medido el 2026-12-12 con `es` (52 provincias): 80 trimestres en 1,5 s con la calibración incluida. Aún no
+  llega: la migración es O(zonas²) y la calibración repite el paso 60 veces. Pendiente de perfilar antes de las FUA.
 
 ## 13. Fuera de alcance de v0
 

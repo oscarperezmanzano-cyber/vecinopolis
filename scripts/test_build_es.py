@@ -72,6 +72,19 @@ class FullBuild(unittest.TestCase):
         hh = sum(z["D"]["ownocc"] + z["occupied"]["rent"] + z["occupied"]["temp"] + z["occupied"]["soc"] for z in zs)
         self.assertTrue(18_500_000 < hh < 21_500_000, hh)
 
+    def test_reproduces_ine_totals(self):
+        """F1 acceptance: households equal the ECP national total and the stock equals the census total plus the
+        households added since the census (the roll-forward), up to rounding."""
+        ecp = next(b.latest_value(s) for s in b._tempus(b.RAW, "households_size")
+                   if s["Nombre"].startswith("Total Nacional. Total. Hogares"))
+        zs = self.pack["zones"]
+        hh = sum(z["D"]["ownocc"] + z["occupied"]["rent"] + z["occupied"]["temp"] + z["occupied"]["soc"] for z in zs)
+        self.assertAlmostEqual(hh / ecp, 1, delta=1e-5)
+        census = b.load_census(b.RAW, b.Geo())
+        stock = sum(sum(z["D"].values()) for z in zs)
+        expected = census["total"].sum() + ecp - census["main"].sum()
+        self.assertAlmostEqual(stock / expected, 1, delta=1e-5)  # empty stock is the residual, so it closes exactly
+
     def test_every_zone_is_feasible(self):
         for z in self.pack["zones"]:
             with self.subTest(zone=z["id"]):
