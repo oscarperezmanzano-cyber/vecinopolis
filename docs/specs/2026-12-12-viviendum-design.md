@@ -229,6 +229,34 @@ referencias:
 **Pendiente de verificar antes de F3:** todas las magnitudes citadas se leerán del paper original.
 Este documento solo afirma sentidos y formas funcionales.
 
+### 6.7 Cambios forzados por la implementación (2026-12-12)
+
+Al correr el modelo aparecieron siete fallos de diseño. Cada uno se corrigió con un test:
+
+1. **Caseros: ajuste de stock, no de flujo.** Repartir cada trimestre los pisos libres según las cuotas de
+   t0 mandaba a otros usos el alquiler que quedaba libre: las vacías se multiplicaban por 4 sin tocar nada.
+   Ahora el logit fija **cuotas objetivo del parque** (alquiler, temporada, turístico, vacía). El casero se
+   acerca a ellas a ritmo `reallocShare` y **solo con pisos libres**: nadie es desahuciado para cambiar de uso.
+2. **Constantes de tenencia calibradas.** Sin ellas, 550 € de temporada ganaban a 1.300 € de alquiler largo,
+   y 35.000 buscaban temporada frente a 2.600 alquiler. `ascTenure[z][k]` se ajusta en t0 por contracción
+   (tipo BLP) para que la demanda de cada mercado iguale su rotación: salidas más disoluciones.
+3. **Búsqueda secuencial con rebote.** Orden: comprar, alquiler largo, temporada. Quien no casa en un
+   mercado vuelve a elegir entre los que quedan o se queda donde está. Sin esto, un tope no afecta al
+   mercado secundario.
+4. **Vivienda pública por lista de espera**, no por elección de mercado. Primero una cuota para personas sin
+   hogar. Después, hogares de quintiles 1–2 que viven de alquiler, en temporada o con su familia. Al salir
+   liberan pisos de mercado. Antes, la vivienda pública nueva se quedaba vacía.
+5. **Precio sombra con tope.** La estrechez que mueve `R` se evalúa a `R`, no al tope. Antes, `R` llegaba
+   a 3 veces el alquiler de mercado.
+6. **Desplazamiento de oferta** (`startsMultiplier`). La elasticidad sola solo actúa si `P` se aleja de
+   `Pref`. Suelo y licencias desplazan la curva de oferta.
+7. **Esfuerzo joven a la manera del CJE.** Alquiler neto de bono entre el ingreso medio de todos los hogares
+   jóvenes, con composición fija. Medirlo sobre los inquilinos daba artefactos de composición.
+
+**Signo ambiguo y no testeado: `RT` con tope.** El rebote de demanda lo sube; la oferta que se pasa a
+temporada (2,5 plazas por piso) lo baja. Es un objetivo de calibración con datos (Cataluña 2024–25), no una
+propiedad del modelo.
+
 ## 7. Palancas v0
 
 | Palanca | Entra en | Rango en el juego |
@@ -271,12 +299,15 @@ Para decidir si merece la pena un dominio:
 
 - Núcleo TS con el paquete `lab`.
 - CLI que corre un escenario y saca una tabla.
-- Página local con el mapa esquemático de 3 zonas, 5 palancas (tope, temporada, cuota turística,
-  recargo de vacías y bono) y 6 indicadores en el tiempo.
-- Un reto: «baja el esfuerzo de los jóvenes de la Capital por debajo del 35 % en 5 años sin que caiga
-  la oferta de alquiler largo».
-
-Lo isométrico llega en la iteración siguiente.
+- Página local con diorama isométrico en pixel art generado por código, 6 palancas (tope, cupo turístico,
+  recargo de vacías, bono joven, suelo y licencias, vivienda pública), 6 indicadores frente a «sin
+  cambios», titulares y estado compartible en la URL.
+- **Reto (hecho):** en 8 años, esfuerzo joven en la Capital por debajo del 46 % (hoy 51,5 %), sin perder
+  alquiler largo, sin más hogares sin techo y con un coste fiscal neto de 1.000 M€ como máximo. Con el 35 %
+  en 5 años de la versión anterior no se podía ganar.
+  Ganan rutas de tradición política distinta (suelo; cupo turístico + recargo de vacías). Las respuestas de
+  una sola palanca pierden: el tope solo pierde oferta; el bono solo es caro y sube el alquiler. Hay un
+  test que lo comprueba (`test/game.test.ts`).
 
 ## 11. Neutralidad (verificada por tests)
 

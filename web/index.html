@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Viviendum · laboratorio</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Viviendum <span>laboratorio</span></h1>
+      <p class="lede">Cambia las reglas del mercado de la vivienda y mira qué pasa en ocho años. Tres zonas inventadas, un modelo económico que puedes leer entero.</p>
+    </div>
+    <p class="synthetic">Datos sintéticos: ninguna cifra describe un lugar real.</p>
+  </header>
+
+  <main class="grid">
+    <aside class="panel" aria-label="Palancas">
+      <h2>Tus palancas</h2>
+      <div id="levers"></div>
+      <button id="reset" type="button">Volver a no hacer nada</button>
+    </aside>
+
+    <section class="stage">
+      <div class="stage-head">
+        <h2><span id="zone-name"></span> · <span id="year"></span></h2>
+        <p class="hint">Pulsa una zona para ver sus cifras.</p>
+      </div>
+      <canvas id="diorama" width="330" height="125" aria-label="Diorama de las tres zonas, coloreado por uso de la vivienda"></canvas>
+      <label class="time">Línea temporal <input type="range" id="time" min="0" max="32" step="1"></label>
+      <ul id="legend" class="legend"></ul>
+      <ul id="press" class="press" aria-live="polite"></ul>
+    </section>
+
+    <section class="side">
+      <div id="challenge" class="challenge">
+        <h2 id="challenge-title"></h2>
+        <p id="challenge-text"></p>
+        <ul id="goals"></ul>
+        <p id="verdict" class="verdict"></p>
+      </div>
+      <div id="cards" class="cards"></div>
+    </section>
+  </main>
+
+  <details class="simplify">
+    <summary>Qué simplifica este modelo (y por qué)</summary>
+    <ul>
+      <li>Hogares en 20 grupos (5 niveles de renta × 4 edades), no personas una a una: basta para ver quién gana y quién pierde.</li>
+      <li>Cada propietario elige el uso de su piso libre por rentabilidad neta; nadie es desahuciado para cambiar de uso.</li>
+      <li>Quien no encuentra alquiler largo prueba la temporada o se queda en casa: por eso un mercado contagia al siguiente.</li>
+      <li>Los precios reaccionan a la cola de candidatos por piso. Con tope, el precio que verías sin tope sigue calculándose (línea «sin él»).</li>
+      <li>La obra nueva tarda en llegar: licencias y construcción, entre 1,5 y 2,5 años; la vivienda pública, 3.</li>
+      <li>Sin efectos sobre la calidad de la vivienda, el mercado negro ni la economía general. Están en la lista para versiones futuras.</li>
+    </ul>
+    <p>Código, ecuaciones y supuestos: abiertos. Si crees que algo está mal, el modelo está para discutirlo.</p>
+  </details>
+
+  <script src="dist/app.js"></script>
+</body>
+</html>

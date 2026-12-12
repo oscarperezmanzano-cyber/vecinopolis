@@ -16,6 +16,7 @@ export interface ZoneIndicators {
   homeless: number;
   vacancyRate: number;
   stockRent: number; stockTemp: number; stockStr: number; stockVacant: number; stock: number;
+  stockOwn: number; stockSoc: number; stockSecond: number;
   transactions: number;
 }
 
@@ -51,6 +52,7 @@ export function zoneIndicators(z: ZoneState, zi: number, pol: Policy, st: ZoneSt
     homeless: z.homeless,
     vacancyRate: z.D.vacant / stock,
     stockRent: z.D.rent, stockTemp: z.D.temp, stockStr: z.D.str, stockVacant: z.D.vacant, stock,
+    stockOwn: z.D.ownocc, stockSoc: z.D.soc, stockSecond: z.D.second,
     transactions: st?.matches.own ?? 0,
   };
 }
