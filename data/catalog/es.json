@@ -1,0 +1,21 @@
+{
+  "pack": "es",
+  "note": "Open data sources for the Spain pack. Each entry says what the model uses it for. Ids are INE Tempus table ids, discovered with the TABLAS_OPERACION endpoint on 2026-12-12.",
+  "license_note": "INE data are reusable with attribution (Aviso legal INE, reuse under Law 37/2007). Raw downloads are not committed.",
+  "sources": [
+    {"key": "population_age", "publisher": "INE", "operation": "ECP", "table": 56940, "nult": 8, "use": "Households and cohorts: resident population by province, sex and single year of age."},
+    {"key": "households_size", "publisher": "INE", "operation": "ECP", "table": 60133, "nult": 8, "use": "Number of households per province (by size) to turn population into household cohorts."},
+    {"key": "migration_balance", "publisher": "INE", "operation": "EMCR", "table": 69764, "nult": 5, "use": "Internal and international migration balances by province and age group: migration calibration."},
+    {"key": "rent_index_province", "publisher": "INE", "operation": "IPVA", "table": 59058, "nult": 15, "use": "Rental price index by province (from tax data): rent levels and growth."},
+    {"key": "price_index_ccaa", "publisher": "INE", "operation": "IPV", "table": 80270, "nult": 80, "use": "Quarterly house price index by region since 2007: price calibration and backtest."},
+    {"key": "tourist_dwellings", "publisher": "INE", "operation": "VTE", "table": 39364, "nult": 12, "use": "Tourist dwellings and beds by province: STR stock."},
+    {"key": "tourist_share", "publisher": "INE", "operation": "VTE", "table": 46141, "nult": 12, "use": "Tourist dwellings as share of all dwellings by province: implied total stock check."}
+  ],
+  "pending": [
+    "Housing stock by use (main, secondary, vacant) and tenure by province: Census 2021 housing tables or MIVAU 'parque de viviendas'. Locate the machine-readable source.",
+    "Household income by province and quintile: INE ADRH (one table per province) and ECV.",
+    "Completions and permits by province: MIVAU 'certificados de fin de obra' and 'visados'.",
+    "Valor tasado and transactions by province: MIVAU quarterly bulletins.",
+    "Public housing stock: MIVAU 'vivienda protegida' series."
+  ]
+}

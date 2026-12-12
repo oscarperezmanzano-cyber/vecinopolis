@@ -1,0 +1,189 @@
+"""Download the open data sources of the Spain pack (data/catalog/es.json) into data/raw/es/.
+
+Dry run by default: prints what it would fetch. Use --apply to download.
+
+The bytes come from outside, so the client is deliberately narrow:
+- only https to an allowlisted host, and redirects are refused (no silent hop to another host);
+- connect/read timeout and a hard size cap read before parsing;
+- JSON parsed with duplicate keys rejected and deep nesting turned into FetchError;
+- output file names come from our catalogue (validated integers), never from the server;
+- atomic writes and a manifest with URL, size, sha256 and retrieval time.
+Standard library only, so the public repository has no Python dependency.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import logging
+import os
+import sys
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+LOG = logging.getLogger("fetch_es")
+ROOT = Path(__file__).resolve().parent.parent
+CATALOG = ROOT / "data" / "catalog" / "es.json"
+RAW = ROOT / "data" / "raw" / "es"
+
+ALLOWED_HOSTS = frozenset({"servicios.ine.es"})
+INE_TABLE_URL = "https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/{table}"
+MAX_BYTES = 60 * 1024 * 1024
+TIMEOUT_S = 60
+USER_AGENT = "vecinopolis-data-fetch/0.1 (open-source housing simulator)"
+
+
+class FetchError(Exception):
+    """The only error type this module raises for anything that came from outside."""
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D102 - stdlib signature
+        raise FetchError(f"redirect refused ({code}) to {newurl!r}")
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def check_url(url: str) -> str:
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https":
+        raise FetchError(f"only https is allowed: {url!r}")
+    if parts.hostname not in ALLOWED_HOSTS or parts.port not in (None, 443) or parts.username or parts.password:
+        raise FetchError(f"host not allowed: {url!r}")
+    return url
+
+
+def table_url(table: object, nult: object) -> str:
+    if type(table) is not int or not 0 < table < 10_000_000:
+        raise FetchError(f"invalid table id: {table!r}")
+    if type(nult) is not int or not 0 < nult <= 1000:
+        raise FetchError(f"invalid nult: {nult!r}")
+    return check_url(INE_TABLE_URL.format(table=table) + "?" + urllib.parse.urlencode({"nult": nult}))
+
+
+def read_capped(stream, limit: int = MAX_BYTES) -> bytes:
+    data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise FetchError(f"response larger than {limit} bytes")
+    return data
+
+
+def _no_duplicates(pairs: list[tuple[str, object]]) -> dict:
+    out: dict = {}
+    for k, v in pairs:
+        if k in out:
+            raise FetchError(f"duplicate JSON key: {k!r}")
+        out[k] = v
+    return out
+
+
+def parse_json(data: bytes) -> object:
+    try:
+        return json.loads(data.decode("utf-8"), object_pairs_hook=_no_duplicates)
+    except FetchError:
+        raise
+    except RecursionError as e:
+        raise FetchError("JSON nested too deeply") from e
+    except (UnicodeDecodeError, ValueError) as e:
+        raise FetchError(f"invalid JSON: {e}") from e
+
+
+def fetch(url: str, opener=_OPENER) -> bytes:
+    req = urllib.request.Request(check_url(url), headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+    try:
+        with opener.open(req, timeout=TIMEOUT_S) as resp:
+            if resp.status != 200:
+                raise FetchError(f"HTTP {resp.status} for {url}")
+            return read_capped(resp)
+    except FetchError:
+        raise
+    except urllib.error.HTTPError as e:
+        raise FetchError(f"HTTP {e.code} for {url}") from e
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise FetchError(f"network error for {url}: {e}") from e
+
+
+def validate_ine_table(doc: object) -> int:
+    """An INE Tempus table is a non-empty list of series objects with a Nombre and a Data list."""
+    if type(doc) is not list or not doc:
+        raise FetchError("INE table: expected a non-empty list of series")
+    for s in doc:
+        if type(s) is not dict or type(s.get("Nombre")) is not str or type(s.get("Data")) is not list:
+            raise FetchError("INE table: series without Nombre/Data")
+    return len(doc)
+
+
+def write_atomic(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def load_catalog(path: Path = CATALOG) -> list[dict]:
+    doc = parse_json(read_capped(path.open("rb"), 1_000_000))
+    if type(doc) is not dict or type(doc.get("sources")) is not list:
+        raise FetchError("catalog: missing sources list")
+    keys = set()
+    for s in doc["sources"]:
+        if type(s) is not dict or type(s.get("key")) is not str or not s["key"].replace("_", "").isalnum():
+            raise FetchError(f"catalog: bad entry {s!r}")
+        if s["key"] in keys:
+            raise FetchError(f"catalog: duplicate key {s['key']}")
+        keys.add(s["key"])
+    return doc["sources"]
+
+
+def run(apply: bool, only: set[str] | None = None) -> int:
+    sources = [s for s in load_catalog() if not only or s["key"] in only]
+    manifest_path = RAW / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
+    failures = 0
+    for s in sources:
+        url = table_url(s.get("table"), s.get("nult"))
+        target = RAW / f"{s['key']}.json"
+        if not apply:
+            LOG.info("[dry-run] %s <- %s -> %s", s["key"], url, target.relative_to(ROOT))
+            continue
+        try:
+            data = fetch(url)
+            n = validate_ine_table(parse_json(data))
+        except FetchError as e:
+            LOG.error("%s: %s", s["key"], e)
+            failures += 1
+            continue
+        write_atomic(target, data)
+        manifest[s["key"]] = {
+            "url": url, "bytes": len(data), "series": n, "sha256": hashlib.sha256(data).hexdigest(),
+            "retrieved": datetime.now(timezone.utc).isoformat(timespec="seconds"), "publisher": s.get("publisher"),
+        }
+        LOG.info("%s: %d series, %d bytes", s["key"], n, len(data))
+    if apply:
+        write_atomic(manifest_path, (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    return 1 if failures else 0
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--apply", action="store_true", help="download (default: dry run)")
+    ap.add_argument("--only", nargs="*", help="catalogue keys to fetch")
+    a = ap.parse_args()
+    return run(a.apply, set(a.only) if a.only else None)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

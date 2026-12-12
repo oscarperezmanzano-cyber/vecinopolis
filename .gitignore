@@ -2,3 +2,5 @@ node_modules/
 web/dist/
 *.log
 scratch/
+data/raw/
+__pycache__/

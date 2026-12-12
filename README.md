@@ -17,6 +17,17 @@ npm run sim -- --quarters 32 --policy '{"rentCap":[1100,null,null]}'
 npm run build:web     # bundles web/main.ts -> web/dist/app.js; then serve web/ with any static server
 ```
 
+## Data (Spain pack, in progress)
+
+```powershell
+python scripts/fetch_es.py            # dry run: lists the INE tables of data/catalog/es.json
+python scripts/fetch_es.py --apply    # downloads them to data/raw/es/ (not committed) with a sha256 manifest
+python -m unittest scripts/test_fetch_es.py
+```
+
+Standard library only. The client accepts only https to `servicios.ine.es`, refuses redirects, caps size and
+rejects malformed JSON. Source: INE (reuse with attribution).
+
 ## Layout
 
 | Path | What |
