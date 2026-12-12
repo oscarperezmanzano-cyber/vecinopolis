@@ -9,6 +9,7 @@ export interface Ledger {
 
 export interface ZoneStats {
   theta: Record<Market, number>; // tightness before matching
+  thetaRentShadow: number; // rent tightness evaluated at the shadow rent (differs only under a binding cap)
   matches: Record<Market | 'soc', number>;
   seekers: Record<Market | 'soc', number>;
 }
@@ -189,9 +190,10 @@ function spreadOver(acc: Record<LandlordUse, number>, x: number, share: number[]
 }
 
 /**
- * Searchers choose a tenure and markets match with friction, in sequence (buy, long rent, seasonal,
- * social). Whoever is not matched in one market re-chooses among the markets still open or stays put:
- * this is how a shortage in one segment spills over into the next one.
+ * Searchers choose a tenure and markets match with friction, in sequence (buy, long rent, seasonal).
+ * Whoever is not matched in one market re-chooses among the markets still open or stays put: this is how
+ * a shortage in one segment spills over into the next one. Social housing is then allocated from a
+ * waiting list (allocateSocial).
  */
 function chooseAndMatch(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: Policy, sh: Shock, s: number[]): ZoneStats {
   const p = pack.params;
@@ -202,27 +204,26 @@ function chooseAndMatch(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol
     const sh2 = tenureShares(opts[c]!);
     for (let k = 0; k < 5; k++) dem[k]![c] = s[c]! * sh2[k]!;
   }
+  const firstRent = sum(dem[T.rent]!);
   const occ = (k: number) => sum(z.H.map((h) => h[k]!));
   const free = {
     rent: Math.max(0, z.D.rent - occ(T.rent)),
     temp: Math.max(0, p.rho * z.D.temp - occ(T.temp)),
     own: Math.max(0, p.forSaleShare * z.D.vacant),
-    soc: Math.max(0, z.D.soc - occ(T.soc)),
   };
   const stats: ZoneStats = {
     theta: { rent: 1, temp: 1, own: 1 },
+    thetaRentShadow: 1,
     matches: { rent: 0, temp: 0, own: 0, soc: 0 },
     seekers: { rent: 0, temp: 0, own: 0, soc: 0 },
   };
-  const order: [Market | 'soc', number][] = [['own', T.own], ['rent', T.rent], ['temp', T.temp], ['soc', T.soc]];
-  const unmatchedSoc = new Array<number>(N_C).fill(0);
-  order.forEach(([m, k], step) => {
+  const order: [Market, number][] = [['own', T.own], ['rent', T.rent], ['temp', T.temp]];
+  order.forEach(([m, k], idx) => {
     const d = dem[k]!;
     const U = sum(d);
-    const V = free[m];
-    const M = m === 'soc' ? Math.min(U, V) : match(U, V, p.mu[m], p.alpha);
+    const M = match(U, free[m], p.mu[m], p.alpha);
     const f = U > 0 ? M / U : 0;
-    if (m !== 'soc') stats.theta[m] = tightness(U, V);
+    stats.theta[m] = tightness(U, free[m]);
     stats.matches[m] = M;
     stats.seekers[m] = U;
     if (m === 'own') {
@@ -230,27 +231,58 @@ function chooseAndMatch(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol
       z.D.ownocc += M;
       w.fiscal += p.itp * z.P * M;
     }
-    const later = order.slice(step + 1).map(([, kk]) => kk);
+    const later = order.slice(idx + 1).map(([, kk]) => kk);
     for (let c = 0; c < N_C; c++) {
       z.H[c]![k]! += d[c]! * f;
       const left = d[c]! * (1 - f);
       if (left <= 0) continue;
-      if (m === 'soc') {
-        unmatchedSoc[c] = left;
-        continue;
-      }
-      // Second choice among the markets still open and staying put.
       const u = opts[c]!.u.map((x, kk) => (kk === T.nohh || later.includes(kk) ? x : -Infinity));
       softmax(u).forEach((x, kk) => (dem[kk]![c]! += left * x));
     }
   });
   for (let c = 0; c < N_C; c++) {
-    const stay = dem[T.nohh]![c]! + unmatchedSoc[c]!;
+    const stay = dem[T.nohh]![c]!;
     const fall = cq(c) === 0 ? p.homelessShare * stay : 0;
     z.homeless += fall;
     z.H[c]![T.nohh]! += stay - fall;
   }
+
+  // Under a binding cap the observed queue is measured at the capped rent. The shadow (market-clearing)
+  // rent must react to the queue that would exist at the shadow rent itself, or it would spiral.
+  stats.thetaRentShadow = stats.theta.rent;
+  const cap = pol.rentCap[zi];
+  if (cap != null && cap < z.R && firstRent > 0) {
+    const uncapped: Policy = { ...pol, rentCap: pol.rentCap.map((x, i) => (i === zi ? null : x)) };
+    let atR = 0;
+    for (let c = 0; c < N_C; c++) if (s[c]! > 0) atR += s[c]! * tenureShares(tenureOptions(z, zi, c, p, uncapped, sh))[T.rent]!;
+    stats.thetaRentShadow = stats.theta.rent * (atR / firstRent);
+  }
+  allocateSocial(z, p, stats);
   return stats;
+}
+
+/** Free social flats go first to homeless people (a priority share), then to low-income applicants. */
+function allocateSocial(z: ZoneState, p: Pack['params'], stats: ZoneStats): void {
+  let V = Math.max(0, z.D.soc - sum(z.H.map((h) => h[T.soc]!)));
+  const fromStreet = Math.min(p.socHomelessPriority * V, p.socApply * 4 * z.homeless);
+  z.homeless -= fromStreet;
+  z.H[cix(0, 1)]![T.soc]! += fromStreet;
+  V -= fromStreet;
+  const ks = [T.rent, T.temp, T.nohh];
+  let A = 0;
+  for (let c = 0; c < N_C; c++) if (cq(c) <= 1) for (const k of ks) A += p.socApply * z.H[c]![k]!;
+  const M = Math.min(V, A);
+  const f = A > 0 ? M / A : 0;
+  for (let c = 0; c < N_C; c++) {
+    if (cq(c) > 1) continue;
+    for (const k of ks) {
+      const mv = f * p.socApply * z.H[c]![k]!;
+      z.H[c]![k]! -= mv;
+      z.H[c]![T.soc]! += mv;
+    }
+  }
+  stats.seekers.soc = A + fromStreet;
+  stats.matches.soc = M + fromStreet;
 }
 
 /** Prices move with tightness relative to the calibrated baseline; sale prices also carry expectations. */
@@ -258,7 +290,7 @@ function prices(z: ZoneState, st: ZoneStats, pack: Pack): void {
   const p = pack.params;
   const ts = z.calib.thetaStar;
   const g = (k: number, m: Market) => clamp(k * Math.log(st.theta[m] / ts[m]), -p.maxStep, p.maxStep);
-  z.R *= Math.exp(g(p.kappaR, 'rent'));
+  z.R *= Math.exp(clamp(p.kappaR * Math.log(st.thetaRentShadow / ts.rent), -p.maxStep, p.maxStep));
   z.RT *= Math.exp(g(p.kappaT, 'temp'));
   const gP = clamp(p.kappaP * Math.log(st.theta.own / ts.own) + p.omega * z.Eg, -p.maxStep, p.maxStep);
   z.P *= Math.exp(gP);
@@ -270,7 +302,7 @@ function construction(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: 
   const p = pack.params;
   const eps = (p.eps[zi] ?? 1) * pol.epsMultiplier;
   const stock = sum(Object.values(z.D));
-  const starts = p.starts0 * stock * (z.P / z.calib.Pref / sh.cc) ** eps;
+  const starts = p.starts0 * pol.startsMultiplier * stock * (z.P / z.calib.Pref / sh.cc) ** eps;
   const L = Math.max(1, Math.round(pol.licenceLag ?? p.L));
   const done = z.pipe.shift() ?? 0;
   while (z.pipe.length < L) z.pipe.push(0);

@@ -63,7 +63,7 @@ export function tenureOptions(z: ZoneState, zi: number, c: number, p: Params, po
   if (pol.legalT <= 0) u[T.temp] = -Infinity;
 
   cost[T.soc] = p.socRentShare * Y;
-  u[T.soc] = cq(c) <= 1 ? util(T.soc, p.socRentShare) : -Infinity;
+  u[T.soc] = -Infinity; // social housing is allocated from a waiting list, not chosen in a market (step.ts)
 
   cost[T.nohh] = p.nohhCostShare * Y;
   u[T.nohh] = util(T.nohh, p.nohhCostShare);

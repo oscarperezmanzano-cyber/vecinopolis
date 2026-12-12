@@ -35,6 +35,12 @@ describe('comparative statics (Capital, 5 years)', () => {
     expect(r.stock).toBeGreaterThan(base.stock);
   });
 
+  it('releasing land and permits adds dwellings and lowers rents', () => {
+    const r = at({ startsMultiplier: 2.5, licenceLag: 6 });
+    expect(r.stock).toBeGreaterThan(base.stock);
+    expect(r.rentShadow).toBeLessThan(base.rentShadow);
+  });
+
   it('a demand-side rent subsidy raises the market rent', () => {
     expect(at({ bono: 250 }).rentShadow).toBeGreaterThan(base.rentShadow);
   });

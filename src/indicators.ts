@@ -10,7 +10,7 @@ export interface ZoneIndicators {
   rentShadow: number; // market-clearing rent (differs from rent when a cap binds)
   rentTemp: number;
   price: number;
-  youngEffort: number; // posted long rent / mean income of a household aged 18-34 (CJE-style theoretical effort)
+  youngEffort: number; // long rent net of the bono / mean income of households aged 18-34 (CJE-style theoretical effort)
   overburden: number; // share of formed households paying > 40 % of income
   youngEmancipation: number; // formed young households / all potential young households
   homeless: number;
@@ -30,8 +30,8 @@ export function zoneIndicators(z: ZoneState, zi: number, pol: Policy, st: ZoneSt
     const Y = z.Y[c]!;
     const rentCost = Math.max(posted - bonoFor(c, pol), 0.05 * posted);
     if (ca(c) === 0) {
-      effW += sum(h) * Y;
-      effN += sum(h);
+      effW += sum(h) * rentCost; // what a young household searching today would pay, net of the bono
+      effN += sum(h) * Y;
       yForm += h[T.own]! + h[T.rent]! + h[T.temp]! + h[T.soc]!;
       yPot += sum(h);
     }
@@ -45,7 +45,7 @@ export function zoneIndicators(z: ZoneState, zi: number, pol: Policy, st: ZoneSt
     rentShadow: z.R,
     rentTemp: z.RT,
     price: z.P,
-    youngEffort: effN > 0 ? posted / (effW / effN) : 0,
+    youngEffort: effN > 0 ? effW / effN : 0,
     overburden: formed > 0 ? over / formed : 0,
     youngEmancipation: yPot > 0 ? yForm / yPot : 0,
     homeless: z.homeless,

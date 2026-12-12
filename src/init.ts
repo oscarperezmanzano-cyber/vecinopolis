@@ -15,6 +15,7 @@ export function basePolicy(pack: Pack): Policy {
     socBuild: new Array(n).fill(0),
     licenceLag: null,
     epsMultiplier: 1,
+    startsMultiplier: 1,
     recoveryMonths: 12,
   };
 }
@@ -114,10 +115,9 @@ function calibrateTenure(w: WorldState, pack: Pack, pol: Policy, iters = 60): vo
       rent: p.hR * occ(T.rent) + p.dissolution * old(T.rent),
       temp: p.hT * occ(T.temp) + p.dissolution * old(T.temp),
       own: p.hO * occ(T.own) + p.dissolution * old(T.own),
-      soc: Math.max(z.D.soc - occ(T.soc), 0) + p.dissolution * old(T.soc),
     };
   });
-  const keys = [['rent', T.rent], ['temp', T.temp], ['own', T.own], ['soc', T.soc]] as const;
+  const keys = [['rent', T.rent], ['temp', T.temp], ['own', T.own]] as const;
   for (let it = 0; it < iters; it++) {
     const dry = step(w, pack, pol, pack.baseShock, { dryRun: true });
     let worst = 0;

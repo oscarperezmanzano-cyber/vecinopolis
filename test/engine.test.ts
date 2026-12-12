@@ -15,6 +15,7 @@ const policyArb: fc.Arbitrary<Partial<Policy>> = fc.record({
   socBuild: fc.tuple(fc.integer({ min: 0, max: 2000 }), fc.integer({ min: 0, max: 1000 }), fc.integer({ min: 0, max: 300 })),
   licenceLag: fc.option(fc.integer({ min: 4, max: 20 })),
   epsMultiplier: fc.double({ min: 0.2, max: 3, noNaN: true }),
+  startsMultiplier: fc.double({ min: 0.3, max: 3, noNaN: true }),
   recoveryMonths: fc.integer({ min: 1, max: 30 }),
 });
 

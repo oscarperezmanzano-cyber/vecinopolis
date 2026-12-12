@@ -71,6 +71,7 @@ export interface Params {
   LTV: number; mortgageYears: number; dstiMax: number; costMax: number;
   incomeSd: number; savingsSd: number; // within-cohort log-sd of income and savings
   itp: number; ibiRate: number; maintRate: number; socRentShare: number;
+  socApply: number; socHomelessPriority: number; // waiting-list share per quarter; share of free units for the homeless
   alpha: number; mu: Record<Market, number>; forSaleShare: number; homelessShare: number;
   homelessExit: number;
   kappaR: number; kappaT: number; kappaP: number; omega: number; lambda: number; maxStep: number;
@@ -86,6 +87,7 @@ export interface Policy {
   socBuild: number[]; // public dwellings started per quarter per zone
   licenceLag: number | null; // overrides params.L
   epsMultiplier: number;
+  startsMultiplier: number; // supply shifter: land zoned, densification, permits (1 = base)
   recoveryMonths: number; // months to recover a dwelling after non-payment
 }
 
