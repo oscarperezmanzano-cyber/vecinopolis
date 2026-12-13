@@ -149,6 +149,60 @@ export function evaluateChallenge(run: Indicators[], base: Indicators[]): Goal[]
 }
 
 /**
+ * Spain challenge, played in the governed province. Calibrated on 2026-12-13 over the 52 provinces
+ * (test/challenge-es.test.ts, VECINOPOLIS_SLOW=1 for all of them):
+ * - Targets are against doing nothing in year 8, not against today: in Spain the baseline moves on its own
+ *   (migration adds 20 % of long rental stock in eight years), so "no less rental stock than today" would be free.
+ * - Effort: 5 % below the province's own baseline. Supply x2.5 lowers it 6.9-14 %, tourist quota (30 % of t0) plus
+ *   the full vacancy surcharge 5.9-19 %: both routes win in every province, with Zaragoza as the tightest margin.
+ * - Public account: national, because the bono, the surcharge and land policy are national. 2,000 M EUR in eight
+ *   years is about 250 M EUR a year, the order of magnitude of the real Bono Alquiler Joven. A 300 EUR bono alone
+ *   costs about 25,600 M EUR and loses; a rent cap alone loses 8-52 % of the province's long rental stock where it
+ *   binds (in Ceuta rents fall in the baseline, a cap at 85 % barely binds and it loses on effort instead).
+ */
+export const ES_CHALLENGE = { effortCut: 0.05, fiscalMin: -2_000e6 };
+
+export interface Challenge {
+  title: string;
+  text: string;
+  /** Effort the governed zone must end below (share of income). */
+  effortTarget: number;
+  evaluate: (run: Indicators[], base: Indicators[]) => Goal[];
+}
+
+/** Integer with a dot every three digits from 1.000 on (es-ES locales leave 4-digit numbers ungrouped). */
+const grouped = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const signedMeur = (x: number) => `${x >= 0 ? '+' : '\u2212'}${grouped(Math.abs(x / 1e6))} M€`;
+
+/** The challenge of a pack, for the zone the player governs; null if the pack has none. */
+export function challengeFor(packId: string, zone: number, base: Indicators[], place: string): Challenge | null {
+  const Q = CHALLENGE.quarters;
+  if (packId === 'lab') {
+    return { title: CHALLENGE.title, text: CHALLENGE.text, effortTarget: CHALLENGE.effortMax, evaluate: evaluateChallenge };
+  }
+  if (packId !== 'es' || !base[Q]?.zones[zone]) return null;
+  const eB = base[Q]!.zones[zone]!.youngEffort;
+  const target = Math.floor(1000 * eB * (1 - ES_CHALLENGE.effortCut)) / 1000;
+  const budget = grouped(-ES_CHALLENGE.fiscalMin / 1e6);
+  return {
+    title: `Que emanciparse sea posible en ${place}`,
+    text: `En 8 años, baja el esfuerzo de los jóvenes de ${place} por debajo del ${pct(target)} (sin hacer nada acabaría en el ${pct(eB)}), sin perder pisos de alquiler largo ni sumar hogares sin techo respecto a no hacer nada, y sin que la cuenta pública del Estado empeore más de ${budget} M€.`,
+    effortTarget: target,
+    evaluate: (run, b) => {
+      const z = run[Q]!.zones[zone]!;
+      const bz = b[Q]!.zones[zone]!;
+      const dF = run[Q]!.fiscal - b[Q]!.fiscal;
+      return [
+        { id: 'effort', label: `Esfuerzo joven < ${pct(target)}`, ok: z.youngEffort < target, value: pct(z.youngEffort) },
+        { id: 'rent', label: 'Alquiler largo ≥ sin cambios', ok: z.stockRent >= bz.stockRent, value: `${thousands(z.stockRent)} (sin cambios ${thousands(bz.stockRent)})` },
+        { id: 'homeless', label: 'Sinhogarismo ≤ sin cambios', ok: z.homeless <= bz.homeless, value: `${Math.round(z.homeless)} (sin cambios ${Math.round(bz.homeless)})` },
+        { id: 'fiscal', label: `Coste fiscal ≤ ${budget} M€`, ok: dF >= ES_CHALLENGE.fiscalMin, value: signedMeur(dF) },
+      ];
+    },
+  };
+}
+
+/**
  * Headlines from the largest effects against "doing nothing". Neutral by construction: they report the
  * size and the side effect, never a judgement.
  */

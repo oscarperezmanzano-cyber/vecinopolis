@@ -1,7 +1,7 @@
 // The page. All numbers come from the engine, which runs in a worker; this file only wires levers, asks for runs
 // and renders what comes back.
 import {
-  CHALLENGE, DEFAULT_LEVERS, clampLevers, eur, evaluateChallenge, headlines, leverRanges, parseScenario, pct, thousands,
+  CHALLENGE, DEFAULT_LEVERS, challengeFor, clampLevers, eur, headlines, leverRanges, parseScenario, pct, thousands,
   type LeverRanges, type Levers,
 } from '../src/game';
 import type { Indicators, ZoneIndicators } from '../src/indicators';
@@ -224,11 +224,13 @@ function render(): void {
     </article>`;
   }).join('');
 
-  // Challenge: calibrated on the lab only. A real pack needs its own thresholds (HANDOFF).
-  const hasChallenge = packId === 'lab';
-  $('#challenge').hidden = !hasChallenge;
-  if (hasChallenge) {
-    const goals = evaluateChallenge(run, base);
+  // Challenge of the pack, in the zone the player governs (the lab's is fixed on the Capital).
+  const ch = challengeFor(packId, governed, base, zones[governed]!.name);
+  $('#challenge').hidden = !ch;
+  if (ch) {
+    $('#challenge-title').textContent = ch.title;
+    $('#challenge-text').textContent = ch.text;
+    const goals = ch.evaluate(run, base);
     const won = goals.every((g) => g.ok);
     $('#goals').innerHTML = goals.map((g) => `<li class="${g.ok ? 'ok' : 'ko'}"><span>${g.ok ? '✓' : '✗'}</span> ${esc(g.label)} <em>${esc(g.value)}</em></li>`).join('');
     $('#challenge').classList.toggle('won', won);
@@ -333,8 +335,6 @@ export function startPage(bundleUrl: string): void {
   worker.onmessage = (e: MessageEvent<SimReply>) => received(e.data);
   worker.onerror = (e) => { $('#press').innerHTML = `<li>El simulador falló: ${esc(e.message)}</li>`; };
 
-  $('#challenge-title').textContent = CHALLENGE.title;
-  $('#challenge-text').textContent = CHALLENGE.text;
 
   const packSel = $<HTMLSelectElement>('#pack');
   for (const [id, p] of Object.entries(PACKS)) {
