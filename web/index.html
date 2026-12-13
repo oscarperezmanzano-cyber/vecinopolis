@@ -3,21 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Vecinópolis · laboratorio</title>
+  <title>Vecinópolis</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
     <div>
-      <h1>Vecinópolis <span>laboratorio</span></h1>
-      <p class="lede">Cambia las reglas del mercado de la vivienda y mira qué pasa en ocho años. Tres zonas inventadas, un modelo económico que puedes leer entero.</p>
+      <h1>Vecinópolis <span>simulador de vivienda</span></h1>
+      <p class="lede">Cambia las reglas del mercado de la vivienda y mira qué pasa en ocho años. Un modelo económico que puedes leer entero.</p>
     </div>
-    <p class="synthetic">Datos sintéticos: ninguna cifra describe un lugar real.</p>
+    <div class="pack-box">
+      <label for="pack">Territorio</label>
+      <select id="pack"></select>
+      <p id="provenance" class="provenance"></p>
+    </div>
   </header>
 
   <main class="grid">
     <aside class="panel" aria-label="Palancas">
       <h2>Tus palancas</h2>
+      <label id="governed-wrap" class="governed" hidden>Gobiernas en <select id="governed"></select>
+        <span class="help">El tope, el cupo turístico y la vivienda pública actúan aquí; el resto, en todo el país.</span></label>
       <div id="levers"></div>
       <button id="reset" type="button">Volver a no hacer nada</button>
     </aside>
@@ -25,9 +31,20 @@
     <section class="stage">
       <div class="stage-head">
         <h2><span id="zone-name"></span> · <span id="year"></span></h2>
-        <p class="hint">Pulsa una zona para ver sus cifras.</p>
+        <p id="stage-hint" class="hint">Pulsa una zona para ver sus cifras.</p>
+        <p id="busy" class="busy" role="status" hidden>calculando…</p>
       </div>
-      <canvas id="diorama" width="330" height="125" aria-label="Diorama de las tres zonas, coloreado por uso de la vivienda"></canvas>
+      <div id="map-wrap" class="map-wrap" hidden>
+        <div class="map-controls">
+          <label>Mapa de <select id="map-metric"></select></label>
+          <label class="toggle"><input type="checkbox" id="map-change"> diferencia con no hacer nada</label>
+        </div>
+        <div id="map"></div>
+        <ul id="map-legend" class="map-legend"></ul>
+        <details class="map-table"><summary>Ver como tabla</summary><table id="map-table"></table></details>
+      </div>
+      <canvas id="diorama" width="330" height="125" aria-label="Diorama coloreado por uso de la vivienda"></canvas>
+      <p id="tile-note" class="hint"></p>
       <label class="time">Línea temporal <input type="range" id="time" min="0" max="32" step="1"></label>
       <ul id="legend" class="legend"></ul>
       <ul id="press" class="press" aria-live="polite"></ul>

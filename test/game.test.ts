@@ -3,7 +3,7 @@ import { lab } from '../packs/lab';
 import { CHALLENGE, DEFAULT_LEVERS, evaluateChallenge, headlines, leversToPolicy, type Levers } from '../src/game';
 import { simulate } from '../src/simulate';
 
-const run = (l: Partial<Levers>) => simulate(lab, { quarters: CHALLENGE.quarters, policy: leversToPolicy({ ...DEFAULT_LEVERS, ...l }) }).series;
+const run = (l: Partial<Levers>) => simulate(lab, { quarters: CHALLENGE.quarters, policy: leversToPolicy({ ...DEFAULT_LEVERS, ...l }, lab) }).series;
 const base = run({});
 const wins = (l: Partial<Levers>) => evaluateChallenge(run(l), base).every((g) => g.ok);
 

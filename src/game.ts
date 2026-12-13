@@ -1,7 +1,7 @@
 // Player-facing layer of the lab prototype: levers -> Policy, the challenge, and headlines.
 // Pure functions: the web page only renders what this module decides.
 import type { Indicators, ZoneIndicators } from './indicators';
-import type { Policy } from './types';
+import type { Pack, Policy } from './types';
 
 export interface Levers {
   rentCap: number | null; // EUR/month in the Capital, null = off
@@ -14,30 +14,114 @@ export interface Levers {
 
 export const DEFAULT_LEVERS: Levers = { rentCap: null, strQuota: null, vacancySurcharge: 0, bono: 0, supply: 1, social: 0 };
 
-export const LEVER_RANGES = {
-  rentCap: { min: 700, max: 1500, step: 25 },
-  strQuota: { min: 0, max: 25_000, step: 1_000 },
-  vacancySurcharge: { min: 0, max: 1.5, step: 0.05 },
-  bono: { min: 0, max: 400, step: 10 },
-  supply: { min: 1, max: 3, step: 0.1 },
-  social: { min: 0, max: 1_500, step: 50 },
-} as const;
+export interface LeverRange { min: number; max: number; step: number; /** value a toggle switches on at */ on: number }
+export type LeverRanges = Record<keyof Levers, LeverRange>;
 
-/** Base licence-and-build lag of the lab pack, in quarters. */
-const BASE_LAG = 10;
+/** Ranges of the lab pack. Fixed: the challenge and its neutrality tests are calibrated on them. */
+export const LEVER_RANGES: LeverRanges = {
+  rentCap: { min: 700, max: 1500, step: 25, on: 1100 },
+  strQuota: { min: 0, max: 25_000, step: 1_000, on: 10_000 },
+  vacancySurcharge: { min: 0, max: 1.5, step: 0.05, on: 0 },
+  bono: { min: 0, max: 400, step: 10, on: 0 },
+  supply: { min: 1, max: 3, step: 0.1, on: 1 },
+  social: { min: 0, max: 1_500, step: 50, on: 0 },
+};
 
-export function leversToPolicy(l: Levers): Partial<Policy> {
+/** Round to 1, 2 or 5 times a power of ten. */
+function nice(x: number): number {
+  if (!(x > 0)) return 1;
+  const e = 10 ** Math.floor(Math.log10(x));
+  const f = x / e;
+  return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * e;
+}
+const snap = (x: number, step: number) => Math.round(x / step) * step;
+
+/**
+ * Ranges for the levers of one pack, sized to the governed zone at t0. A province with 90,000 dwellings and one with
+ * three million cannot share a slider: the local levers are scaled to the zone's own rent, tourist flats and stock.
+ */
+export function leverRanges(pack: Pack, z0: ZoneIndicators): LeverRanges {
+  if (pack.id === 'lab') return LEVER_RANGES;
+  const rs = z0.rent < 600 ? 10 : 25;
+  const rMin = Math.max(rs, Math.floor((0.6 * z0.rent) / rs) * rs);
+  const rMax = Math.ceil((1.3 * z0.rent) / rs) * rs;
+  const strMax = nice(Math.max(1.5 * z0.stockStr, 50));
+  const strStep = Math.max(1, nice(strMax / 50));
+  const socMax = nice(Math.max(0.0015 * z0.stock, 50));
+  const socStep = Math.max(1, nice(socMax / 30));
+  return {
+    ...LEVER_RANGES,
+    rentCap: { min: rMin, max: rMax, step: rs, on: Math.max(rMin, snap(0.85 * z0.rent, rs)) },
+    strQuota: { min: 0, max: snap(strMax, strStep), step: strStep, on: snap(0.5 * z0.stockStr, strStep) },
+    social: { min: 0, max: snap(socMax, socStep), step: socStep, on: 0 },
+  };
+}
+
+/** Clamp every lever into its range and onto the slider's step grid. Off (null) stays off. */
+export function clampLevers(l: Levers, r: LeverRanges): Levers {
+  const fit = (k: keyof Levers, v: number) => {
+    const { min, max, step } = r[k];
+    const x = min + Math.round((Math.min(max, Math.max(min, v)) - min) / step) * step;
+    return Math.min(max, Math.round(x * 1e9) / 1e9);
+  };
+  return {
+    rentCap: l.rentCap === null ? null : fit('rentCap', l.rentCap),
+    strQuota: l.strQuota === null ? null : fit('strQuota', l.strQuota),
+    vacancySurcharge: fit('vacancySurcharge', l.vacancySurcharge),
+    bono: fit('bono', l.bono),
+    supply: fit('supply', l.supply),
+    social: fit('social', l.social),
+  };
+}
+
+/** Local levers act on the governed zone; the rest are national. */
+export function leversToPolicy(l: Levers, pack: Pack, zone = 0): Partial<Policy> {
+  const n = pack.zones.length;
+  const at = <T>(v: T, off: T) => Array.from({ length: n }, (_, i) => (i === zone ? v : off));
   const k = 1 + (l.supply - 1) / 2; // supply 3 -> elasticity x2 and lag halved
   return {
-    rentCap: [l.rentCap, null, null],
-    strQuota: [l.strQuota, null, null],
+    rentCap: at(l.rentCap, null),
+    strQuota: at(l.strQuota, null),
     vacancySurcharge: l.vacancySurcharge,
     bono: l.bono,
     startsMultiplier: l.supply,
     epsMultiplier: k,
-    licenceLag: Math.round(BASE_LAG / k),
-    socBuild: [l.social, 0, 0],
+    licenceLag: Math.round(pack.params.L / k),
+    socBuild: at(l.social, 0),
   };
+}
+
+export interface Scenario { pack?: string; zone?: string; levers: Partial<Levers> }
+
+const ID = /^[a-z][a-z0-9-]{0,39}$/;
+const OPTIONAL: (keyof Levers)[] = ['rentCap', 'strQuota'];
+
+/**
+ * Reads the scenario from a URL hash. The hash travels in shared links, so it is untrusted: only known keys survive,
+ * levers must be finite numbers (or null for the levers that can be switched off) and ids must look like ids.
+ * Ranges are applied later with clampLevers, once the pack is known.
+ */
+export function parseScenario(hash: string): Scenario {
+  let raw: unknown;
+  try {
+    const h = decodeURIComponent(hash.replace(/^#/, ''));
+    raw = h ? JSON.parse(h) : {};
+  } catch {
+    return { levers: {} };
+  }
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { levers: {} };
+  const o = raw as Record<string, unknown>;
+  const out: Scenario = { levers: {} };
+  const own = (k: string) => Object.prototype.hasOwnProperty.call(o, k);
+  if (own('pack') && typeof o.pack === 'string' && ID.test(o.pack)) out.pack = o.pack;
+  if (own('zone') && typeof o.zone === 'string' && ID.test(o.zone)) out.zone = o.zone;
+  for (const k of Object.keys(DEFAULT_LEVERS) as (keyof Levers)[]) {
+    if (!own(k)) continue;
+    const v = o[k];
+    if (typeof v === 'number' && Number.isFinite(v)) (out.levers as Record<string, number | null>)[k] = v;
+    else if (v === null && OPTIONAL.includes(k)) (out.levers as Record<string, number | null>)[k] = null;
+  }
+  return out;
 }
 
 export const CHALLENGE = {
@@ -69,7 +153,7 @@ export function evaluateChallenge(run: Indicators[], base: Indicators[]): Goal[]
  * size and the side effect, never a judgement.
  */
 export function headlines(run: Indicators[], base: Indicators[], q: number, zone = 0, max = 3): string[] {
-  if (q === 0) return ['Año 0: el laboratorio arranca en su situación inicial.'];
+  if (q === 0) return ['Año 0: punto de partida, antes de cualquier cambio.'];
   const z = run[q]!.zones[zone]!;
   const b = base[q]!.zones[zone]!;
   const years = q % 4 === 0 ? `${q / 4} años` : `${(q / 4).toFixed(1)} años`;
