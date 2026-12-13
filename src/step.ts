@@ -300,9 +300,10 @@ function prices(z: ZoneState, st: ZoneStats, pack: Pack): void {
 /** Starts respond to price over cost; completions arrive after the licence-and-build lag. */
 function construction(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: Policy, sh: Shock, led: Ledger): void {
   const p = pack.params;
-  const eps = (p.eps[zi] ?? 1) * pol.epsMultiplier;
+  const own = pack.zones[zi]!;
+  const eps = (own.eps ?? p.eps) * pol.epsMultiplier;
   const stock = sum(Object.values(z.D));
-  const starts = p.starts0 * pol.startsMultiplier * stock * (z.P / z.calib.Pref / sh.cc) ** eps;
+  const starts = (own.starts0 ?? p.starts0) * pol.startsMultiplier * stock * (z.P / z.calib.Pref / sh.cc) ** eps;
   const L = Math.max(1, Math.round(pol.licenceLag ?? p.L));
   const done = z.pipe.shift() ?? 0;
   while (z.pipe.length < L) z.pipe.push(0);

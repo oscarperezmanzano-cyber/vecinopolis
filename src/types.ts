@@ -75,7 +75,8 @@ export interface Params {
   alpha: number; mu: Record<Market, number>; forSaleShare: number; homelessShare: number;
   homelessExit: number;
   kappaR: number; kappaT: number; kappaP: number; omega: number; lambda: number; maxStep: number;
-  starts0: number; eps: number[]; L: number; Ls: number; ruin: number; socUnitCost: number;
+  /** Defaults for zones that do not carry their own supply (ZoneInit.starts0, ZoneInit.eps). */
+  starts0: number; eps: number; L: number; Ls: number; ruin: number; socUnitCost: number;
 }
 
 export interface Policy {
@@ -136,4 +137,8 @@ export interface ZoneInit {
   R: number; RT: number; P: number; Eg: number;
   incomeByQ: number[];
   incomeAge: number[];
+  /** Quarterly private starts as a share of the stock at t0 (default params.starts0). */
+  starts0?: number;
+  /** Price elasticity of starts (default params.eps). */
+  eps?: number;
 }
