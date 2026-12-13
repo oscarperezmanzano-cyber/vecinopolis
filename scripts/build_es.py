@@ -49,6 +49,8 @@ ASSUMPTIONS: dict[str, dict] = {
     "eg_bounds": {"value": [0.0, 0.02], "why": "Clamp of the expected quarterly price growth taken from the last year of appraisals."},
     "min_vacancy_share": {"value": 0.01, "why": "Floor of the empty stock when rolling the census forward leaves too few empty dwellings."},
     "mortgage_rate": {"value": 0.03, "why": "Annual mortgage rate of the base scenario."},
+    "completion_years": {"value": 4, "why": "Years of MIVAU completions (free plus protected) whose median sets each province's building rate: starts at t0 equal recent completions, so the pipeline is in steady state."},
+    "supply_elasticity": {"value": 1, "why": "Price elasticity of starts in every province (engine default). No provincial estimate yet; F3 fits it against permits and completions 2008-2025."},
 }
 
 
@@ -221,6 +223,47 @@ def load_appraisals(raw: Path, geo: Geo) -> pd.DataFrame:
     return out
 
 
+def completions_from_frame(frame: pd.DataFrame, geo: Geo, years: int) -> dict[str, float]:
+    """Median of the last `years` yearly values per province of a MIVAU table (regions and totals are skipped).
+    The header is the row above TOTAL NACIONAL; 'ND' (not provided) and blanks are skipped, not read as zero."""
+    frame = frame.reset_index(drop=True)
+    frame.columns = range(frame.shape[1])
+    names = frame.iloc[:, 1] if frame.shape[1] > 1 else pd.Series(dtype=object)
+    top = next((i for i, n in names.items() if isinstance(n, str) and n.strip().upper() == "TOTAL NACIONAL"), None)
+    if top is None or top == 0:
+        raise BuildError("completions: TOTAL NACIONAL row not found")
+    year_cols = [j for j in frame.columns[2:]
+                 if isinstance(frame.iloc[top - 1, j], (int, float)) and 1990 < frame.iloc[top - 1, j] < 2100]
+    if len(year_cols) < years:
+        raise BuildError(f"completions: {len(year_cols)} year columns, expected at least {years}")
+    cols = year_cols[-years:]
+    out: dict[str, float] = {}
+    for i, n in names.items():
+        if i <= top or not isinstance(n, str):
+            continue
+        code = geo.province(n)
+        if code is None or code in out:
+            continue
+        vals = [v for v in (es_number(frame.iloc[i, j]) for j in cols) if not math.isnan(v) and v >= 0]
+        if len(vals) * 2 < years:
+            raise BuildError(f"completions: {n.strip()} has {len(vals)} of {years} years")
+        out[code] = float(pd.Series(vals).median())
+    return out
+
+
+def load_completions(raw: Path, geo: Geo) -> pd.Series:
+    """Dwellings completed per year by province: free market (end-of-works certificates) plus protected (final
+    qualifications), median of the last years (MIVAU)."""
+    total = None
+    for key in ("completions_free", "completions_protected"):
+        frame = pd.read_excel(raw / f"{key}.xls", header=None, engine="xlrd")
+        s = pd.Series(completions_from_frame(frame, geo, A("completion_years")))
+        if len(s) != 52:
+            raise BuildError(f"{key}: {len(s)} provinces matched, expected 52")
+        total = s if total is None else total + s
+    return total.sort_index()
+
+
 def load_serpavi(raw: Path, year: int = 24) -> pd.DataFrame:
     import openpyxl
     wb = openpyxl.load_workbook(raw / "serpavi.xlsx", read_only=True)
@@ -315,6 +358,7 @@ def build_pack(raw: Path = RAW, geo: Geo | None = None) -> dict:
             raise BuildError(f"{name}: {len(s)} provinces")
     appraisal = load_appraisals(raw, geo)
     rents = load_serpavi(raw)
+    completions = load_completions(raw, geo)
     income = tempus_by_place(raw, "ecv_income_ccaa", r"Renta neta media por hogar", geo.region)
     market = tempus_by_place(raw, "ecv_tenure_ccaa", r"\. Alquiler a precio de mercado\. Hogar", geo.region)
     below = tempus_by_place(raw, "ecv_tenure_ccaa", r"\. Alquiler inferior al precio de mercado\. Hogar", geo.region)
@@ -375,6 +419,8 @@ def build_pack(raw: Path = RAW, geo: Geo | None = None) -> dict:
         z["D"]["rent"] = max(z["D"]["rent"], z["occupied"]["rent"])
         z["D"]["soc"] = max(z["D"]["soc"], z["occupied"]["soc"])
         z["D"]["temp"] = max(z["D"]["temp"], math.ceil(z["occupied"]["temp"] / RHO))
+        # quarterly starts over the t0 stock; a province with no recent completions still gets a trickle
+        z["starts0"] = round(max(float(completions[z["code"]]), 1.0) / 4 / sum(z["D"].values()), 7)
 
     prof = ecv_profiles(raw)
     lab_like = {"temp": {"age": [0.75, 0.15, 0.06, 0.04], "q": [1.3, 1.2, 1, 0.8, 0.6]},
@@ -384,7 +430,7 @@ def build_pack(raw: Path = RAW, geo: Geo | None = None) -> dict:
     return {
         "id": "es", "name": "España (provincias)", "synthetic": False,
         "meta": {
-            "vintage": "Stock and tenure: Census 2021 rolled forward to the latest household count (ECP). Rents: SERPAVI 2024 (declared contracts) times a new-contract premium. Prices: MIVAU appraisals, latest quarter. Income and rental split: ECV, latest year, by region.",
+            "vintage": "Stock and tenure: Census 2021 rolled forward to the latest household count (ECP). Rents: SERPAVI 2024 (declared contracts) times a new-contract premium. Prices: MIVAU appraisals, latest quarter. Income and rental split: ECV, latest year, by region. Building rate: MIVAU completions (free and protected), median of the last years.",
             "sources": "data/catalog/es.json",
             "rentImputed": filled,
             "grossYieldUsedForImputation": round(gross_yield, 4),

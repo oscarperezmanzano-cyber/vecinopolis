@@ -55,6 +55,32 @@ class Names(unittest.TestCase):
         self.assertEqual(d, [list(r) for r in zip(*d)])
 
 
+class Completions(unittest.TestCase):
+    """MIVAU yearly tables: a title block, a header row of years above TOTAL NACIONAL, then regions and provinces."""
+
+    def frame(self, rows):
+        import pandas as pd
+        head = [["", "Tabla 3.2. Vivienda libre.", "", "", "", ""], ["", "", 2021.0, 2022.0, 2023.0, 2024.0]]
+        return pd.DataFrame(head + [["", n, *v] for n, v in rows])
+
+    def test_median_of_the_last_years_per_province(self):
+        geo = b.Geo()
+        rows = [("TOTAL NACIONAL", [9, 9, 9, 9]), ("Andalucía", [5, 5, 5, 5]), ("Almería           ", [100, 200, 300, 0]),
+                ("Madrid (Comunidad de)", [1, 2, "ND", 4]), ("Canarias", [7, 7, 7, 7])]
+        got = b.completions_from_frame(self.frame(rows), geo, years=3)
+        self.assertEqual(set(got), {"04", "28"})  # regions and the national total are not provinces
+        self.assertEqual(got["04"], 200)  # median of 2022-2024: 200, 300, 0
+        self.assertEqual(got["28"], 3)  # ND is skipped: median of 2, 4
+
+    def test_rejects_a_table_without_years_or_total(self):
+        geo = b.Geo()
+        import pandas as pd
+        with self.assertRaises(b.BuildError):
+            b.completions_from_frame(pd.DataFrame([["", "Almería", 1.0]]), geo, years=3)
+        with self.assertRaises(b.BuildError):
+            b.completions_from_frame(self.frame([("Almería", ["ND", "ND", "ND", "ND"])]), geo, years=3)
+
+
 @unittest.skipUnless((b.RAW / "manifest.json").exists(), "raw data not fetched")
 class FullBuild(unittest.TestCase):
     @classmethod
@@ -99,6 +125,20 @@ class FullBuild(unittest.TestCase):
         self.assertGreater(z["28"]["P"], z["13"]["P"])  # Madrid dearer than Ciudad Real
         self.assertGreater(z["07"]["R"], z["49"]["R"])  # Balears dearer than Zamora
         self.assertGreater(z["29"]["D"]["str"], z["42"]["D"]["str"])  # more tourist flats in Malaga than Soria
+
+    def test_building_rate_from_completions(self):
+        """starts0 is recent completions (free + protected) per quarter over the stock; the national flow is
+        about 80,000 free plus 10,000 protected dwellings a year (MIVAU 2022-2025)."""
+        zs = self.pack["zones"]
+        z = {x["code"]: x for x in zs}
+        yearly = sum(4 * x["starts0"] * sum(x["D"].values()) for x in zs)
+        self.assertTrue(75_000 < yearly < 110_000, yearly)
+        for x in zs:
+            with self.subTest(zone=x["id"]):
+                self.assertTrue(0 < x["starts0"] < 0.005, x["starts0"])
+        rate = lambda c: z[c]["starts0"]
+        self.assertGreater(rate("29"), rate("49"))  # Malaga builds faster than Zamora
+        self.assertGreater(rate("28"), rate("33"))  # Madrid faster than Asturias
 
 
 if __name__ == "__main__":

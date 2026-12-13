@@ -161,6 +161,24 @@
       "max_mb": 100,
       "url": "https://cdn.mivau.gob.es/portal-web-mivau/vivienda/serpavi/2026-03_09_bd_SERPAVI_2011-2024%20-%20DEFINITIVO%20WEB_v2.xlsx",
       "use": "State rental reference database 2011-2024 (tax returns): median rent EUR/month and EUR/m2 by province: rent level R."
+    },
+    {
+      "key": "completions_free",
+      "publisher": "MIVAU",
+      "operation": "Vivienda libre",
+      "kind": "file",
+      "format": "xls",
+      "url": "https://cdn.transportes.gob.es/estadistica/BoletinOnline2/32201000.xls",
+      "use": "Free-market dwellings completed per year by region and province (estimated from end-of-works certificates), since 1991: private building rate starts0 per province."
+    },
+    {
+      "key": "completions_protected",
+      "publisher": "MIVAU",
+      "operation": "Vivienda protegida",
+      "kind": "file",
+      "format": "xls",
+      "url": "https://cdn.transportes.gob.es/estadistica/BoletinOnline2/31306000.xls",
+      "use": "Protected dwellings with a final qualification (completed) per year by region and province, state and regional plans, since 1991: added to free completions for the building rate."
     }
   ],
   "pending": [
