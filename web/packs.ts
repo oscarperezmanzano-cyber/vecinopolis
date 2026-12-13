@@ -33,3 +33,9 @@ export const PACKS: Record<string, PackEntry> = {
 };
 
 export const DEFAULT_PACK = 'lab';
+
+/**
+ * The only way to look a pack up. Ids arrive from shared links: a plain PACKS[id] would resolve 'constructor' or
+ * 'toString' to Object's own members.
+ */
+export const packEntry = (id: string): PackEntry | undefined => (Object.hasOwn(PACKS, id) ? PACKS[id] : undefined);

@@ -6,7 +6,7 @@ import {
 } from '../src/game';
 import type { Indicators, ZoneIndicators } from '../src/indicators';
 import { USE_COLORS, USE_LABELS, drawDiorama, type UseKey } from './diorama';
-import { DEFAULT_PACK, PACKS } from './packs';
+import { DEFAULT_PACK, PACKS, packEntry } from './packs';
 import { TILE_GRIDS } from './tilegrid';
 import { tileMapSvg } from './tilemap';
 import type { SimReply, SimRequest } from './worker';
@@ -28,6 +28,8 @@ let base: Indicators[] = [];
 let run: Indicators[] = [];
 let mapMetric = 'rent';
 let mapMode: 'level' | 'change' = 'level';
+/** While a pack loads, the controls still belong to the previous one: they must not send runs. */
+let loading = false;
 
 // ---- worker: one request in flight, the latest pending one replaces any older ------------------------------------
 let worker: Worker;
@@ -122,9 +124,13 @@ let debounce: ReturnType<typeof setTimeout> | undefined;
 /** Debounced re-run. setTimeout, not requestAnimationFrame: rAF never fires in a hidden tab. */
 function rerun(): void {
   clearTimeout(debounce);
+  if (loading) return;
   debounce = setTimeout(() => {
+    if (loading) return;
     writeHash();
     request({ pack: packId, zone: governed, levers }, (r) => {
+      // Defence in depth: never render a run that does not belong to the loaded pack.
+      if (r.error || r.pack !== packId || r.series[0]?.zones.length !== zones.length) return;
       run = r.series;
       render();
     });
@@ -133,12 +139,15 @@ function rerun(): void {
 
 /** Loads a pack: base run first, then the scenario's levers clamped to that pack's ranges. */
 function loadPack(id: string, zoneId: string | undefined, wanted: Partial<Levers>): void {
-  packId = PACKS[id] ? id : DEFAULT_PACK;
+  clearTimeout(debounce);
+  loading = true;
+  packId = packEntry(id) ? id : DEFAULT_PACK;
   $<HTMLSelectElement>('#pack').value = packId;
-  const entry = PACKS[packId]!;
+  const entry = packEntry(packId)!;
   $('#provenance').textContent = entry.provenance;
   document.body.dataset.pack = packId;
   request({ pack: packId, zone: 0, levers: DEFAULT_LEVERS }, (r) => {
+    loading = false;
     if (r.error) { $('#press').innerHTML = `<li>No se pudo cargar el paquete: ${esc(r.error)}</li>`; return; }
     zones = r.zones;
     base = r.base;
@@ -156,9 +165,10 @@ function loadPack(id: string, zoneId: string | undefined, wanted: Partial<Levers
 }
 
 function setGoverned(zi: number): void {
+  if (loading || !zones[zi]) return;
   governed = zi;
   viewed = zi;
-  ranges = leverRanges(PACKS[packId]!.load(), base[0]!.zones[governed]!);
+  ranges = leverRanges(packEntry(packId)!.load(), base[0]!.zones[governed]!);
   // Local levers are sized to the province: switching province switches them off rather than carry a Madrid number to Soria.
   levers = clampLevers({ ...levers, rentCap: null, strQuota: null, social: 0 }, ranges);
   buildLevers();
@@ -188,7 +198,7 @@ function render(): void {
   const b = base[quarter]!;
   const z = s.zones[viewed]!;
   const bz = b.zones[viewed]!;
-  const entry = PACKS[packId]!;
+  const entry = packEntry(packId)!;
 
   renderStage(s);
 
@@ -313,7 +323,7 @@ function spark(series: number[], bseries: number[], at: number): string {
 function writeHash(): void {
   const diff: Record<string, unknown> = Object.fromEntries(Object.entries(levers).filter(([k, v]) => DEFAULT_LEVERS[k as keyof Levers] !== v));
   if (packId !== DEFAULT_PACK) diff.pack = packId;
-  if (packId !== DEFAULT_PACK && zones[governed] && zones[governed]!.id !== PACKS[packId]!.defaultZone) diff.zone = zones[governed]!.id;
+  if (packId !== DEFAULT_PACK && zones[governed] && zones[governed]!.id !== packEntry(packId)!.defaultZone) diff.zone = zones[governed]!.id;
   history.replaceState(null, '', Object.keys(diff).length ? '#' + encodeURIComponent(JSON.stringify(diff)) : location.pathname);
 }
 

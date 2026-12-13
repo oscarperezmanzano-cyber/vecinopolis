@@ -103,7 +103,14 @@ describe('simulation worker', async () => {
     expect(on.series[8]!.zones[madrid]!.rent).toBeLessThanOrEqual(800 + 1e-6);
     expect(on.base[8]!.zones[madrid]!.rent).toBeGreaterThan(800);
   });
-  it('reports an unknown pack instead of throwing', () => {
-    expect(handle({ id: 3, pack: 'atlantis', zone: 0, levers: DEFAULT_LEVERS, quarters: 4 }).error).toMatch(/unknown pack/);
+  it('reports an unknown pack instead of throwing, inherited object keys included', () => {
+    for (const id of ['atlantis', 'constructor', 'tostring', 'hasownproperty', '__proto__', 'toString']) {
+      expect(handle({ id: 3, pack: id, zone: 0, levers: DEFAULT_LEVERS, quarters: 4 }).error, id).toMatch(/unknown pack/);
+    }
+  });
+  it('resolves only the packs it owns', async () => {
+    const { packEntry } = await import('../web/packs');
+    expect(packEntry('es')?.label).toMatch(/España/);
+    for (const id of ['constructor', 'toString', '__proto__', 'valueOf']) expect(packEntry(id), id).toBeUndefined();
   });
 });

@@ -4,7 +4,7 @@ import { DEFAULT_LEVERS, leversToPolicy, type Levers } from '../src/game';
 import type { Indicators } from '../src/indicators';
 import { simulate } from '../src/simulate';
 import type { Pack } from '../src/types';
-import { PACKS } from './packs';
+import { packEntry } from './packs';
 
 export interface SimRequest { id: number; pack: string; zone: number; levers: Levers; quarters: number }
 export interface SimReply {
@@ -22,7 +22,7 @@ const cache = new Map<string, { pack: Pack; base: Indicators[]; quarters: number
 function baseFor(id: string, quarters: number): { pack: Pack; base: Indicators[] } {
   const hit = cache.get(id);
   if (hit && hit.quarters === quarters) return hit;
-  const entry = PACKS[id];
+  const entry = packEntry(id);
   if (!entry) throw new Error(`unknown pack ${id}`);
   const pack = entry.load();
   const base = simulate(pack, { quarters }).series;
