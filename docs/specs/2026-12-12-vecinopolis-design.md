@@ -311,6 +311,15 @@ Para decidir si merece la pena un dominio:
   Ganan rutas de tradición política distinta (suelo; cupo turístico + recargo de vacías). Las respuestas de
   una sola palanca pierden: el tope solo pierde oferta; el bono solo es caro y sube el alquiler. Hay un
   test que lo comprueba (`test/game.test.ts`).
+- **Reto de España (hecho, 2026-12-13):** se juega en la provincia que gobiernas. En 8 años, esfuerzo joven un 5 %
+  por debajo del que tendría sin hacer nada, alquiler largo y sinhogarismo no peores que sin hacer nada, y coste
+  fiscal del Estado de 2.000 M€ como máximo (unos 250 M€/año, el orden del Bono Alquiler Joven real). Se compara
+  con «sin hacer nada» y no con «hoy» porque la línea base española se mueve sola: la migración suma un 20 % de
+  alquiler largo en 8 años. Calibrado en las 52 provincias: el suelo (×2,5) y el cupo turístico (30 % del parque
+  turístico) más el recargo de vacías ganan en todas; el tope solo pierde entre el 8 y el 52 % del alquiler largo
+  donde muerde (en Ceuta el alquiler baja en la línea base, el tope al 85 % casi no muerde y pierde por esfuerzo);
+  el bono de 300 € solo cuesta unos 25.600 M€. El margen más justo es Zaragoza (5,9 % frente al 5 % pedido).
+  Tests en `test/challenge-es.test.ts` (Madrid y Zaragoza siempre; las 52 con `VECINOPOLIS_SLOW=1`).
 
 ## 11. Neutralidad (verificada por tests)
 

@@ -5,8 +5,9 @@ rules change (rent caps, tourist-flat quotas, vacancy taxes, youth rent bonus, l
 housing). The engine is country-agnostic; each country is a data pack.
 
 Status: **local prototype**. The page runs two packs: the synthetic `lab` (three invented zones, with the
-challenge) and `es` (Spain, 52 provinces from open data, on a tile map). The challenge is calibrated on `lab`
-only; `es` needs its own thresholds.
+challenge) and `es` (Spain, 52 provinces from open data, on a tile map). Each has its challenge: in `es` it is
+played in the province you govern, against doing nothing, and it is checked for neutrality in all 52 provinces
+(`VECINOPOLIS_SLOW=1 npm test`, about four minutes).
 
 ## Run
 
