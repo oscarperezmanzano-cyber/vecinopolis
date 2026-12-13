@@ -41,7 +41,7 @@ function buildZone(zi: ZoneInit, pack: Pack): ZoneState {
     H,
     homeless: zi.homeless,
     D: { ...zi.D },
-    pipe: new Array(p.L).fill(p.starts0 * stock),
+    pipe: new Array(p.L).fill((zi.starts0 ?? p.starts0) * stock),
     socPipe: new Array(p.Ls).fill(0),
     R: zi.R,
     RT: zi.RT,

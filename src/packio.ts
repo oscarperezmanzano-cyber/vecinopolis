@@ -42,6 +42,8 @@ function zone(v: unknown, i: number): ZoneInit {
     R: num(z.R, at('R'), 1), RT: num(z.RT, at('RT'), 1), P: num(z.P, at('P'), 1), Eg: num(z.Eg, at('Eg'), -0.1),
     incomeByQ: nums(z.incomeByQ, at('incomeByQ'), N_Q, 1),
     incomeAge: nums(z.incomeAge, at('incomeAge'), N_A, 0),
+    ...(z.starts0 === undefined ? {} : { starts0: num(z.starts0, at('starts0'), 0) }),
+    ...(z.eps === undefined ? {} : { eps: num(z.eps, at('eps'), 0) }),
   };
 }
 
