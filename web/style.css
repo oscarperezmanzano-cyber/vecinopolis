@@ -12,13 +12,37 @@
   --serif: Georgia, 'Times New Roman', serif;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--cal); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; }
 h1, h2, h3 { margin: 0; font-weight: 700; }
 .top { display: flex; justify-content: space-between; align-items: end; gap: 24px; padding: 22px 28px 14px; border-bottom: 2px solid var(--ink); }
 .top h1 { font-family: var(--serif); font-size: 34px; letter-spacing: -0.5px; }
 .top h1 span { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: 2px; color: var(--teja); vertical-align: middle; margin-left: 8px; }
 .lede { margin: 6px 0 0; max-width: 60ch; color: var(--muted); }
-.synthetic { font: 12px var(--mono); color: var(--teja); border: 1px dashed var(--teja); padding: 6px 10px; margin: 0; white-space: nowrap; }
+.pack-box { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; max-width: 430px; }
+.pack-box label { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: 1px; }
+.pack-box select, .governed select, .map-controls select { font: 14px system-ui, sans-serif; padding: 4px 6px; border: 1.5px solid var(--ink); background: var(--card); color: var(--ink); }
+.provenance { grid-column: 1 / -1; font: 12px var(--mono); color: var(--teja); border: 1px dashed var(--teja); padding: 6px 10px; margin: 0; }
+body[data-pack=es] .provenance { color: var(--azulejo); border-color: var(--azulejo); }
+.governed { display: block; padding: 0 0 12px; border-bottom: 1px solid var(--line); font-weight: 600; }
+.governed select { margin-left: 6px; }
+.governed .help { display: block; font-weight: 400; }
+.busy { margin: 0; font: 12px var(--mono); color: var(--teja); }
+.map-wrap { margin-bottom: 12px; }
+.map-controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; }
+.tilemap { width: 100%; max-width: 520px; display: block; margin: 0 auto; }
+.tilemap .tile { cursor: pointer; outline: none; }
+.tilemap .tile rect { stroke: #cfc6b3; stroke-width: 1; } /* keeps the grey 'no change' class visible on the cream surface */
+.tilemap .tile text { font: 700 12px var(--mono); text-anchor: middle; pointer-events: none; }
+.tilemap .tile:hover rect, .tilemap .tile:focus-visible rect { stroke: var(--ink); stroke-width: 1.5; }
+.tilemap .tile.gov rect { stroke: var(--teja); stroke-width: 2.5; }
+.tilemap .tile.sel rect { stroke: var(--ink); stroke-width: 3; }
+.tilemap .inset { stroke: var(--line); stroke-dasharray: 4 3; }
+.map-legend { list-style: none; padding: 0; margin: 8px 0 4px; display: flex; flex-wrap: wrap; gap: 4px 14px; font: 12px var(--mono); }
+.map-legend i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; vertical-align: -2px; border-radius: 2px; }
+.map-table summary { font-size: 12.5px; color: var(--muted); cursor: pointer; }
+.map-table table { border-collapse: collapse; font-size: 12.5px; margin-top: 6px; width: 100%; }
+.map-table td, .map-table th { text-align: left; padding: 2px 8px 2px 0; border-bottom: 1px solid var(--line); }
 .grid { display: grid; grid-template-columns: 300px minmax(380px, 1fr) 380px; gap: 22px; padding: 20px 28px; align-items: start; }
 @media (max-width: 1180px) { .grid { grid-template-columns: 1fr; } }
 .panel h2, .side h2, .stage h2 { font-family: var(--serif); font-size: 19px; margin-bottom: 10px; }
@@ -67,3 +91,4 @@ h1, h2, h3 { margin: 0; font-weight: 700; }
 .simplify { margin: 0 28px 32px; padding: 12px 16px; border: 1px solid var(--line); background: var(--card); }
 .simplify summary { font-family: var(--serif); font-weight: 700; cursor: pointer; }
 .simplify li { margin: 4px 0; font-size: 13.5px; }
+body[data-pack=es] #diorama { max-width: 360px; margin: 0 auto; cursor: default; }

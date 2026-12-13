@@ -37,7 +37,8 @@ function counts(v: ZoneView): Record<UseKey, number> {
 }
 
 /** Draws all zones on a low-resolution canvas; CSS scales it up with pixelated rendering. */
-export function drawDiorama(cv: HTMLCanvasElement, zones: ZoneView[], highlight: number): { hit: (x: number, y: number) => number } {
+/** perTile: dwellings per block. The lab keeps 8,000; a real province scales it so Madrid and Soria both fit. */
+export function drawDiorama(cv: HTMLCanvasElement, zones: ZoneView[], highlight: number, perTile = DWELLINGS_PER_TILE): { hit: (x: number, y: number) => number } {
   const ctx = cv.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, cv.width, cv.height);
@@ -47,7 +48,7 @@ export function drawDiorama(cv: HTMLCanvasElement, zones: ZoneView[], highlight:
   zones.forEach((v, zi) => {
     const c = counts(v);
     const total = ORDER.reduce((s, u) => s + c[u], 0);
-    const n = Math.max(1, Math.round(total / DWELLINGS_PER_TILE));
+    const n = Math.max(1, Math.round(total / perTile));
     const side = Math.ceil(Math.sqrt(n));
     const cum: number[] = [];
     ORDER.reduce((s, u) => (cum.push((s + c[u]) / total), s + c[u]), 0);

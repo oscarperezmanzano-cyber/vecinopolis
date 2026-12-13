@@ -1,0 +1,357 @@
+// The page. All numbers come from the engine, which runs in a worker; this file only wires levers, asks for runs
+// and renders what comes back.
+import {
+  CHALLENGE, DEFAULT_LEVERS, clampLevers, eur, evaluateChallenge, headlines, leverRanges, parseScenario, pct, thousands,
+  type LeverRanges, type Levers,
+} from '../src/game';
+import type { Indicators, ZoneIndicators } from '../src/indicators';
+import { USE_COLORS, USE_LABELS, drawDiorama, type UseKey } from './diorama';
+import { DEFAULT_PACK, PACKS } from './packs';
+import { TILE_GRIDS } from './tilegrid';
+import { tileMapSvg } from './tilemap';
+import type { SimReply, SimRequest } from './worker';
+
+const Q = CHALLENGE.quarters;
+const LAB_FLOORS: [number, number][] = [[4, 8], [2, 4], [1, 2]];
+const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
+const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
+// ---- state -------------------------------------------------------------------------------------------------------
+let packId = DEFAULT_PACK;
+let zones: { id: string; name: string }[] = [];
+let governed = 0; // zone the local levers act on
+let viewed = 0; // zone shown in the cards and the diorama
+let quarter = Q;
+let levers: Levers = { ...DEFAULT_LEVERS };
+let ranges: LeverRanges | null = null;
+let base: Indicators[] = [];
+let run: Indicators[] = [];
+let mapMetric = 'rent';
+let mapMode: 'level' | 'change' = 'level';
+
+// ---- worker: one request in flight, the latest pending one replaces any older ------------------------------------
+let worker: Worker;
+let seq = 0;
+let inFlight = false;
+let pending: SimRequest | null = null;
+let onReply: ((r: SimReply) => void) | null = null;
+
+function request(req: Omit<SimRequest, 'id' | 'quarters'>, then: (r: SimReply) => void): void {
+  onReply = then;
+  pending = { ...req, id: ++seq, quarters: Q };
+  pump();
+}
+function pump(): void {
+  if (inFlight || !pending) return;
+  inFlight = true;
+  $('#busy').hidden = false;
+  worker.postMessage(pending);
+  pending = null;
+}
+function received(r: SimReply): void {
+  inFlight = false;
+  if (!pending) $('#busy').hidden = true;
+  // A reply that a newer request has superseded is dropped: the newer one is already queued.
+  if (r.id === seq && onReply) onReply(r);
+  pump();
+}
+
+// ---- levers ------------------------------------------------------------------------------------------------------
+interface LeverDef { key: keyof Levers; label: (place: string) => string; help: string; fmt: (v: number) => string; optional?: boolean; offLabel?: string }
+const LEVERS: LeverDef[] = [
+  { key: 'rentCap', label: (p) => `Tope al alquiler (${p})`, help: 'Precio máximo de los contratos nuevos de alquiler largo. La temporada y lo turístico quedan fuera, como en la ley real.', fmt: (v) => eur(v) + '/mes', optional: true, offLabel: 'Sin tope' },
+  { key: 'strQuota', label: (p) => `Cupo de pisos turísticos (${p})`, help: 'Número máximo de viviendas de uso turístico con licencia.', fmt: (v) => thousands(v) + ' pisos', optional: true, offLabel: 'Sin cupo' },
+  { key: 'vacancySurcharge', label: () => 'Recargo del IBI a vacías', help: 'Recargo sobre el IBI de las viviendas vacías (hasta el 150 % que permite la ley). En todas las zonas.', fmt: (v) => `${Math.round(v * 100)} %` },
+  { key: 'bono', label: () => 'Bono alquiler joven', help: 'Ayuda mensual a inquilinos de 18-34 años con rentas bajas y medias. La paga el Estado, en todas las zonas.', fmt: (v) => eur(v) + '/mes' },
+  { key: 'supply', label: () => 'Suelo y licencias', help: 'Más suelo urbanizable, más densidad y licencias más rápidas, en todas las zonas. 1 = como hoy.', fmt: (v) => `×${v.toFixed(1).replace('.', ',')}` },
+  { key: 'social', label: (p) => `Vivienda pública (${p})`, help: 'Viviendas públicas que se empiezan cada trimestre. Tardan 3 años en entregarse; cada una cuesta 160.000 €.', fmt: (v) => `${thousands(v)} / trimestre` },
+];
+
+function buildLevers(): void {
+  const host = $('#levers');
+  host.innerHTML = '';
+  if (!ranges) return;
+  const r0 = ranges;
+  const place = zones[governed]?.name ?? '';
+  for (const d of LEVERS) {
+    const r = r0[d.key];
+    const val = levers[d.key];
+    const on = val !== null;
+    const row = document.createElement('div');
+    row.className = 'lever';
+    row.innerHTML = `
+      <div class="lever-head">
+        <label for="lv-${d.key}">${esc(d.label(place))}</label>
+        ${d.optional ? `<label class="toggle"><input type="checkbox" id="on-${d.key}" ${on ? 'checked' : ''}> activar</label>` : ''}
+      </div>
+      <input type="range" id="lv-${d.key}" min="${r.min}" max="${r.max}" step="${r.step}" ${on || !d.optional ? '' : 'disabled'}>
+      <div class="lever-val" id="val-${d.key}"></div>
+      <p class="help">${esc(d.help)}</p>`;
+    host.appendChild(row);
+    const slider = row.querySelector('input[type=range]') as HTMLInputElement;
+    slider.value = String(on ? val : r.on); // set as a property: never interpolate a value into markup
+    const toggle = row.querySelector('input[type=checkbox]') as HTMLInputElement | null;
+    const sync = () => {
+      const active = !toggle || toggle.checked;
+      slider.disabled = !active;
+      (levers as unknown as Record<string, number | null>)[d.key] = active ? Number(slider.value) : null;
+      $('#val-' + d.key).textContent = active ? d.fmt(Number(slider.value)) : (d.offLabel ?? '—');
+    };
+    slider.addEventListener('input', () => { sync(); rerun(); });
+    toggle?.addEventListener('change', () => { sync(); rerun(); });
+    sync();
+  }
+}
+
+function buildGoverned(): void {
+  const sel = $<HTMLSelectElement>('#governed');
+  const wrap = $('#governed-wrap');
+  wrap.hidden = packId === 'lab';
+  sel.innerHTML = '';
+  [...zones].map((z, i) => ({ ...z, i })).sort((a, b) => a.name.localeCompare(b.name, 'es')).forEach((z) => {
+    const o = document.createElement('option');
+    o.value = String(z.i);
+    o.textContent = z.name;
+    sel.appendChild(o);
+  });
+  sel.value = String(governed);
+}
+
+// ---- runs --------------------------------------------------------------------------------------------------------
+let debounce: ReturnType<typeof setTimeout> | undefined;
+/** Debounced re-run. setTimeout, not requestAnimationFrame: rAF never fires in a hidden tab. */
+function rerun(): void {
+  clearTimeout(debounce);
+  debounce = setTimeout(() => {
+    writeHash();
+    request({ pack: packId, zone: governed, levers }, (r) => {
+      run = r.series;
+      render();
+    });
+  }, 60);
+}
+
+/** Loads a pack: base run first, then the scenario's levers clamped to that pack's ranges. */
+function loadPack(id: string, zoneId: string | undefined, wanted: Partial<Levers>): void {
+  packId = PACKS[id] ? id : DEFAULT_PACK;
+  $<HTMLSelectElement>('#pack').value = packId;
+  const entry = PACKS[packId]!;
+  $('#provenance').textContent = entry.provenance;
+  document.body.dataset.pack = packId;
+  request({ pack: packId, zone: 0, levers: DEFAULT_LEVERS }, (r) => {
+    if (r.error) { $('#press').innerHTML = `<li>No se pudo cargar el paquete: ${esc(r.error)}</li>`; return; }
+    zones = r.zones;
+    base = r.base;
+    run = r.series;
+    const zi = zones.findIndex((z) => z.id === (zoneId ?? entry.defaultZone));
+    governed = zi >= 0 ? zi : 0;
+    viewed = governed;
+    ranges = leverRanges(entry.load(), base[0]!.zones[governed]!);
+    levers = clampLevers({ ...DEFAULT_LEVERS, ...wanted }, ranges);
+    buildGoverned();
+    buildLevers();
+    render();
+    rerun();
+  });
+}
+
+function setGoverned(zi: number): void {
+  governed = zi;
+  viewed = zi;
+  ranges = leverRanges(PACKS[packId]!.load(), base[0]!.zones[governed]!);
+  // Local levers are sized to the province: switching province switches them off rather than carry a Madrid number to Soria.
+  levers = clampLevers({ ...levers, rentCap: null, strQuota: null, social: 0 }, ranges);
+  buildLevers();
+  render();
+  rerun();
+}
+
+// ---- rendering ---------------------------------------------------------------------------------------------------
+interface CardDef { id: string; label: string; get: (z: ZoneIndicators, s: Indicators) => number; fmt: (v: number) => string; better: 1 | -1; note: string; map?: boolean }
+const CARDS: CardDef[] = [
+  { id: 'rent', label: 'Alquiler, contrato nuevo', get: (z) => z.rent, fmt: eur, better: -1, note: 'Lo que se firma hoy por un piso medio de alquiler largo.', map: true },
+  { id: 'effort', label: 'Esfuerzo de un joven', get: (z) => z.youngEffort, fmt: pct, better: -1, note: 'Alquiler (menos el bono) sobre el ingreso medio de un hogar de 18-34 años.', map: true },
+  { id: 'eman', label: 'Jóvenes emancipados', get: (z) => z.youngEmancipation, fmt: pct, better: 1, note: 'Hogares de 18-34 años con casa propia, de alquiler o pública.', map: true },
+  { id: 'stock', label: 'Pisos de alquiler largo', get: (z) => z.stockRent, fmt: thousands, better: 1, note: 'Viviendas dedicadas a contratos de vivienda habitual.', map: true },
+  { id: 'homeless', label: 'Hogares sin techo', get: (z) => z.homeless, fmt: (v) => Math.round(v).toLocaleString('es-ES'), better: -1, note: 'Hogares que no encuentran nada asequible y caen en la calle o en albergues.', map: true },
+  { id: 'fiscal', label: 'Cuenta pública vs. no hacer nada', get: (_z, s) => s.fiscal, fmt: (v) => `${v >= 0 ? '+' : ''}${Math.round(v / 1e6).toLocaleString('es-ES')} M€`, better: 1, note: 'Impuestos ganados menos ayudas y obra pública, acumulado.' },
+];
+const EXTRA_MAP: CardDef[] = [
+  { id: 'price', label: 'Precio de compra', get: (z) => z.price, fmt: eur, better: -1, note: 'Precio de una vivienda media.', map: true },
+  { id: 'str', label: 'Pisos turísticos', get: (z) => z.stockStr, fmt: thousands, better: -1, note: '', map: true },
+];
+const MAP_METRICS = [...CARDS, ...EXTRA_MAP].filter((c) => c.map);
+
+function render(): void {
+  if (!run.length || !base.length) return;
+  const s = run[quarter]!;
+  const b = base[quarter]!;
+  const z = s.zones[viewed]!;
+  const bz = b.zones[viewed]!;
+  const entry = PACKS[packId]!;
+
+  renderStage(s);
+
+  $('#year').textContent = `Año ${(quarter / 4).toFixed(quarter % 4 ? 1 : 0)}`;
+  $('#zone-name').textContent = zones[viewed]!.name;
+
+  // Cards with sparkline: grey = no change, blue = your policy.
+  $('#cards').innerHTML = CARDS.map((c) => {
+    const isFiscal = c.id === 'fiscal';
+    const v = isFiscal ? s.fiscal - b.fiscal : c.get(z, s);
+    const bv = isFiscal ? 0 : c.get(bz, b);
+    const delta = isFiscal ? v : v - bv;
+    const good = delta * c.better > 0;
+    const series = run.map((x, i) => (isFiscal ? x.fiscal - base[i]!.fiscal : c.get(x.zones[viewed]!, x)));
+    const bseries = base.map((x) => (isFiscal ? 0 : c.get(x.zones[viewed]!, x)));
+    const same = Math.abs(delta) < 1e-9 * Math.max(1, Math.abs(bv));
+    const deltaText = same ? 'igual que sin cambios' : isFiscal ? `acumulado en 8 años, ${entry.whole}` : `${deltaLabel(c.id, delta, c.fmt)}${bv !== 0 ? ` (${signed(Math.round((100 * delta) / Math.abs(bv)))} %)` : ''} vs. sin cambios`;
+    return `<article class="card" title="${esc(c.note)}">
+      <h3>${esc(c.label)}</h3>
+      <div class="big">${esc(c.fmt(v))}</div>
+      <div class="delta ${same || isFiscal ? '' : good ? 'good' : 'bad'}">${esc(deltaText)}</div>
+      ${spark(series, bseries, quarter)}
+    </article>`;
+  }).join('');
+
+  // Challenge: calibrated on the lab only. A real pack needs its own thresholds (HANDOFF).
+  const hasChallenge = packId === 'lab';
+  $('#challenge').hidden = !hasChallenge;
+  if (hasChallenge) {
+    const goals = evaluateChallenge(run, base);
+    const won = goals.every((g) => g.ok);
+    $('#goals').innerHTML = goals.map((g) => `<li class="${g.ok ? 'ok' : 'ko'}"><span>${g.ok ? '✓' : '✗'}</span> ${esc(g.label)} <em>${esc(g.value)}</em></li>`).join('');
+    $('#challenge').classList.toggle('won', won);
+    $('#verdict').textContent = won ? '¡Reto superado! Prueba otra ruta: hay más de una.' : 'Aún no. Mira qué casilla falla y por qué.';
+  }
+
+  $('#press').innerHTML = headlines(run, base, quarter, viewed).map((h) => `<li>${esc(h)}</li>`).join('');
+
+  const total = z.stock;
+  const shares: Record<UseKey, number> = { ownocc: z.stockOwn, rent: z.stockRent, temp: z.stockTemp, str: z.stockStr, soc: z.stockSoc, second: z.stockSecond, vacant: z.stockVacant };
+  $('#legend').innerHTML = (Object.keys(USE_COLORS) as UseKey[]).map((u) =>
+    `<li><i style="background:${USE_COLORS[u][1]}"></i>${USE_LABELS[u]} <b>${((100 * shares[u]) / total).toFixed(1).replace('.', ',')} %</b></li>`).join('');
+}
+
+function renderStage(s: Indicators): void {
+  const grid = TILE_GRIDS[packId];
+  const cv = $<HTMLCanvasElement>('#diorama');
+  $('#map-wrap').hidden = !grid;
+  if (!grid) {
+    // Lab: all zones side by side in one diorama.
+    cv.width = 330; cv.height = 125;
+    const views = s.zones.map((zz, i) => ({ name: zones[i]!.name, z: zz, floors: LAB_FLOORS[i] ?? [1, 2] }));
+    const d = drawDiorama(cv, views, viewed);
+    cv.onclick = (ev) => {
+      const rect = cv.getBoundingClientRect();
+      const i = d.hit(((ev.clientX - rect.left) / rect.width) * cv.width, 0);
+      if (i >= 0) { viewed = i; render(); }
+    };
+    $('#stage-hint').textContent = 'Pulsa una zona para ver sus cifras.';
+    $('#tile-note').textContent = 'Cada bloque del dibujo son unas 8.000 viviendas.';
+    return;
+  }
+
+  // Real pack: tile map of all zones, diorama of the one being viewed.
+  $('#stage-hint').textContent = 'Pulsa una provincia para ver sus cifras.';
+  const m = MAP_METRICS.find((x) => x.id === mapMetric) ?? MAP_METRICS[0]!;
+  const b = base[quarter]!;
+  const data = s.zones.map((zz, i) => {
+    const v = m.get(zz, s), bv = m.get(b.zones[i]!, b);
+    const rel = bv !== 0 ? v / bv - 1 : 0;
+    return {
+      id: zz.id,
+      name: zones[i]!.name,
+      value: mapMode === 'level' ? v : rel,
+      label: mapMode === 'level' ? m.fmt(v) : `${m.fmt(v)} (${signed(Number((100 * rel).toFixed(1)), Math.abs(100 * rel).toFixed(1).replace('.', ','))} % vs. sin cambios)`,
+    };
+  });
+  const { svg, legend } = tileMapSvg(grid, data, {
+    mode: mapMode, better: m.better, selected: zones[viewed]!.id, governed: zones[governed]!.id, fmt: m.fmt,
+  });
+  const host = $('#map');
+  host.innerHTML = svg;
+  host.querySelectorAll<SVGGElement>('g[data-zone]').forEach((g) => {
+    const pick = () => { const i = zones.findIndex((zz) => zz.id === g.dataset.zone); if (i >= 0) { viewed = i; render(); } };
+    g.addEventListener('click', pick);
+    g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+  });
+  $('#map-legend').innerHTML = legend.map((l) => `<li><i style="background:${l.color}"></i>${esc(l.text)}</li>`).join('');
+  $('#map-table').innerHTML = `<tr><th>Provincia</th><th>${esc(m.label)}</th></tr>` + [...data]
+    .sort((x, y) => y.value - x.value)
+    .map((d) => `<tr><td>${esc(d.name)}</td><td>${esc(d.label)}</td></tr>`).join('');
+
+  const zz = s.zones[viewed]!;
+  const perTile = Math.max(500, Math.round(zz.stock / 160 / 500) * 500);
+  cv.width = 200; cv.height = 125;
+  drawDiorama(cv, [{ name: zones[viewed]!.name, z: zz, floors: [2, 5] }], 0, perTile);
+  cv.onclick = null;
+  $('#tile-note').textContent = `Cada bloque del dibujo son unas ${perTile.toLocaleString('es-ES')} viviendas.`;
+}
+
+/** Signed number with a typographic minus. */
+const signed = (x: number, txt = String(Math.abs(x))) => `${x < 0 ? '−' : '+'}${txt}`;
+function deltaLabel(id: string, d: number, fmt: (v: number) => string): string {
+  if (id === 'effort' || id === 'eman') return signed(d, `${Math.abs(100 * d).toFixed(1).replace('.', ',')} pts`);
+  return signed(d, fmt(Math.abs(d)));
+}
+
+function spark(series: number[], bseries: number[], at: number): string {
+  const W = 160, H = 34;
+  const all = [...series, ...bseries];
+  let lo = Math.min(...all), hi = Math.max(...all);
+  if (hi - lo < 1e-9) { hi += 1; lo -= 1; }
+  const x = (i: number) => (i / (series.length - 1)) * W;
+  const y = (v: number) => H - 2 - ((v - lo) / (hi - lo)) * (H - 4);
+  const path = (s: number[]) => s.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+    <path d="${path(bseries)}" class="s-base"/><path d="${path(series)}" class="s-run"/>
+    <line x1="${x(at)}" x2="${x(at)}" y1="0" y2="${H}" class="s-now"/></svg>`;
+}
+
+// ---- URL hash ----------------------------------------------------------------------------------------------------
+function writeHash(): void {
+  const diff: Record<string, unknown> = Object.fromEntries(Object.entries(levers).filter(([k, v]) => DEFAULT_LEVERS[k as keyof Levers] !== v));
+  if (packId !== DEFAULT_PACK) diff.pack = packId;
+  if (packId !== DEFAULT_PACK && zones[governed] && zones[governed]!.id !== PACKS[packId]!.defaultZone) diff.zone = zones[governed]!.id;
+  history.replaceState(null, '', Object.keys(diff).length ? '#' + encodeURIComponent(JSON.stringify(diff)) : location.pathname);
+}
+
+// ---- start -------------------------------------------------------------------------------------------------------
+export function startPage(bundleUrl: string): void {
+  worker = new Worker(bundleUrl);
+  worker.onmessage = (e: MessageEvent<SimReply>) => received(e.data);
+  worker.onerror = (e) => { $('#press').innerHTML = `<li>El simulador falló: ${esc(e.message)}</li>`; };
+
+  $('#challenge-title').textContent = CHALLENGE.title;
+  $('#challenge-text').textContent = CHALLENGE.text;
+
+  const packSel = $<HTMLSelectElement>('#pack');
+  for (const [id, p] of Object.entries(PACKS)) {
+    const o = document.createElement('option');
+    o.value = id;
+    o.textContent = p.label;
+    packSel.appendChild(o);
+  }
+  packSel.addEventListener('change', () => { quarter = Q; $<HTMLInputElement>('#time').value = String(Q); loadPack(packSel.value, undefined, {}); });
+  $<HTMLSelectElement>('#governed').addEventListener('change', (e) => setGoverned(Number((e.target as HTMLSelectElement).value)));
+
+  const metricSel = $<HTMLSelectElement>('#map-metric');
+  for (const m of MAP_METRICS) {
+    const o = document.createElement('option');
+    o.value = m.id;
+    o.textContent = m.label;
+    metricSel.appendChild(o);
+  }
+  metricSel.addEventListener('change', () => { mapMetric = metricSel.value; render(); });
+  $<HTMLInputElement>('#map-change').addEventListener('change', (e) => { mapMode = (e.target as HTMLInputElement).checked ? 'change' : 'level'; render(); });
+
+  const t = $<HTMLInputElement>('#time');
+  t.max = String(Q);
+  t.value = String(quarter);
+  t.addEventListener('input', () => { quarter = Number(t.value); render(); });
+  $('#reset').addEventListener('click', () => { levers = { ...DEFAULT_LEVERS }; buildLevers(); rerun(); });
+
+  const sc = parseScenario(location.hash);
+  loadPack(sc.pack ?? DEFAULT_PACK, sc.zone, sc.levers);
+}
