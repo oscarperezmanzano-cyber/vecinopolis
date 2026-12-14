@@ -1,0 +1,175 @@
+"""Tests for build_history_es. Helpers always run; the full build runs only when data/raw/es/ has the history.
+Run: .venv/Scripts/python.exe -m unittest scripts/test_build_history_es.py"""
+from __future__ import annotations
+
+import math
+import sys
+import unittest
+from pathlib import Path
+
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_es as b  # noqa: E402
+import build_history_es as h  # noqa: E402
+
+
+def pt(year, fk, v):
+    return {"Anyo": year, "FK_Periodo": fk, "Valor": v}
+
+
+class Periods(unittest.TestCase):
+    def test_tempus_period_codes(self):
+        self.assertEqual(h.period_of(pt(2009, 1, 0)), ("M", 2009, 1))
+        self.assertEqual(h.period_of(pt(2009, 12, 0)), ("M", 2009, 12))
+        self.assertEqual(h.period_of(pt(2008, 19, 0)), ("Q", 2008, 1))
+        self.assertEqual(h.period_of(pt(2008, 22, 0)), ("Q", 2008, 4))
+        self.assertEqual(h.period_of(pt(2008, 26, 0)), ("S", 2008, 1))
+        self.assertEqual(h.period_of(pt(2008, 27, 0)), ("S", 2008, 2))
+        self.assertEqual(h.period_of(pt(2008, 28, 0)), ("A", 2008, 0))
+        with self.assertRaises(b.BuildError):
+            h.period_of(pt(2008, 40, 0))
+
+    def test_quarterly_mean_needs_the_three_months(self):
+        pts = [pt(2010, m, float(m)) for m in range(1, 6)]  # Q2 has only April and May
+        self.assertEqual(h.quarterly_mean(pts), {(2010, 1): 2.0})
+
+    def test_quarterly_sum(self):
+        pts = [pt(2010, m, 10.0) for m in range(1, 7)]
+        self.assertEqual(h.quarterly_sum(pts), {(2010, 1): 30.0, (2010, 2): 30.0})
+
+    def test_quarters_span(self):
+        qs = h.quarter_range((2008, 1), (2025, 4))
+        self.assertEqual(len(qs), 72)
+        self.assertEqual((qs[0], qs[-1]), ((2008, 1), (2025, 4)))
+        self.assertEqual(h.qlabel((2008, 1)), "2008Q1")
+
+
+class Smoothing(unittest.TestCase):
+    def test_centered_ma_removes_a_fixed_seasonal_pattern(self):
+        seas = [1.0, -1.0, 2.0, -2.0]
+        vals = {q: 100 + seas[q[1] - 1] for q in h.quarter_range((2008, 1), (2010, 4))}
+        ma = h.centered_ma4(vals)
+        for q, v in ma.items():
+            self.assertAlmostEqual(v, 100.0, msg=str(q))
+        self.assertEqual(set(ma), set(vals))  # ends are filled, not dropped
+
+    def test_centered_ma_keeps_a_linear_trend(self):
+        qs = h.quarter_range((2008, 1), (2010, 4))
+        vals = {q: float(i) for i, q in enumerate(qs)}
+        ma = h.centered_ma4(vals)
+        self.assertAlmostEqual(ma[(2009, 2)], vals[(2009, 2)])
+
+
+class Shocks(unittest.TestCase):
+    def test_income_growth_uses_the_income_year_and_repeats_the_last_growth(self):
+        # survey year y reports the income of y - 1
+        by_survey = {2008: 100.0, 2009: 104.0, 2010: 104.0}
+        g, last = h.income_growth(by_survey, h.quarter_range((2008, 1), (2010, 4)))
+        self.assertAlmostEqual((1 + g[(2008, 3)]) ** 4, 1.04)
+        self.assertAlmostEqual(g[(2009, 1)], 0.0)
+        self.assertEqual(last, 2009)
+        self.assertAlmostEqual(g[(2010, 2)], g[(2009, 2)])  # 2010 income not published: repeats 2009
+
+    def test_migration_splice(self):
+        em = {(2008, 1): 200.0, (2008, 2): 100.0}
+        emcr = {2009: 400.0}
+        out = h.migration_quarters(em, emcr, h.quarter_range((2008, 1), (2009, 4)), em_last_year=2008)
+        self.assertEqual(out[(2008, 1)], 100.0)
+        self.assertEqual(out[(2008, 3)], 50.0)
+        self.assertEqual(out[(2009, 4)], 100.0)
+
+    def test_migration_splice_refuses_a_gap(self):
+        with self.assertRaises(b.BuildError):
+            h.migration_quarters({(2008, 1): 1.0}, {}, h.quarter_range((2008, 1), (2008, 4)), em_last_year=2008)
+
+    def test_cost_index_is_one_at_the_base_and_weights_its_parts(self):
+        qs = h.quarter_range((2008, 1), (2008, 2))
+        labour = {qs[0]: 10.0, qs[1]: 12.0}
+        materials = {qs[0]: 50.0, qs[1]: 50.0}
+        cc = h.cost_index(labour, materials, 0.4, qs)
+        self.assertAlmostEqual(cc[qs[0]], 1.0)
+        self.assertAlmostEqual(cc[qs[1]], 0.4 * 1.2 + 0.6)
+
+    def test_series_by_place_refuses_two_different_series_for_one_province(self):
+        geo = b.Geo()
+        same = [{"Nombre": "Madrid, Comunidad de. General", "Data": [pt(2010, 1, 5)]},
+                {"Nombre": "Madrid. General", "Data": [pt(2010, 1, 5)]}]
+        self.assertEqual(list(h.series_by_place(same, r"General", geo.province)), ["28"])
+        diff = [same[0], {"Nombre": "Madrid. General", "Data": [pt(2010, 1, 6)]}]
+        with self.assertRaises(b.BuildError):
+            h.series_by_place(diff, r"General", geo.province)
+
+
+class Tables(unittest.TestCase):
+    def test_province_years_reads_every_year_column(self):
+        geo = b.Geo()
+        frame = pd.DataFrame([
+            [None, None, 2009, 2008, 2010],
+            [None, "TOTAL NACIONAL", 30, 20, 40],
+            [None, "Andalucía", 9, 9, 9],
+            [None, "Almería", 3, "ND", 5],
+        ])
+        out = h.province_years(frame, geo)
+        self.assertEqual(out["04"], {2009: 3.0, 2010: 5.0})
+
+    def test_appraisal_sheet_columns_map_to_year_and_quarter(self):
+        geo = b.Geo()
+        head = [None, None] + ["1º", "2º", "3º", "4º"] * 2
+        frame = pd.DataFrame([
+            [None, None] + [None] * 8,
+            head,
+            [None, "TOTAL NACIONAL"] + [1.0] * 8,
+            [None, "Almería"] + [float(i) for i in range(8)],
+        ])
+        out = h.appraisal_sheet(frame, "2007, 2008", geo)
+        self.assertEqual(out["04"][(2007, 1)], 0.0)
+        self.assertEqual(out["04"][(2008, 4)], 7.0)
+        self.assertEqual(out["es"][(2008, 2)], 1.0)
+
+
+@unittest.skipUnless((b.RAW / "hist_sales.json").exists(), "history data not fetched")
+class FullHistory(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.shocks = h.build_shocks()
+        cls.targets = h.build_targets()
+
+    def test_shock_path_covers_2008_2025_and_is_finite(self):
+        q = self.shocks["quarters"]
+        self.assertEqual(self.shocks["start"], "2008Q1")
+        self.assertEqual(len(q), 72)
+        for t, s in enumerate(q):
+            for k in ("i", "gY", "intl", "cc"):
+                self.assertTrue(math.isfinite(s[k]), f"{t} {k}")
+        self.assertAlmostEqual(q[0]["cc"], 1.0)
+
+    def test_shock_path_matches_the_record(self):
+        q = self.shocks["quarters"]
+        self.assertGreater(q[0]["i"], 0.05)  # 2008: about 5.8 %
+        self.assertLess(min(s["i"] for s in q[52:60]), 0.025)  # 2021: the floor
+        self.assertLess(sum(s["intl"] for s in q[16:24]), 0)  # 2012-2013: net emigration
+        self.assertGreater(q[-1]["cc"], 1.2)
+
+    def test_targets_have_every_province(self):
+        for name in ("price_appraisal", "sales", "completions"):
+            with self.subTest(name=name):
+                df = self.targets[name]
+                zones = set(df["zone"])
+                self.assertEqual(len(zones - {"es"}), 52)
+                self.assertFalse(df["value"].isna().any())
+
+    def test_rent_lacks_only_foral_provinces(self):
+        zones = set(self.targets["rent_serpavi"]["zone"])
+        self.assertGreaterEqual(len(zones), 48)
+        self.assertTrue({p.code for p in b.Geo().provinces} - zones <= h.SERPAVI_FORAL)
+
+    def test_bust_in_the_targets(self):
+        p = self.targets["price_appraisal"]
+        es = p[p.zone == "es"].set_index("period")["value"]
+        trough = es.loc["2008Q1":"2015Q4"].min() / es.loc["2008Q1"]
+        self.assertTrue(0.55 < trough < 0.8, trough)  # appraisals fell about 30 % (MIVAU)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,411 @@
+"""Build the F3 history of Spain from data/raw/es: the quarterly shock path and the backtest targets.
+
+Writes (with --apply; dry run by default):
+- packs/es-shocks-2008.json: shock path 2008Q1-2025Q4 for `npm run sim -- --shocks` (spec F3, B2);
+- data/backtest/es/*.csv: the observed series the fit compares with, tidy (series, zone, period, value, unit).
+Every number is official open data; every step that is not data is in HIST_ASSUMPTIONS with its reason.
+Run fetch_es.py first. Spec: docs/specs/2026-12-14-f3-calibracion.md.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import logging
+import math
+import numbers
+import re
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_es import RAW, ROOT, A, BuildError, Geo, _tempus, es_number, load_serpavi  # noqa: E402
+
+LOG = logging.getLogger("build_history_es")
+SHOCKS_OUT = ROOT / "packs" / "es-shocks-2008.json"
+TARGETS_OUT = ROOT / "data" / "backtest" / "es"
+FIRST, LAST = (2008, 1), (2025, 4)
+SERPAVI_FORAL = {"01", "20", "31", "48"}  # Araba, Gipuzkoa, Navarra, Bizkaia: may lack tax-agency rent data
+
+HIST_ASSUMPTIONS: dict[str, dict] = {
+    "nominal_terms": {"value": True, "why": "The path is in current euros (income, rates, costs) and so are the price and rent targets: the engine has no inflation of its own, and comparing nominal with nominal avoids choosing a deflator."},
+    "mortgage_rate_2008": {"value": "yearly mean", "why": "The monthly INE series starts in January 2009; the four quarters of 2008 take the 2008 yearly mean of the same statistic."},
+    "mortgage_rate_lag": {"value": 0, "why": "INE records mortgages when registered, one or two months after signing. Not shifted: the lag is shorter than a quarter of the model."},
+    "income_year": {"value": "survey year - 1", "why": "The ECV of year y reports the income of y - 1 (INE methodology)."},
+    "income_growth_tail": {"value": "repeat last", "why": "Years whose income is not yet published (2025) repeat the last published yearly growth."},
+    "migration_splice": {"value": "EM to 2021, EMCR from 2022", "why": "The Estadistica de Migraciones (half-yearly, 2008-2022S1) was replaced by the EMCR (yearly, from 2021). Half-years are split evenly into quarters, years into four."},
+    "persons_per_migrant_household": {"value": A("persons_per_migrant_household"), "why": "Same conversion of persons into households as the t0 pack."},
+    "labour_share_of_cost": {"value": 0.4, "why": "Weight of labour in the residential construction cost index; the rest is materials. The ministry's own index (ICCE) could not be found on its CDN; 0.35-0.45 is the usual range for building work. B5 tests the sensitivity."},
+    "materials_proxy": {"value": "IPRI intermediate goods", "why": "Industrial producer prices of intermediate goods (INE) stand in for building materials: they include cement, ceramics, steel and timber, but also chemicals and paper."},
+    "labour_cost_smoothing": {"value": "centred 2x4 moving average", "why": "Labour cost per hour has a strong quarterly pattern (extra pay months); the moving average removes it. The two quarters at each end take the nearest average."},
+    "tourist_revenue": {"value": "not in the path", "why": "No tourist-dwelling series by province before 2020 (INE experimental statistics). The path leaves str to the pack, which declares it."},
+}
+
+
+# ---------- periods ----------
+
+def period_of(point: dict) -> tuple[str, int, int]:
+    """Tempus period codes: 1-12 months, 19-22 quarters, 26-27 half-years, 28 the year."""
+    y, fk = point.get("Anyo"), point.get("FK_Periodo")
+    if type(y) is not int or type(fk) is not int:
+        raise BuildError(f"bad Tempus period {point!r}")
+    if 1 <= fk <= 12:
+        return ("M", y, fk)
+    if 19 <= fk <= 22:
+        return ("Q", y, fk - 18)
+    if fk in (26, 27):
+        return ("S", y, fk - 25)
+    if fk == 28:
+        return ("A", y, 0)
+    raise BuildError(f"unknown Tempus period code {fk}")
+
+
+def values(points: list[dict], freq: str) -> dict[tuple[int, int], float]:
+    out = {}
+    for p in points:
+        f, y, s = period_of(p)
+        v = p.get("Valor")
+        if f == freq and isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
+            out[(y, s)] = float(v)
+    return out
+
+
+def quarter_range(first: tuple[int, int], last: tuple[int, int]) -> list[tuple[int, int]]:
+    out, (y, q) = [], first
+    while (y, q) <= last:
+        out.append((y, q))
+        y, q = (y, q + 1) if q < 4 else (y + 1, 1)
+    return out
+
+
+def qlabel(q: tuple[int, int]) -> str:
+    return f"{q[0]}Q{q[1]}"
+
+
+def _by_quarter(points: list[dict], how) -> dict[tuple[int, int], float]:
+    months = values(points, "M")
+    out = {}
+    for y, q in sorted({(y, (m - 1) // 3 + 1) for y, m in months}):
+        vs = [months.get((y, 3 * (q - 1) + k)) for k in (1, 2, 3)]
+        if all(v is not None for v in vs):
+            out[(y, q)] = how(vs)
+    return out
+
+
+def quarterly_mean(points: list[dict]) -> dict[tuple[int, int], float]:
+    """Mean of the three months of each quarter; a quarter with a month missing is left out."""
+    return _by_quarter(points, lambda vs: sum(vs) / 3)
+
+
+def quarterly_sum(points: list[dict]) -> dict[tuple[int, int], float]:
+    return _by_quarter(points, sum)
+
+
+def centered_ma4(vals: dict[tuple[int, int], float]) -> dict[tuple[int, int], float]:
+    """2x4 centred moving average of a quarterly series; the first and last two quarters take the nearest one."""
+    qs = sorted(vals)
+    if len(qs) < 5 or quarter_range(qs[0], qs[-1]) != qs:
+        raise BuildError("moving average: need five or more consecutive quarters")
+    x = [vals[q] for q in qs]
+    ma = {qs[t]: (0.5 * x[t - 2] + x[t - 1] + x[t] + x[t + 1] + 0.5 * x[t + 2]) / 4 for t in range(2, len(qs) - 2)}
+    for t in (0, 1):
+        ma[qs[t]] = ma[qs[2]]
+    for t in (len(qs) - 2, len(qs) - 1):
+        ma[qs[t]] = ma[qs[-3]]
+    return ma
+
+
+# ---------- series selection ----------
+
+def one_series(doc: list, pattern: str) -> list[dict]:
+    rx = re.compile(pattern)
+    hits = [s for s in doc if rx.search(s.get("Nombre", ""))]
+    if len(hits) != 1:
+        raise BuildError(f"expected one series matching {pattern!r}, found {len(hits)}")
+    return hits[0].get("Data", [])
+
+
+def series_by_place(doc: list, pattern: str, match) -> dict[str, list[dict]]:
+    """Data of each place whose series name matches; a uniprovincial region and its province may both match, which
+    is accepted only when their data are identical."""
+    rx = re.compile(pattern)
+    out: dict[str, list[dict]] = {}
+    for s in doc:
+        name = s.get("Nombre", "")
+        if not rx.search(name):
+            continue
+        code = match(name.split(". ")[0])
+        if not code:
+            continue
+        data = s.get("Data", [])
+        key = sorted((d.get("Anyo"), d.get("FK_Periodo"), d.get("Valor")) for d in data)
+        if code in out:
+            if sorted((d.get("Anyo"), d.get("FK_Periodo"), d.get("Valor")) for d in out[code]) != key:
+                raise BuildError(f"two different series for place {code}: {name!r}")
+            continue
+        out[code] = data
+    return out
+
+
+# ---------- shocks ----------
+
+def need(series: dict, qs: list, what: str) -> None:
+    miss = [qlabel(q) for q in qs if q not in series]
+    if miss:
+        raise BuildError(f"{what}: missing {', '.join(miss[:4])}{'...' if len(miss) > 4 else ''}")
+
+
+def mortgage_rate(raw: Path, qs: list) -> dict:
+    pat = r"^Viviendas\. Tipo de inter.s medio\. Total Nacional\. Base nueva\. Mensual\. Total\."
+    monthly = quarterly_mean(one_series(_tempus(raw, "hist_mortgage_rate"), pat))
+    yearly = values(one_series(_tempus(raw, "hist_mortgage_rate_annual"), pat), "A")
+    out = {q: (monthly[q] if q in monthly else yearly.get((q[0], 0), math.nan)) / 100 for q in qs}
+    need({q: v for q, v in out.items() if math.isfinite(v)}, qs, "mortgage rate")
+    return out
+
+
+def income_growth(by_survey: dict[int, float], qs: list) -> tuple[dict, int]:
+    """Quarterly growth of mean household income. Returns the growth per quarter and the last income year published."""
+    income = {y - 1: v for y, v in by_survey.items()}
+    years = sorted(income)
+    growth = {y: income[y] / income[y - 1] for y in years if y - 1 in income}
+    if not growth:
+        raise BuildError("income: fewer than two years")
+    last = max(growth)
+    out = {}
+    for y, q in qs:
+        g = growth.get(y)
+        if g is None:
+            if y < last:
+                raise BuildError(f"income: no growth for {y}")
+            g = growth[last]
+        out[(y, q)] = g ** 0.25 - 1
+    return out, last
+
+
+def migration_quarters(em: dict, emcr: dict, qs: list, em_last_year: int) -> dict:
+    """Net arrivals from abroad per quarter (persons): EM half-years up to em_last_year, EMCR years after."""
+    out = {}
+    for y, q in qs:
+        if y <= em_last_year:
+            s = em.get((y, 1 if q <= 2 else 2))
+            if s is not None:
+                out[(y, q)] = s / 2
+        elif y in emcr:
+            out[(y, q)] = emcr[y] / 4
+    need(out, qs, "migration")
+    return out
+
+
+def cost_index(labour: dict, materials: dict, w_labour: float, qs: list) -> dict:
+    need(labour, qs, "labour cost")
+    need(materials, qs, "materials prices")
+    l0, m0 = labour[qs[0]], materials[qs[0]]
+    return {q: w_labour * labour[q] / l0 + (1 - w_labour) * materials[q] / m0 for q in qs}
+
+
+def build_shocks(raw: Path = RAW) -> dict:
+    qs = quarter_range(FIRST, LAST)
+    i = mortgage_rate(raw, qs)
+
+    inc = values(one_series(_tempus(raw, "hist_income"), r"^Total Nacional\. Renta neta media por hogar\."), "A")
+    gY, inc_last = income_growth({y: v for (y, _), v in inc.items()}, qs)
+
+    em = values(one_series(_tempus(raw, "hist_migration_em"), r"^Total Nacional\. Ambos sexos\. Saldo con el extranjero\. Total\.\s*$"), "S")
+    emcr = {y: v for (y, _), v in values(one_series(_tempus(raw, "migration_balance"), r"^Total Nacional\. Total\. Total\. Ambos sexos\. Saldo exterior\."), "A").items()}
+    em_last = 2021
+    persons = migration_quarters(em, emcr, qs, em_last)
+    em_2021 = em.get((2021, 1), math.nan) + em.get((2021, 2), math.nan)
+
+    labour = centered_ma4(values(one_series(_tempus(raw, "hist_labour_cost"), r"^Coste laboral total por hora\. Total Nacional\. Construcci.n\. Costes laborales\. Euros\."), "Q"))
+    materials = quarterly_mean(one_series(_tempus(raw, "hist_industrial_prices"), r"^Nacional\. Mercado interior\. Bienes intermedios\. .ndice\."))
+    cc = cost_index(labour, materials, HIST_ASSUMPTIONS["labour_share_of_cost"]["value"], qs)
+
+    hh = HIST_ASSUMPTIONS["persons_per_migrant_household"]["value"]
+    quarters = [{"i": round(i[q], 5), "gY": round(gY[q], 6), "intl": round(persons[q] / hh), "cc": round(cc[q], 5)} for q in qs]
+    return {
+        "start": qlabel(FIRST),
+        "quarters": quarters,
+        "meta": {
+            "end": qlabel(LAST),
+            "sources": "INE: Estadistica de Hipotecas (tables 24457, 24460), ECV (49146), Estadistica de Migraciones (24403), EMCR (69764), ETCL (6062), IPRI (76655).",
+            "income_last_published_year": inc_last,
+            "migration_splice_check_2021": {"em": em_2021, "emcr": emcr.get(2021, math.nan)},
+            "assumptions": HIST_ASSUMPTIONS,
+        },
+    }
+
+
+# ---------- targets ----------
+
+def province_years(frame: pd.DataFrame, geo: Geo) -> dict[str, dict[int, float]]:
+    """Every year of every province of a MIVAU yearly table; the header is the row above TOTAL NACIONAL and 'ND' or
+    blanks are left out, not read as zero."""
+    frame = frame.reset_index(drop=True)
+    frame.columns = range(frame.shape[1])
+    names = frame.iloc[:, 1] if frame.shape[1] > 1 else pd.Series(dtype=object)
+    top = next((i for i, n in names.items() if isinstance(n, str) and n.strip().upper() == "TOTAL NACIONAL"), None)
+    if top is None or top == 0:
+        raise BuildError("yearly table: TOTAL NACIONAL row not found")
+    head = frame.iloc[top - 1]
+    cols = {j: int(head[j]) for j in frame.columns[2:]
+            if isinstance(head[j], numbers.Real) and not isinstance(head[j], bool) and 1990 < head[j] < 2100}
+    if len(set(cols.values())) != len(cols):
+        raise BuildError("yearly table: a year appears twice in the header")
+    out: dict[str, dict[int, float]] = {}
+    for i, n in names.items():
+        if i <= top or not isinstance(n, str):
+            continue
+        code = geo.province(n)
+        if code is None or code in out:
+            continue
+        out[code] = {y: v for j, y in sorted(cols.items(), key=lambda c: c[1])
+                     if math.isfinite(v := es_number(frame.iloc[i, j])) and v >= 0}
+    return out
+
+
+def appraisal_sheet(frame: pd.DataFrame, sheet: str, geo: Geo) -> dict[str, dict[tuple[int, int], float]]:
+    """One sheet of MIVAU 35101: four years side by side, four quarter columns each; 'es' is TOTAL NACIONAL."""
+    years = [int(y) for y in re.findall(r"\d{4}", sheet)]
+    frame = frame.iloc[:, 1:].reset_index(drop=True)
+    frame.columns = range(frame.shape[1])
+    names = frame.iloc[:, 0]
+    top = next((i for i, n in names.items() if isinstance(n, str) and n.strip().upper() == "TOTAL NACIONAL"), None)
+    if top is None or top == 0:
+        raise BuildError(f"valor tasado {sheet}: TOTAL NACIONAL row not found")
+    qcols = [j for j in frame.columns[1:] if re.match(r"^\s*[1-4]\D", str(frame.iloc[top - 1, j]))]
+    if not 4 * len(years) - 3 <= len(qcols) <= 4 * len(years):  # the last sheet holds the current year so far
+        raise BuildError(f"valor tasado {sheet}: {len(qcols)} quarter columns for {len(years)} years")
+    for k, j in enumerate(qcols):
+        if int(str(frame.iloc[top - 1, j]).strip()[0]) != k % 4 + 1:
+            raise BuildError(f"valor tasado {sheet}: quarter columns out of order")
+    out: dict[str, dict[tuple[int, int], float]] = {}
+    for i, n in names.items():
+        if not isinstance(n, str) or i < top:
+            continue
+        code = "es" if i == top else geo.province(n)
+        if code and code not in out:
+            out[code] = {(years[k // 4], k % 4 + 1): v for k, j in enumerate(qcols)
+                         if math.isfinite(v := es_number(frame.iloc[i, j]))}
+    return out
+
+
+def tidy(series: str, unit: str, rows: dict[str, dict], label) -> pd.DataFrame:
+    recs = [(series, z, label(p), v, unit) for z, pts in rows.items() for p, v in pts.items()]
+    return pd.DataFrame(recs, columns=["series", "zone", "period", "value", "unit"])
+
+
+def keep(df: pd.DataFrame, lo: str, hi: str) -> pd.DataFrame:
+    df = df[(df.period >= lo) & (df.period <= hi)]
+    return df.sort_values(["series", "zone", "period"]).reset_index(drop=True)
+
+
+def build_targets(raw: Path = RAW, geo: Geo | None = None) -> dict[str, pd.DataFrame]:
+    geo = geo or Geo()
+    ids = {p.code: p.code for p in geo.provinces}
+    lo, hi = qlabel(FIRST), qlabel(LAST)
+    out: dict[str, pd.DataFrame] = {}
+
+    sheets = pd.read_excel(raw / "valor_tasado.xls", header=None, sheet_name=None, engine="xlrd")
+    appr: dict[str, dict] = {}
+    for name, frame in sheets.items():
+        for code, pts in appraisal_sheet(frame, name, geo).items():
+            appr.setdefault(code, {}).update(pts)
+    out["price_appraisal"] = keep(tidy("price_appraisal", "EUR/m2", appr, qlabel), lo, hi)
+
+    ipv = series_by_place(_tempus(raw, "price_index_ccaa"), r"\. General\. .ndice\.", lambda n: "es" if n == "Nacional" else geo.region(n))
+    out["price_index_ipv"] = keep(tidy("price_index_ipv", "index 2015=100", {c: values(d, "Q") for c, d in ipv.items()}, qlabel), lo, hi)
+
+    sales = {}
+    for kind, pat in (("sales", r"\. General\. Compraventa\. N.mero"), ("sales_new", r"\. Vivienda nueva\. Compraventa\. N.mero"),
+                      ("sales_used", r"\. Vivienda segunda mano\. Compraventa\. N.mero")):
+        by = series_by_place(_tempus(raw, "hist_sales"), pat, lambda n: "es" if n == "Total Nacional" else geo.province(n))
+        sales[kind] = keep(tidy(kind, "dwellings per quarter", {c: quarterly_sum(d) for c, d in by.items()}, qlabel), lo, hi)
+    out["sales"] = pd.concat(sales.values(), ignore_index=True)
+
+    comp: dict[str, dict[int, float]] = {}
+    for key in ("completions_free", "completions_protected"):
+        frame = pd.read_excel(raw / f"{key}.xls", header=None, engine="xlrd")
+        for code, ys in province_years(frame, geo).items():
+            for y, v in ys.items():
+                comp.setdefault(code, {})[y] = comp.get(code, {}).get(y, 0.0) + v
+    out["completions"] = keep(tidy("completions", "dwellings per year", comp, str), str(FIRST[0]), str(LAST[0]))
+
+    rent: dict[str, dict[int, float]] = {}
+    for yy in range(11, 25):
+        for code, v in load_serpavi(raw, yy).items():
+            rent.setdefault(code, {})[2000 + yy] = float(v)
+    out["rent_serpavi"] = keep(tidy("rent_serpavi", "EUR/month, median of contracts in force", rent, str), "2011", "2024")
+
+    cpi = quarterly_mean(one_series(_tempus(raw, "hist_rent_cpi"), r"^Nacional\. Vivienda en alquiler\. .ndice\."))
+    out["rent_cpi"] = keep(tidy("rent_cpi", "index 2021=100", {"es": cpi}, qlabel), lo, hi)
+
+    for name in ("price_appraisal", "sales", "completions"):
+        zones = set(out[name].zone) - {"es"}
+        if zones != set(ids):
+            raise BuildError(f"{name}: provinces {sorted(set(ids) - zones)} missing")
+    # SERPAVI comes from the state tax agency: Navarra and the Basque provinces file their own taxes (foral regime).
+    gap = sorted(set(ids) - set(out["rent_serpavi"].zone))
+    if len(gap) > len(SERPAVI_FORAL) or not set(gap) <= SERPAVI_FORAL:
+        raise BuildError(f"rent_serpavi: provinces {gap} missing")
+    LOG.info("rent_serpavi: no data for %s (foral tax regime)", ", ".join(gap) or "none")
+    return out
+
+
+# ---------- output ----------
+
+def write_csv(df: pd.DataFrame, path: Path) -> None:
+    with path.open("w", encoding="utf-8", newline="\n") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(df.columns)
+        for r in df.itertuples(index=False):
+            w.writerow([r.series, r.zone, r.period, repr(round(float(r.value), 4)), r.unit])
+
+
+def summary(shocks: dict, targets: dict) -> str:
+    q = shocks["quarters"]
+    yr = lambda k, f: " ".join(f"{2008 + t // 4}:{f(q[t][k])}" for t in range(0, len(q), 8))
+    lines = [
+        f"shock path {shocks['start']}..{shocks['meta']['end']} ({len(q)} quarters)",
+        "  i   " + yr("i", lambda v: f"{100 * v:.2f}%"),
+        "  gY  " + yr("gY", lambda v: f"{100 * ((1 + v) ** 4 - 1):+.1f}%/y"),
+        "  intl" + yr("intl", lambda v: f"{v:+,}"),
+        "  cc  " + yr("cc", lambda v: f"{v:.3f}"),
+        f"  migration splice 2021: {shocks['meta']['migration_splice_check_2021']}",
+    ]
+    for name, df in targets.items():
+        lines.append(f"target {name}: {len(df)} rows, {df.zone.nunique()} zones, {df.period.min()}..{df.period.max()}")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--apply", action="store_true", help="write the shock path and the targets (default: dry run)")
+    a = ap.parse_args()
+    try:
+        shocks, targets = build_shocks(), build_targets()
+    except (BuildError, FileNotFoundError, KeyError) as e:
+        LOG.error("build failed: %s", e)
+        return 1
+    print(summary(shocks, targets))
+    if not a.apply:
+        LOG.info("[dry-run] would write %s and %d files in %s", SHOCKS_OUT.relative_to(ROOT), len(targets) + 1, TARGETS_OUT.relative_to(ROOT))
+        return 0
+    SHOCKS_OUT.write_text(json.dumps(shocks, ensure_ascii=False, indent=1, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
+    TARGETS_OUT.mkdir(parents=True, exist_ok=True)
+    for name, df in targets.items():
+        write_csv(df, TARGETS_OUT / f"{name}.csv")
+    rows = [{"series": "shock_" + k, "zone": "es", "period": qlabel(qq), "value": s[k], "unit": u}
+            for qq, s in zip(quarter_range(FIRST, LAST), shocks["quarters"])
+            for k, u in (("i", "annual rate"), ("gY", "quarterly growth"), ("intl", "households per quarter"), ("cc", "index 2008Q1=1"))]
+    write_csv(pd.DataFrame(rows, columns=["series", "zone", "period", "value", "unit"]), TARGETS_OUT / "shocks.csv")
+    LOG.info("wrote %s and %s", SHOCKS_OUT.relative_to(ROOT), TARGETS_OUT.relative_to(ROOT))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

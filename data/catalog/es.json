@@ -195,6 +195,70 @@
       "format": "xls",
       "url": "https://cdn.transportes.gob.es/estadistica/BoletinOnline2/31306000.xls",
       "use": "Protected dwellings with a final qualification (completed) per year by region and province, state and regional plans, since 1991: added to free completions for the building rate."
+    },
+    {
+      "key": "hist_mortgage_rate",
+      "publisher": "INE",
+      "operation": "Estadística de Hipotecas (H)",
+      "table": 24457,
+      "nult": 240,
+      "use": "History (F3 B2): mean interest rate at origination of mortgages on dwellings, monthly since 2009: shock i."
+    },
+    {
+      "key": "hist_mortgage_rate_annual",
+      "publisher": "INE",
+      "operation": "Estadística de Hipotecas (H)",
+      "table": 24460,
+      "nult": 30,
+      "use": "History (F3 B2): the same rate, yearly since 2003: shock i for 2008, before the monthly series starts."
+    },
+    {
+      "key": "hist_income",
+      "publisher": "INE",
+      "operation": "ECV",
+      "table": 49146,
+      "nult": 25,
+      "use": "History (F3 B2): mean net income per household, yearly survey since 2008 (income of the year before): shock gY."
+    },
+    {
+      "key": "hist_migration_em",
+      "publisher": "INE",
+      "operation": "Estadística de Migraciones (EM)",
+      "table": 24403,
+      "nult": 40,
+      "use": "History (F3 B2): net migration with abroad by half-year, 2008 to 2022: shock intl (from 2022 on, migration_balance of the EMCR)."
+    },
+    {
+      "key": "hist_labour_cost",
+      "publisher": "INE",
+      "operation": "ETCL",
+      "table": 6062,
+      "nult": 100,
+      "use": "History (F3 B2): labour cost per effective hour in construction, quarterly since 2008: labour part of shock cc."
+    },
+    {
+      "key": "hist_industrial_prices",
+      "publisher": "INE",
+      "operation": "IPRI",
+      "table": 76655,
+      "nult": 300,
+      "use": "History (F3 B2): industrial prices of intermediate goods, monthly: materials part of shock cc."
+    },
+    {
+      "key": "hist_rent_cpi",
+      "publisher": "INE",
+      "operation": "IPC",
+      "table": 24079,
+      "nult": 300,
+      "use": "History (F3 B2): national rent index of the CPI (rents in force), monthly since 2002: rent before SERPAVI and national rent target."
+    },
+    {
+      "key": "hist_sales",
+      "publisher": "INE",
+      "operation": "ETDP",
+      "table": 6150,
+      "nult": 240,
+      "use": "History (F3 B2): house sales registered per month by province, since 2007: sales target."
     }
   ],
   "pending": [

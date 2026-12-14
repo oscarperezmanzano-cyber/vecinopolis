@@ -77,4 +77,4 @@ size and checks the structure of every file (JSON shape, CSV header, XLS/XLSX ma
 ## License
 
 - Code: [GNU AGPL-3.0](LICENSE). If you run a modified version as a public web service, publish your changes.
-- Data packs (`packs/`), documentation (`docs/`) and simulation outputs: [CC BY 4.0](LICENSE-DATA).
+- Data packs (`packs/`), backtest series (`data/backtest/`), documentation (`docs/`) and simulation outputs: [CC BY 4.0](LICENSE-DATA).

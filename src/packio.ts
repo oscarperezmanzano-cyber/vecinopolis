@@ -76,7 +76,7 @@ export function parseParamOverrides(v: unknown, base: Params): Params {
 
 function shock(v: unknown, where: string, n: number): Shock {
   const s = obj(v, where);
-  return { gY: num(s.gY, `${where}.gY`), i: num(s.i, `${where}.i`, 0), str: nums(s.str, `${where}.str`, n, 0), intl: num(s.intl, `${where}.intl`, 0), cc: num(s.cc, `${where}.cc`, 0) };
+  return { gY: num(s.gY, `${where}.gY`), i: num(s.i, `${where}.i`, 0), str: nums(s.str, `${where}.str`, n, 0), intl: num(s.intl, `${where}.intl`), cc: num(s.cc, `${where}.cc`, 0) };
 }
 
 export interface ShockPath { start?: string; path: Shock[] }
@@ -86,10 +86,11 @@ const SHOCK_KEYS = ['gY', 'i', 'str', 'intl', 'cc'];
 /**
  * A quarterly shock path: `{start?: "2008Q1", quarters: [{gY?, i?, intl?, cc?, str?}, ...]}`. Quarter t drives step t.
  * A field a quarter leaves out keeps the pack's base value. cc must be positive (it divides the price in construction).
+ * `meta` (provenance) is carried by the file for people and ignored here.
  */
 export function parseShocks(raw: unknown, pack: Pack): ShockPath {
   const o = obj(raw, 'shocks');
-  for (const k of Object.keys(o)) if (k !== 'start' && k !== 'quarters') throw new PackError(`shocks.${k}: unknown key`);
+  for (const k of Object.keys(o)) if (k !== 'start' && k !== 'quarters' && k !== 'meta') throw new PackError(`shocks.${k}: unknown key`);
   if (o.start !== undefined && (typeof o.start !== 'string' || !/^\d{4}Q[1-4]$/.test(o.start))) {
     throw new PackError('shocks.start: expected a quarter like 2008Q1');
   }

@@ -1,8 +1,9 @@
 // The CLI the F3 fit calls: a pack from JSON, a quarterly shock path and parameter overrides, JSON out.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { lab } from '../packs/lab';
 import { run } from '../src/cli';
-import { PackError, parseParamOverrides, parseShocks } from '../src/packio';
+import { PackError, parsePack, parseParamOverrides, parseShocks } from '../src/packio';
 import { simulate } from '../src/simulate';
 
 const n = lab.zones.length;
@@ -14,6 +15,15 @@ describe('parseShocks', () => {
     expect(sh.path).toHaveLength(2);
     expect(sh.path[0]).toEqual({ ...lab.baseShock, i: 0.05 });
     expect(sh.path[1]).toEqual({ ...lab.baseShock, gY: -0.01, cc: 1.1 });
+  });
+
+  it('ignores a meta block (provenance) and reads the Spain 2008-2025 path', () => {
+    expect(parseShocks({ meta: { sources: 'x' }, quarters: [{}] }, lab).path).toHaveLength(1);
+    const es = parsePack(JSON.parse(readFileSync(new URL('../packs/es.json', import.meta.url), 'utf8')));
+    const path = parseShocks(JSON.parse(readFileSync(new URL('../packs/es-shocks-2008.json', import.meta.url), 'utf8')), es);
+    expect(path.start).toBe('2008Q1');
+    expect(path.path).toHaveLength(72);
+    expect(path.path[0]!.cc).toBe(1);
   });
 
   it('takes a per-zone tourist revenue vector', () => {

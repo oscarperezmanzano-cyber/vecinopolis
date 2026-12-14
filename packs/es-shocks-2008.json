@@ -1,0 +1,492 @@
+{
+ "start": "2008Q1",
+ "quarters": [
+  {
+   "i": 0.0512,
+   "gY": 0.01075,
+   "intl": 39024,
+   "cc": 1.0
+  },
+  {
+   "i": 0.0512,
+   "gY": 0.01075,
+   "intl": 39024,
+   "cc": 1.01267
+  },
+  {
+   "i": 0.0512,
+   "gY": 0.01075,
+   "intl": 23104,
+   "cc": 1.0238
+  },
+  {
+   "i": 0.0512,
+   "gY": 0.01075,
+   "intl": 23104,
+   "cc": 1.00994
+  },
+  {
+   "i": 0.05163,
+   "gY": -0.003438,
+   "intl": 4190,
+   "cc": 0.99637
+  },
+  {
+   "i": 0.04367,
+   "gY": -0.003438,
+   "intl": 4190,
+   "cc": 0.99434
+  },
+  {
+   "i": 0.03967,
+   "gY": -0.003438,
+   "intl": -1621,
+   "cc": 0.99933
+  },
+  {
+   "i": 0.0387,
+   "gY": -0.003438,
+   "intl": -1621,
+   "cc": 0.99828
+  },
+  {
+   "i": 0.037,
+   "gY": -0.012271,
+   "intl": -4664,
+   "cc": 1.00292
+  },
+  {
+   "i": 0.0363,
+   "gY": -0.012271,
+   "intl": -4664,
+   "cc": 1.02009
+  },
+  {
+   "i": 0.0348,
+   "gY": -0.012271,
+   "intl": -3871,
+   "cc": 1.02756
+  },
+  {
+   "i": 0.0354,
+   "gY": -0.012271,
+   "intl": -3871,
+   "cc": 1.0398
+  },
+  {
+   "i": 0.03497,
+   "gY": -0.004093,
+   "intl": -4765,
+   "cc": 1.06793
+  },
+  {
+   "i": 0.03737,
+   "gY": -0.004093,
+   "intl": -4765,
+   "cc": 1.08277
+  },
+  {
+   "i": 0.03957,
+   "gY": -0.004093,
+   "intl": -2775,
+   "cc": 1.0862
+  },
+  {
+   "i": 0.04063,
+   "gY": -0.004093,
+   "intl": -2775,
+   "cc": 1.08297
+  },
+  {
+   "i": 0.0409,
+   "gY": -0.008875,
+   "intl": -11851,
+   "cc": 1.09229
+  },
+  {
+   "i": 0.04133,
+   "gY": -0.008875,
+   "intl": -11851,
+   "cc": 1.10089
+  },
+  {
+   "i": 0.0405,
+   "gY": -0.008875,
+   "intl": -16660,
+   "cc": 1.10365
+  },
+  {
+   "i": 0.0426,
+   "gY": -0.008875,
+   "intl": -16660,
+   "cc": 1.10631
+  },
+  {
+   "i": 0.0415,
+   "gY": -0.005849,
+   "intl": -28379,
+   "cc": 1.10766
+  },
+  {
+   "i": 0.04283,
+   "gY": -0.005849,
+   "intl": -28379,
+   "cc": 1.10105
+  },
+  {
+   "i": 0.04237,
+   "gY": -0.005849,
+   "intl": -21927,
+   "cc": 1.09293
+  },
+  {
+   "i": 0.0422,
+   "gY": -0.005849,
+   "intl": -21927,
+   "cc": 1.08886
+  },
+  {
+   "i": 0.04097,
+   "gY": -0.000593,
+   "intl": -12256,
+   "cc": 1.08859
+  },
+  {
+   "i": 0.03913,
+   "gY": -0.000593,
+   "intl": -12256,
+   "cc": 1.08747
+  },
+  {
+   "i": 0.03777,
+   "gY": -0.000593,
+   "intl": -6740,
+   "cc": 1.08525
+  },
+  {
+   "i": 0.03553,
+   "gY": -0.000593,
+   "intl": -6740,
+   "cc": 1.0806
+  },
+  {
+   "i": 0.0333,
+   "gY": 0.006058,
+   "intl": -3681,
+   "cc": 1.07597
+  },
+  {
+   "i": 0.03313,
+   "gY": 0.006058,
+   "intl": -3681,
+   "cc": 1.08131
+  },
+  {
+   "i": 0.03297,
+   "gY": 0.006058,
+   "intl": 3329,
+   "cc": 1.07706
+  },
+  {
+   "i": 0.0329,
+   "gY": 0.006058,
+   "intl": 3329,
+   "cc": 1.06494
+  },
+  {
+   "i": 0.0327,
+   "gY": 0.007656,
+   "intl": 4020,
+   "cc": 1.05368
+  },
+  {
+   "i": 0.03183,
+   "gY": 0.007656,
+   "intl": 4020,
+   "cc": 1.05657
+  },
+  {
+   "i": 0.03223,
+   "gY": 0.007656,
+   "intl": 13465,
+   "cc": 1.05678
+  },
+  {
+   "i": 0.0316,
+   "gY": 0.007656,
+   "intl": 13465,
+   "cc": 1.0566
+  },
+  {
+   "i": 0.0316,
+   "gY": 0.007703,
+   "intl": 7386,
+   "cc": 1.07125
+  },
+  {
+   "i": 0.02947,
+   "gY": 0.007703,
+   "intl": 7386,
+   "cc": 1.07356
+  },
+  {
+   "i": 0.02777,
+   "gY": 0.007703,
+   "intl": 25268,
+   "cc": 1.07598
+  },
+  {
+   "i": 0.0271,
+   "gY": 0.007703,
+   "intl": 25268,
+   "cc": 1.08178
+  },
+  {
+   "i": 0.0265,
+   "gY": 0.006232,
+   "intl": 23421,
+   "cc": 1.0878
+  },
+  {
+   "i": 0.02643,
+   "gY": 0.006232,
+   "intl": 23421,
+   "cc": 1.09459
+  },
+  {
+   "i": 0.02603,
+   "gY": 0.006232,
+   "intl": 43410,
+   "cc": 1.09715
+  },
+  {
+   "i": 0.02627,
+   "gY": 0.006232,
+   "intl": 43410,
+   "cc": 1.09854
+  },
+  {
+   "i": 0.0261,
+   "gY": 0.01311,
+   "intl": 42515,
+   "cc": 1.10106
+  },
+  {
+   "i": 0.026,
+   "gY": 0.01311,
+   "intl": 42515,
+   "cc": 1.10442
+  },
+  {
+   "i": 0.02557,
+   "gY": 0.01311,
+   "intl": 48332,
+   "cc": 1.10191
+  },
+  {
+   "i": 0.025,
+   "gY": 0.01311,
+   "intl": 48332,
+   "cc": 1.10349
+  },
+  {
+   "i": 0.0229,
+   "gY": -0.001126,
+   "intl": 23523,
+   "cc": 1.10788
+  },
+  {
+   "i": 0.02137,
+   "gY": -0.001126,
+   "intl": 23523,
+   "cc": 1.09981
+  },
+  {
+   "i": 0.0213,
+   "gY": -0.001126,
+   "intl": 20348,
+   "cc": 1.10453
+  },
+  {
+   "i": 0.02147,
+   "gY": -0.001126,
+   "intl": 20348,
+   "cc": 1.11001
+  },
+  {
+   "i": 0.01997,
+   "gY": 0.013347,
+   "intl": 791,
+   "cc": 1.13895
+  },
+  {
+   "i": 0.0197,
+   "gY": 0.013347,
+   "intl": 791,
+   "cc": 1.17757
+  },
+  {
+   "i": 0.0185,
+   "gY": 0.013347,
+   "intl": 28823,
+   "cc": 1.205
+  },
+  {
+   "i": 0.01873,
+   "gY": 0.013347,
+   "intl": 28823,
+   "cc": 1.24467
+  },
+  {
+   "i": 0.01803,
+   "gY": 0.01963,
+   "intl": 72700,
+   "cc": 1.30022
+  },
+  {
+   "i": 0.018,
+   "gY": 0.01963,
+   "intl": 72700,
+   "cc": 1.37231
+  },
+  {
+   "i": 0.01957,
+   "gY": 0.01963,
+   "intl": 72700,
+   "cc": 1.37446
+  },
+  {
+   "i": 0.02453,
+   "gY": 0.01963,
+   "intl": 72700,
+   "cc": 1.36745
+  },
+  {
+   "i": 0.02827,
+   "gY": 0.015263,
+   "intl": 64230,
+   "cc": 1.37207
+  },
+  {
+   "i": 0.03133,
+   "gY": 0.015263,
+   "intl": 64230,
+   "cc": 1.36275
+  },
+  {
+   "i": 0.03247,
+   "gY": 0.015263,
+   "intl": 64230,
+   "cc": 1.34944
+  },
+  {
+   "i": 0.033,
+   "gY": 0.015263,
+   "intl": 64230,
+   "cc": 1.34605
+  },
+  {
+   "i": 0.034,
+   "gY": 0.013236,
+   "intl": 62627,
+   "cc": 1.34804
+  },
+  {
+   "i": 0.03287,
+   "gY": 0.013236,
+   "intl": 62627,
+   "cc": 1.35321
+  },
+  {
+   "i": 0.03193,
+   "gY": 0.013236,
+   "intl": 62627,
+   "cc": 1.34989
+  },
+  {
+   "i": 0.0321,
+   "gY": 0.013236,
+   "intl": 62627,
+   "cc": 1.35193
+  },
+  {
+   "i": 0.03003,
+   "gY": 0.013236,
+   "intl": 61277,
+   "cc": 1.3698
+  },
+  {
+   "i": 0.02953,
+   "gY": 0.013236,
+   "intl": 61277,
+   "cc": 1.3722
+  },
+  {
+   "i": 0.02883,
+   "gY": 0.013236,
+   "intl": 61277,
+   "cc": 1.37134
+  },
+  {
+   "i": 0.02883,
+   "gY": 0.013236,
+   "intl": 61277,
+   "cc": 1.37834
+  }
+ ],
+ "meta": {
+  "end": "2025Q4",
+  "sources": "INE: Estadistica de Hipotecas (tables 24457, 24460), ECV (49146), Estadistica de Migraciones (24403), EMCR (69764), ETCL (6062), IPRI (76655).",
+  "income_last_published_year": 2024,
+  "migration_splice_check_2021": {
+   "em": 148070.0,
+   "emcr": 191094.0
+  },
+  "assumptions": {
+   "nominal_terms": {
+    "value": true,
+    "why": "The path is in current euros (income, rates, costs) and so are the price and rent targets: the engine has no inflation of its own, and comparing nominal with nominal avoids choosing a deflator."
+   },
+   "mortgage_rate_2008": {
+    "value": "yearly mean",
+    "why": "The monthly INE series starts in January 2009; the four quarters of 2008 take the 2008 yearly mean of the same statistic."
+   },
+   "mortgage_rate_lag": {
+    "value": 0,
+    "why": "INE records mortgages when registered, one or two months after signing. Not shifted: the lag is shorter than a quarter of the model."
+   },
+   "income_year": {
+    "value": "survey year - 1",
+    "why": "The ECV of year y reports the income of y - 1 (INE methodology)."
+   },
+   "income_growth_tail": {
+    "value": "repeat last",
+    "why": "Years whose income is not yet published (2025) repeat the last published yearly growth."
+   },
+   "migration_splice": {
+    "value": "EM to 2021, EMCR from 2022",
+    "why": "The Estadistica de Migraciones (half-yearly, 2008-2022S1) was replaced by the EMCR (yearly, from 2021). Half-years are split evenly into quarters, years into four."
+   },
+   "persons_per_migrant_household": {
+    "value": 2.5,
+    "why": "Same conversion of persons into households as the t0 pack."
+   },
+   "labour_share_of_cost": {
+    "value": 0.4,
+    "why": "Weight of labour in the residential construction cost index; the rest is materials. The ministry's own index (ICCE) could not be found on its CDN; 0.35-0.45 is the usual range for building work. B5 tests the sensitivity."
+   },
+   "materials_proxy": {
+    "value": "IPRI intermediate goods",
+    "why": "Industrial producer prices of intermediate goods (INE) stand in for building materials: they include cement, ceramics, steel and timber, but also chemicals and paper."
+   },
+   "labour_cost_smoothing": {
+    "value": "centred 2x4 moving average",
+    "why": "Labour cost per hour has a strong quarterly pattern (extra pay months); the moving average removes it. The two quarters at each end take the nearest average."
+   },
+   "tourist_revenue": {
+    "value": "not in the path",
+    "why": "No tourist-dwelling series by province before 2020 (INE experimental statistics). The path leaves str to the pack, which declares it."
+   }
+  }
+ }
+}
