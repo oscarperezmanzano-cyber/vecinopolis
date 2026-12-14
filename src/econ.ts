@@ -1,5 +1,5 @@
 // Shared economic formulas: yields of landlords, utilities of households, zone attractiveness.
-import { annuity, shareBelow, softmax } from './math';
+import { annuity, bvnUpper, shareBelow, softmax } from './math';
 import { T, ca, cq, type LandlordUse, type Params, type Policy, type Shock, type ZoneState } from './types';
 
 /** Rent at which new long contracts are signed: the market rent, or the cap if it binds. */
@@ -38,6 +38,17 @@ export interface Options {
 }
 
 /** Tenure options of a searching household of cohort c in zone z. */
+/**
+ * Share of a cohort with both the down payment (savings S, lognormal) and the income the instalment needs (income Y,
+ * lognormal), the two correlated with rhoYS. With rhoYS = 0 it is the product of the two shares.
+ */
+export function ableToBuy(down: number, S: number, incomeNeeded: number, Y: number, p: Params): number {
+  const hasDown = 1 - shareBelow(down, S, p.savingsSd);
+  const hasIncome = 1 - shareBelow(incomeNeeded, Y, p.incomeSd);
+  if (p.rhoYS === 0 || hasDown <= 0 || hasIncome <= 0 || hasDown >= 1 || hasIncome >= 1) return hasDown * hasIncome;
+  return bvnUpper(Math.log(down / S) / p.savingsSd, Math.log(incomeNeeded / Y) / p.incomeSd, p.rhoYS);
+}
+
 export function tenureOptions(z: ZoneState, zi: number, c: number, p: Params, pol: Policy, sh: Shock): Options {
   const Y = z.Y[c] ?? 1;
   const cost = [0, 0, 0, 0, 0];
@@ -50,7 +61,7 @@ export function tenureOptions(z: ZoneState, zi: number, c: number, p: Params, po
   const down = (1 - p.LTV) * z.P * (1 + p.itp);
   const instalment = annuity(p.LTV * z.P, sh.i, p.mortgageYears);
   cost[T.own] = instalment + ((p.ibiRate + p.maintRate) * z.P) / 12;
-  const ownShare = (1 - shareBelow(down, z.S[c] ?? 0, p.savingsSd)) * (1 - shareBelow(instalment / p.dstiMax, Y, p.incomeSd));
+  const ownShare = ableToBuy(down, z.S[c] ?? 0, instalment / p.dstiMax, Y, p);
   u[T.own] = ownShare > 0 ? util(T.own, cost[T.own]! / Y) : -Infinity;
 
   const posted = postedRent(z, pol.rentCap[zi] ?? null);
