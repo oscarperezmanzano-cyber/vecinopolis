@@ -21,7 +21,39 @@ export interface StepOptions {
   dryRun?: boolean;
 }
 
-export const cloneWorld = (w: WorldState): WorldState => structuredClone(w);
+/** Deep copy of the world. Explicit, because structuredClone was 17 % of the run time; the object literal is typed,
+ * so a new ZoneState field that is not copied here fails to compile. */
+const cloneZone = (z: ZoneState): ZoneState => ({
+  id: z.id,
+  H: z.H.map((h) => h.slice()),
+  homeless: z.homeless,
+  D: { ...z.D },
+  pipe: z.pipe.slice(),
+  socPipe: z.socPipe.slice(),
+  R: z.R, RT: z.RT, P: z.P, Eg: z.Eg,
+  Y: z.Y.slice(),
+  S: z.S.slice(),
+  calib: {
+    ascLandlord: { ...z.calib.ascLandlord },
+    ascTenure: z.calib.ascTenure.slice(),
+    ascZone: z.calib.ascZone,
+    thetaStar: { ...z.calib.thetaStar },
+    Pref: z.calib.Pref,
+  },
+});
+export const cloneWorld = (w: WorldState): WorldState => ({ t: w.t, zones: w.zones.map(cloneZone), fiscal: w.fiscal });
+
+/** exp(-distCost * dist[o][d]) for a pack, computed once: the migration logit factors into attractiveness x kernel. */
+const kernels = new WeakMap<Pack, { cost: number; K: Float64Array[] }>();
+function distanceKernel(pack: Pack): Float64Array[] {
+  const cost = pack.params.distCost;
+  const hit = kernels.get(pack);
+  if (hit && hit.cost === cost) return hit.K;
+  const n = pack.zones.length;
+  const K = Array.from({ length: n }, (_, o) => Float64Array.from({ length: n }, (_, d) => Math.exp(-cost * (pack.dist[o]?.[d] ?? 0))));
+  kernels.set(pack, { cost, K });
+  return K;
+}
 
 export function step(prev: WorldState, pack: Pack, pol: Policy, sh: Shock, opts: StepOptions = {}): StepResult {
   const w = cloneWorld(prev);
@@ -113,18 +145,29 @@ function leaveForSearch(z: ZoneState, pack: Pack): number[] {
 function migrate(w: WorldState, pack: Pack, pol: Policy, seekers: number[][], sh: Shock, led: Ledger): void {
   const p = pack.params;
   const nz = w.zones.length;
+  const K = distanceKernel(pack);
+  const a = new Float64Array(nz);
+  const moved = new Float64Array(nz);
   for (let c = 0; c < N_C; c++) {
+    // softmax over d of A[d] - distCost*dist[o][d] = a[d]*K[o][d] / sum_d a[d]*K[o][d], with a = exp(A - max A).
     const A = w.zones.map((z, zi) => attractiveness(z, zi, c, p, pol));
-    const moved = new Array<number>(nz).fill(0);
+    const shares = softmax(A); // also the destination of international arrivals
+    let mA = -Infinity;
+    for (let d = 0; d < nz; d++) if (Number.isFinite(A[d]!) && A[d]! > mA) mA = A[d]!;
+    for (let d = 0; d < nz; d++) a[d] = Number.isFinite(A[d]!) ? Math.exp(A[d]! - mA) : 0;
+    moved.fill(0);
     for (let o = 0; o < nz; o++) {
       const movers = p.migShare * seekers[o]![c]!;
       seekers[o]![c]! -= movers;
-      const pr = softmax(A.map((a, d) => a - p.distCost * (pack.dist[o]?.[d] ?? 0)));
-      pr.forEach((x, d) => (moved[d]! += movers * x));
+      const Ko = K[o]!;
+      let s = 0;
+      for (let d = 0; d < nz; d++) s += a[d]! * Ko[d]!;
+      if (!(s > 0)) continue; // no feasible destination: as before, the movers are lost
+      const f = movers / s;
+      for (let d = 0; d < nz; d++) moved[d]! += f * a[d]! * Ko[d]!;
     }
     const arrivals = sh.intl * (pack.intlProfile[c] ?? 0);
-    softmax(A).forEach((x, d) => (moved[d]! += arrivals * x));
-    moved.forEach((m, d) => (seekers[d]![c]! += m));
+    for (let d = 0; d < nz; d++) seekers[d]![c]! += moved[d]! + arrivals * shares[d]!;
     led.intl += arrivals;
   }
 }
@@ -231,13 +274,19 @@ function chooseAndMatch(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol
       z.D.ownocc += M;
       w.fiscal += p.itp * z.P * M;
     }
-    const later = order.slice(idx + 1).map(([, kk]) => kk);
+    // Who is not matched falls back to the markets still to clear, or to staying in someone else's home.
+    const open = [false, false, false, false, false];
+    open[T.nohh] = true;
+    for (let j = idx + 1; j < order.length; j++) open[order[j]![1]] = true;
+    const u = [0, 0, 0, 0, 0];
     for (let c = 0; c < N_C; c++) {
       z.H[c]![k]! += d[c]! * f;
       const left = d[c]! * (1 - f);
       if (left <= 0) continue;
-      const u = opts[c]!.u.map((x, kk) => (kk === T.nohh || later.includes(kk) ? x : -Infinity));
-      softmax(u).forEach((x, kk) => (dem[kk]![c]! += left * x));
+      const oc = opts[c]!.u;
+      for (let kk = 0; kk < 5; kk++) u[kk] = open[kk] ? oc[kk]! : -Infinity;
+      const pr = softmax(u);
+      for (let kk = 0; kk < 5; kk++) dem[kk]![c]! += left * pr[kk]!;
     }
   });
   for (let c = 0; c < N_C; c++) {
