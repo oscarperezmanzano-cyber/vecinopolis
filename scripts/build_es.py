@@ -15,7 +15,7 @@ import math
 import re
 import sys
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
@@ -404,7 +404,33 @@ def distance_matrix(provs: list[Province]) -> list[list[float]]:
              for b in provs] for a in provs]
 
 
-def build_pack(raw: Path = RAW, geo: Geo | None = None) -> dict:
+LATEST_VINTAGE = "Stock and tenure: Census 2021 rolled forward to the latest household count (ECP). Rents: SERPAVI 2024 (declared contracts) times a new-contract premium. Prices: MIVAU appraisals, latest quarter. Income: ECV by region, scaled to each province by the ADRH net income per household. Rental split: ECV, latest year, by region. Building rate: MIVAU completions (free and protected), median of the last years."
+
+
+@dataclass
+class PackInputs:
+    """Everything the assembly reads, so another vintage (the 2008 pack of the F3 backtest) reuses it unchanged."""
+    census: pd.DataFrame  # by province: total, main, nonmain, vacant, own, rent, other (dwellings or households)
+    households: pd.Series
+    tourist: pd.Series
+    appraisal: pd.DataFrame  # by province: eur_m2 and eur_m2_year_before
+    rents: pd.Series  # median long-contract rent in force, EUR/month, before the new-contract premium
+    completions: pd.Series  # dwellings completed per year
+    income: dict  # mean net income per household per year, by region
+    income_ratio: dict  # province over region income
+    market: dict  # households renting at market price, by region (any unit)
+    below: dict  # households renting below market price, by region (same unit)
+    youth: dict  # residents aged 18-34 per household, by region
+    net_abroad: float  # net migration with abroad, persons per year
+    mortgage_rate: float
+    pack_id: str = "es"
+    pack_name: str = "España (provincias)"
+    vintage: str = LATEST_VINTAGE
+    extra_assumptions: dict = field(default_factory=dict)
+
+
+def load_inputs(raw: Path = RAW, geo: Geo | None = None) -> PackInputs:
+    """The latest vintage of every source."""
     geo = geo or Geo()
     match_p = geo.province
     census = load_census(raw, geo)
@@ -413,23 +439,33 @@ def build_pack(raw: Path = RAW, geo: Geo | None = None) -> dict:
     for name, s in [("households", households), ("tourist dwellings", tourist)]:
         if len(s) != 52 or s.isna().any():
             raise BuildError(f"{name}: {len(s)} provinces")
-    appraisal = load_appraisals(raw, geo)
-    rents = load_serpavi(raw)
-    completions = load_completions(raw, geo)
-    income = tempus_by_place(raw, "ecv_income_ccaa", r"Renta neta media por hogar", geo.region)
     rx_inc = r"\. Renta neta media por hogar"
     adrh_inc, adrh_demo = _tempus(raw, "adrh_income"), _tempus(raw, "adrh_demography")
-    income_ratio = province_income_ratio(
-        inc_p=unique_by_place(adrh_inc, rx_inc, match_p, "adrh_income"),
-        inc_r=unique_by_place(adrh_inc, rx_inc, geo.region, "adrh_income"),
-        pop=unique_by_place(adrh_demo, r"\. Población\. ", match_p, "adrh_demography"),
-        size=unique_by_place(adrh_demo, r"\. Tamaño medio del hogar\. ", match_p, "adrh_demography"),
-        households=households, provinces=geo.provinces)
-    market = tempus_by_place(raw, "ecv_tenure_ccaa", r"\. Alquiler a precio de mercado\. Hogar", geo.region)
-    below = tempus_by_place(raw, "ecv_tenure_ccaa", r"\. Alquiler inferior al precio de mercado\. Hogar", geo.region)
-    youth = youth_per_household(raw, geo, households)
-    net_abroad = next(latest_value(s) for s in _tempus(raw, "migration_balance")
-                      if s["Nombre"].startswith("Total Nacional. Total. Total. Ambos sexos. Saldo exterior."))
+    return PackInputs(
+        census=census, households=households, tourist=tourist,
+        appraisal=load_appraisals(raw, geo), rents=load_serpavi(raw), completions=load_completions(raw, geo),
+        income=tempus_by_place(raw, "ecv_income_ccaa", r"Renta neta media por hogar", geo.region),
+        income_ratio=province_income_ratio(
+            inc_p=unique_by_place(adrh_inc, rx_inc, match_p, "adrh_income"),
+            inc_r=unique_by_place(adrh_inc, rx_inc, geo.region, "adrh_income"),
+            pop=unique_by_place(adrh_demo, r"\. Población\. ", match_p, "adrh_demography"),
+            size=unique_by_place(adrh_demo, r"\. Tamaño medio del hogar\. ", match_p, "adrh_demography"),
+            households=households, provinces=geo.provinces),
+        market=tempus_by_place(raw, "ecv_tenure_ccaa", r"\. Alquiler a precio de mercado\. Hogar", geo.region),
+        below=tempus_by_place(raw, "ecv_tenure_ccaa", r"\. Alquiler inferior al precio de mercado\. Hogar", geo.region),
+        youth=youth_per_household(raw, geo, households),
+        net_abroad=next(latest_value(s) for s in _tempus(raw, "migration_balance")
+                        if s["Nombre"].startswith("Total Nacional. Total. Total. Ambos sexos. Saldo exterior.")),
+        mortgage_rate=A("mortgage_rate"),
+    )
+
+
+def build_pack(raw: Path = RAW, geo: Geo | None = None, inputs: PackInputs | None = None) -> dict:
+    geo = geo or Geo()
+    inp = inputs or load_inputs(raw, geo)
+    census, households, tourist, appraisal = inp.census, inp.households, inp.tourist, inp.appraisal
+    rents, completions, income, income_ratio = inp.rents, inp.completions, inp.income, inp.income_ratio
+    market, below, youth, net_abroad = inp.market, inp.below, inp.youth, inp.net_abroad
 
     price = appraisal["eur_m2"] * A("dwelling_m2")
     with_rent = [c for c in rents.index if c in price.index]
@@ -495,13 +531,13 @@ def build_pack(raw: Path = RAW, geo: Geo | None = None) -> dict:
     intl_q, intl_a = [0.3, 0.27, 0.2, 0.13, 0.1], [0.55, 0.3, 0.1, 0.05]
     intl = [intl_q[q] * intl_a[a] for q in range(5) for a in range(4)]
     return {
-        "id": "es", "name": "España (provincias)", "synthetic": False,
+        "id": inp.pack_id, "name": inp.pack_name, "synthetic": False,
         "meta": {
-            "vintage": "Stock and tenure: Census 2021 rolled forward to the latest household count (ECP). Rents: SERPAVI 2024 (declared contracts) times a new-contract premium. Prices: MIVAU appraisals, latest quarter. Income: ECV by region, scaled to each province by the ADRH net income per household. Rental split: ECV, latest year, by region. Building rate: MIVAU completions (free and protected), median of the last years.",
+            "vintage": inp.vintage,
             "sources": "data/catalog/es.json",
             "rentImputed": filled,
             "grossYieldUsedForImputation": round(gross_yield, 4),
-            "assumptions": ASSUMPTIONS,
+            "assumptions": {**ASSUMPTIONS, **inp.extra_assumptions},
         },
         "zones": zones,
         "dist": distance_matrix(geo.provinces),
@@ -515,7 +551,7 @@ def build_pack(raw: Path = RAW, geo: Geo | None = None) -> dict:
         },
         "params": {"rhoYS": A("income_savings_correlation")},
         "baseShock": {
-            "gY": 0, "i": A("mortgage_rate"),
+            "gY": 0, "i": inp.mortgage_rate,
             "str": [round(12 * z["R"] * A("str_revenue_over_annual_rent")) for z in zones],
             "intl": round(net_abroad / A("persons_per_migrant_household") / 4), "cc": 1,
         },
@@ -550,7 +586,7 @@ def main() -> int:
         return 1
     print(summary(pack))
     if a.apply:
-        OUT.write_text(json.dumps(pack, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
+        OUT.write_text(json.dumps(pack, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8", newline="\n")
         LOG.info("wrote %s (%d bytes)", OUT.relative_to(ROOT), OUT.stat().st_size)
     else:
         LOG.info("[dry-run] would write %s", OUT.relative_to(ROOT))
