@@ -50,6 +50,9 @@ ASSUMPTIONS: dict[str, dict] = {
     "min_vacancy_share": {"value": 0.01, "why": "Floor of the empty stock when rolling the census forward leaves too few empty dwellings."},
     "mortgage_rate": {"value": 0.03, "why": "Annual mortgage rate of the base scenario."},
     "completion_years": {"value": 4, "why": "Years of MIVAU completions (free plus protected) whose median sets each province's building rate: starts at t0 equal recent completions, so the pipeline is in steady state."},
+    "savings_years_profile": {"value": {"age": [0.3, 1.2, 2.5, 3.5], "q": [0.2, 0.5, 1, 1.6, 2.8]}, "why": "Median savings of each age band and income quintile, in years of income, before the scale below."},
+    "savings_scale": {"value": 2.5, "why": "Scales savings_years_profile into the money a household can put down, family help included. Smallest value (steps of 0.5) with which the tenure calibration fits every province at income_savings_correlation; Malaga binds (own demand at 97% of what its households can pay) and Madrid, Gipuzkoa follow. Above the financial assets of the EFF (Banco de Espana), which is the point: Spanish first purchases lean on family money. F3 refits it against the 2008-2025 sales (spec F3, B3)."},
+    "income_savings_correlation": {"value": 0.5, "why": "Within-cohort correlation of log income and log savings (engine rhoYS), centre of the 0.3-0.7 prior of the F3 spec; to read from the EFF microdata."},
     "supply_elasticity": {"value": 1, "why": "Price elasticity of starts in every province (engine default). No provincial estimate yet; F3 fits it against permits and completions 2008-2025."},
 }
 
@@ -150,6 +153,55 @@ def tempus_by_place(raw: Path, key: str, pattern: str, match, part: int = 0) -> 
         code = match(name.split(". ")[part])
         if code and code not in out:
             out[code] = latest_value(s)
+    return out
+
+
+HOUSEHOLD_CROSSCHECK = 0.10  # ADRH households (population / mean size) against the ECP count, relative
+INCOME_RATIO_BOUNDS = (0.5, 2.0)  # province over region net income per household; measured 0.86-1.15 in 2024
+
+
+def unique_by_place(doc: list, pattern: str, match, key: str) -> dict[str, float]:
+    """Like tempus_by_place, but two matching series of one place must agree: the ADRH summary repeats names
+    (a province and its capital, a region and its only province), and taking whichever comes first is safe only
+    while they carry the same value."""
+    out: dict[str, float] = {}
+    rx = re.compile(pattern)
+    for s in doc:
+        name = s.get("Nombre", "")
+        if not isinstance(name, str) or not rx.search(name):
+            continue
+        code = match(name.split(". ")[0])
+        if not code:
+            continue
+        v = latest_value(s)
+        if code in out and not (out[code] == v or (math.isnan(out[code]) and math.isnan(v))):
+            raise BuildError(f"{key}: two different values for {name.split('. ')[0]!r} ({out[code]} and {v})")
+        out.setdefault(code, v)
+    return out
+
+
+def province_income_ratio(inc_p: dict, inc_r: dict, pop: dict, size: dict, households, provinces) -> dict[str, float]:
+    """Net income per household of each province over its region's (ADRH). The province rows of the ADRH summary
+    share their name with the capital's row: households rebuilt from its population must match the ECP count,
+    or a city was read as the province."""
+    out = {}
+    for p in provinces:
+        c = p.code
+        vals = [inc_p.get(c), inc_r.get(p.ccaa), pop.get(c), size.get(c)]
+        if any(v is None or not math.isfinite(v) or v <= 0 for v in vals):
+            raise BuildError(f"ADRH: missing or invalid income/population for {p.name}")
+        hh = households.get(c) if hasattr(households, "get") else None
+        if hh is None or not math.isfinite(float(hh)) or float(hh) <= 0:
+            raise BuildError(f"ADRH: no valid ECP household count for {p.name}")
+        hh = float(hh)
+        if abs(pop[c] / size[c] / hh - 1) > HOUSEHOLD_CROSSCHECK:
+            raise BuildError(f"ADRH: {p.name} has {pop[c] / size[c]:.0f} households against {hh:.0f} in the ECP: "
+                             "a city row was probably read as the province")
+        ratio = inc_p[c] / inc_r[p.ccaa]
+        lo, hi = INCOME_RATIO_BOUNDS
+        if not (math.isfinite(ratio) and lo <= ratio <= hi):
+            raise BuildError(f"ADRH: {p.name} income is {ratio:.3g} times its region's, outside {lo}-{hi}")
+        out[c] = ratio
     return out
 
 
@@ -365,6 +417,14 @@ def build_pack(raw: Path = RAW, geo: Geo | None = None) -> dict:
     rents = load_serpavi(raw)
     completions = load_completions(raw, geo)
     income = tempus_by_place(raw, "ecv_income_ccaa", r"Renta neta media por hogar", geo.region)
+    rx_inc = r"\. Renta neta media por hogar"
+    adrh_inc, adrh_demo = _tempus(raw, "adrh_income"), _tempus(raw, "adrh_demography")
+    income_ratio = province_income_ratio(
+        inc_p=unique_by_place(adrh_inc, rx_inc, match_p, "adrh_income"),
+        inc_r=unique_by_place(adrh_inc, rx_inc, geo.region, "adrh_income"),
+        pop=unique_by_place(adrh_demo, r"\. Población\. ", match_p, "adrh_demography"),
+        size=unique_by_place(adrh_demo, r"\. Tamaño medio del hogar\. ", match_p, "adrh_demography"),
+        households=households, provinces=geo.provinces)
     market = tempus_by_place(raw, "ecv_tenure_ccaa", r"\. Alquiler a precio de mercado\. Hogar", geo.region)
     below = tempus_by_place(raw, "ecv_tenure_ccaa", r"\. Alquiler inferior al precio de mercado\. Hogar", geo.region)
     youth = youth_per_household(raw, geo, households)
@@ -408,7 +468,7 @@ def build_pack(raw: Path = RAW, geo: Geo | None = None) -> dict:
             filled.append(p.name)
         lo, hi = A("eg_bounds")
         eg = min(max((appraisal.loc[c, "eur_m2"] / appraisal.loc[c, "eur_m2_year_before"]) ** 0.25 - 1, lo), hi)
-        y = income[p.ccaa] / 12
+        y = income[p.ccaa] / 12 * income_ratio[c]
         zones.append({
             "id": slug(p.name), "name": p.name, "code": c,
             "D": {k: round(d[k]) for k in ["ownocc", "rent", "temp", "soc", "str", "second", "vacant"]},
@@ -437,7 +497,7 @@ def build_pack(raw: Path = RAW, geo: Geo | None = None) -> dict:
     return {
         "id": "es", "name": "España (provincias)", "synthetic": False,
         "meta": {
-            "vintage": "Stock and tenure: Census 2021 rolled forward to the latest household count (ECP). Rents: SERPAVI 2024 (declared contracts) times a new-contract premium. Prices: MIVAU appraisals, latest quarter. Income and rental split: ECV, latest year, by region. Building rate: MIVAU completions (free and protected), median of the last years.",
+            "vintage": "Stock and tenure: Census 2021 rolled forward to the latest household count (ECP). Rents: SERPAVI 2024 (declared contracts) times a new-contract premium. Prices: MIVAU appraisals, latest quarter. Income: ECV by region, scaled to each province by the ADRH net income per household. Rental split: ECV, latest year, by region. Building rate: MIVAU completions (free and protected), median of the last years.",
             "sources": "data/catalog/es.json",
             "rentImputed": filled,
             "grossYieldUsedForImputation": round(gross_yield, 4),
@@ -448,8 +508,12 @@ def build_pack(raw: Path = RAW, geo: Geo | None = None) -> dict:
         "intlProfile": [x / sum(intl) for x in intl],
         "profiles": {
             "tenure": {"own": prof["own"], "rent": prof["rent"], "temp": lab_like["temp"], "soc": prof["soc"], "nohh": lab_like["nohh"]},
-            "savingsYears": {"age": [0.3, 1.2, 2.5, 3.5], "q": [0.2, 0.5, 1, 1.6, 2.8]},
+            "savingsYears": {
+                "age": A("savings_years_profile")["age"],
+                "q": [round(x * A("savings_scale"), 4) for x in A("savings_years_profile")["q"]],
+            },
         },
+        "params": {"rhoYS": A("income_savings_correlation")},
         "baseShock": {
             "gY": 0, "i": A("mortgage_rate"),
             "str": [round(12 * z["R"] * A("str_revenue_over_annual_rent")) for z in zones],

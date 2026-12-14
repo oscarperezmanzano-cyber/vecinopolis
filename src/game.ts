@@ -153,23 +153,38 @@ export function evaluateChallenge(run: Indicators[], base: Indicators[]): Goal[]
  * (test/challenge-es.test.ts, VECINOPOLIS_SLOW=1 for all of them):
  * - Targets are against doing nothing in year 8, not against today: in Spain the baseline moves on its own
  *   (migration adds 20 % of long rental stock in eight years), so "no less rental stock than today" would be free.
- * - Effort: 5 % below the province's own baseline. Recalibrated on 2026-12-14, when each province got its own
- *   building rate from MIVAU completions: supply x2.5 lowers effort 3.7-16.6 % and the tourist quota (30 % of t0)
- *   plus the full vacancy surcharge 5.8-18.4 %, except in the four provinces that build least (0.07-0.11 % of the
- *   stock a year), where more land barely moves anything (supply 3.7-4.7 %), and two that win by less than half a
- *   point (Pontevedra 5.1 %, Santa Cruz de Tenerife 5.4 %). Rule: the national 5 % where both routes beat it by half
- *   a point or more; elsewhere 85 % of the weaker route, rounded down to half a point (lowBuildCut, six provinces). The page says why the target is lower there. The slow test checks the rule in all 52.
+ * - Effort: 5 % below the province's own baseline. Recalibrated on 2026-12-14 twice: when each province got its
+ *   building rate from MIVAU completions, and with F3 block B1 (province income, correlated income and savings,
+ *   savings scale). Supply x2.5 lowers effort 3.2-19.2 % and the tourist quota (30 % of t0) plus the full vacancy
+ *   surcharge 5.4-19.4 %. Rule: the national 5 % where both routes beat it by half a point or more (Leon, the
+ *   tightest, at 5.51 %); elsewhere 85 % of the weaker route, rounded down to half a point (localCut). Three
+ *   provinces fall short on supply because they build least (Lugo, Ourense, Zamora: 0.07-0.11 % of the stock a
+ *   year) and one on the tourist and vacancy route because it has the fewest empty homes of all 52 (Bizkaia, 5.9 %
+ *   of the stock against a median of 15 %). The page says which and why. The slow test checks the rule in all 52.
  * - Public account: national, because the bono, the surcharge and land policy are national. 2,000 M EUR in eight
  *   years is about 250 M EUR a year, the order of magnitude of the real Bono Alquiler Joven. A 300 EUR bono alone
- *   costs about 25,600 M EUR and loses; a rent cap alone loses 8-52 % of the province's long rental stock where it
+ *   costs about 25,200 M EUR and loses; a rent cap alone loses 6-53 % of the province's long rental stock where it
  *   binds (in Ceuta rents fall in the baseline, a cap at 85 % barely binds and it loses on effort instead).
  */
-export const ES_CHALLENGE: { effortCut: number; fiscalMin: number; lowBuildCut: Readonly<Record<string, number>> } = {
+export type WeakRoute = 'supply' | 'touristAndVacancy';
+export const ES_CHALLENGE: {
+  effortCut: number;
+  fiscalMin: number;
+  localCut: Readonly<Record<string, { cut: number; weak: WeakRoute }>>;
+} = {
   effortCut: 0.05,
   fiscalMin: -2_000e6,
-  lowBuildCut: Object.freeze(Object.assign(Object.create(null), {
-    leon: 0.035, lugo: 0.03, ourense: 0.03, pontevedra: 0.04, 'santa-cruz-de-tenerife': 0.045, zamora: 0.035,
+  localCut: Object.freeze(Object.assign(Object.create(null), {
+    lugo: { cut: 0.03, weak: 'supply' },
+    ourense: { cut: 0.025, weak: 'supply' },
+    zamora: { cut: 0.04, weak: 'supply' },
+    bizkaia: { cut: 0.045, weak: 'touristAndVacancy' },
   })),
+};
+
+const WHY: Record<WeakRoute, string> = {
+  supply: 'Aquí se construye poco, así que liberar suelo baja menos el esfuerzo',
+  touristAndVacancy: 'Aquí hay pocas viviendas vacías y turísticas que recuperar, así que el cupo y el recargo bajan menos el esfuerzo',
 };
 
 export interface Challenge {
@@ -192,9 +207,9 @@ export function challengeFor(packId: string, zone: number, base: Indicators[], p
   }
   if (packId !== 'es' || !base[Q]?.zones[zone]) return null;
   const eB = base[Q]!.zones[zone]!.youngEffort;
-  const own = ES_CHALLENGE.lowBuildCut[base[Q]!.zones[zone]!.id];
-  const target = Math.floor(1000 * eB * (1 - (own ?? ES_CHALLENGE.effortCut))) / 1000;
-  const why = own === undefined ? '' : ` Aquí se construye poco, así que liberar suelo baja menos el esfuerzo: el objetivo es un ${pct(own)} menos que sin hacer nada, y no el ${pct(ES_CHALLENGE.effortCut)} del resto de España.`;
+  const own = ES_CHALLENGE.localCut[base[Q]!.zones[zone]!.id];
+  const target = Math.floor(1000 * eB * (1 - (own?.cut ?? ES_CHALLENGE.effortCut))) / 1000;
+  const why = own === undefined ? '' : ` ${WHY[own.weak]}: el objetivo es un ${pct(own.cut)} menos que sin hacer nada, y no el ${pct(ES_CHALLENGE.effortCut)} del resto de España.`;
   const budget = grouped(-ES_CHALLENGE.fiscalMin / 1e6);
   return {
     title: `Que emanciparse sea posible en ${place}`,

@@ -37,9 +37,12 @@ function checkNeutrality(id: string): void {
   // Rule of the effort target (spec 11): the national 5 % where both winning routes beat it by half a point or more
   // (Zaragoza, the tightest, at 5.8 %); elsewhere 85 % of the weaker route, rounded down to half a point.
   const cut = (k: string) => 1 - runOf(k)[Q]!.zones[z]!.youngEffort / base[Q]!.zones[z]!.youngEffort;
-  const weaker = Math.min(cut('supply'), cut('touristAndVacancy'));
+  const weakRoute = cut('supply') <= cut('touristAndVacancy') ? 'supply' : 'touristAndVacancy';
+  const weaker = cut(weakRoute);
   const ruled = weaker >= ES_CHALLENGE.effortCut + 0.005 ? ES_CHALLENGE.effortCut : Math.floor(200 * 0.85 * weaker) / 200;
-  expect(ES_CHALLENGE.lowBuildCut[id] ?? ES_CHALLENGE.effortCut, `${id}: effort cut follows the rule (weaker route ${weaker})`).toBeCloseTo(ruled, 9);
+  const local = ES_CHALLENGE.localCut[id];
+  expect(local?.cut ?? ES_CHALLENGE.effortCut, `${id}: effort cut follows the rule (weaker route ${weakRoute} ${weaker})`).toBeCloseTo(ruled, 9);
+  if (local) expect(local.weak, `${id}: the page names the route that falls short`).toBe(weakRoute);
   expect(wins('nothing'), `${id}: doing nothing`).toBe(false);
   expect(wins('supply'), `${id}: supply`).toBe(true);
   expect(wins('touristAndVacancy'), `${id}: tourist quota + vacancy`).toBe(true);
@@ -79,7 +82,13 @@ describe('Spain challenge', () => {
     expect(challengeFor('es', zi('madrid'), base, 'Madrid')!.text).not.toContain('se construye poco');
     checkNeutrality('lugo');
   }, 60_000);
-  it('is neutral in Zaragoza, the tightest margin measured (5.9 % for the tourist route)', () => checkNeutrality('zaragoza'), 60_000);
+  it('says why where the tourist quota and the vacancy surcharge are the route that falls short (Bizkaia)', () => {
+    const ch = challengeFor('es', zi('bizkaia'), base, 'Bizkaia')!;
+    expect(ch.text).toContain('pocas viviendas vacías');
+    expect(ch.text).not.toContain('se construye poco');
+    checkNeutrality('bizkaia');
+  }, 60_000);
+  it('is neutral in Leon, the tightest margin at the national target (5.51 % for supply)', () => checkNeutrality('leon'), 60_000);
 
   // All 52 provinces take about four minutes: run with VECINOPOLIS_SLOW=1 after touching the engine or the pack.
   it.skipIf(!process.env.VECINOPOLIS_SLOW)('is neutral in every province', () => {

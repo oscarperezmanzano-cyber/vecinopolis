@@ -135,6 +135,22 @@
       "use": "Mean income per household by region: income level per zone."
     },
     {
+      "key": "adrh_income",
+      "publisher": "INE",
+      "operation": "Atlas de distribución de renta de los hogares (ADRH)",
+      "table": 53689,
+      "nult": 1,
+      "use": "Net mean income per household by province (summary table: country, regions, provinces and large cities). Scales the regional ECV income to each province."
+    },
+    {
+      "key": "adrh_demography",
+      "publisher": "INE",
+      "operation": "Atlas de distribución de renta de los hogares (ADRH)",
+      "table": 53776,
+      "nult": 1,
+      "use": "Population and mean household size by province, same vintage as adrh_income: cross-check that the province rows were read, not the city rows of the same name."
+    },
+    {
       "key": "valor_tasado",
       "publisher": "MIVAU",
       "operation": "Valor tasado de la vivienda",
