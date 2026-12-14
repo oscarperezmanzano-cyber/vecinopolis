@@ -97,7 +97,7 @@ export interface Shock {
   gY: number; // quarterly real income growth
   i: number; // annual mortgage rate
   str: number[]; // annual gross STR revenue per dwelling, per zone
-  intl: number; // net international household arrivals per quarter (whole country)
+  intl: number; // net international household arrivals per quarter (whole country); negative = net departures
   cc: number; // construction cost index (1 = base)
 }
 

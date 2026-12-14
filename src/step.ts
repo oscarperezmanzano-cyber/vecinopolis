@@ -145,7 +145,8 @@ function leaveForSearch(z: ZoneState, pack: Pack): number[] {
   return s;
 }
 
-/** Internal moves between zones and international arrivals, by a logit on attractiveness. */
+/** Internal moves between zones and international arrivals, by a logit on attractiveness; net departures abroad
+ * when the shock is negative. */
 function migrate(w: WorldState, pack: Pack, pol: Policy, seekers: number[][], sh: Shock, led: Ledger): void {
   const p = pack.params;
   const nz = w.zones.length;
@@ -170,9 +171,22 @@ function migrate(w: WorldState, pack: Pack, pol: Policy, seekers: number[][], sh
       const f = movers / s;
       for (let d = 0; d < nz; d++) moved[d]! += f * a[d]! * Ko[d]!;
     }
-    const arrivals = sh.intl * (pack.intlProfile[c] ?? 0);
-    for (let d = 0; d < nz; d++) seekers[d]![c]! += moved[d]! + arrivals * shares[d]!;
-    led.intl += arrivals;
+    const net = sh.intl * (pack.intlProfile[c] ?? 0);
+    if (net >= 0) {
+      for (let d = 0; d < nz; d++) seekers[d]![c]! += moved[d]! + net * shares[d]!;
+      led.intl += net;
+      continue;
+    }
+    // Net emigration (Spain 2010-2015): households leave from those searching, where they are, never more than
+    // there are. They have already left their dwelling in leaveForSearch, so nothing else changes.
+    let pool = 0;
+    for (let d = 0; d < nz; d++) {
+      seekers[d]![c]! += moved[d]!;
+      pool += seekers[d]![c]!;
+    }
+    const out = Math.min(-net, pool);
+    if (out > 0) for (let d = 0; d < nz; d++) seekers[d]![c]! -= (out * seekers[d]![c]!) / pool;
+    led.intl -= out;
   }
 }
 

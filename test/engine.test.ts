@@ -30,7 +30,7 @@ describe('engine invariants', () => {
         policyArb,
         fc.double({ min: -0.01, max: 0.015, noNaN: true }),
         fc.double({ min: 0, max: 0.08, noNaN: true }),
-        fc.integer({ min: 0, max: 15_000 }),
+        fc.integer({ min: -15_000, max: 15_000 }), // net emigration too (Spain 2010-2015)
         fc.double({ min: 0.7, max: 1.5, noNaN: true }),
         (policy, gY, i, intl, cc) => {
           const res = simulate(lab, { quarters: 24, policy, shocks: (_t, b) => ({ ...b, gY, i, intl, cc }) });
