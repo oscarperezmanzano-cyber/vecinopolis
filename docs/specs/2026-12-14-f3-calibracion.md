@@ -1,0 +1,114 @@
+# F3: calibración y backtest (spec, 2026-12-14)
+
+> Desarrolla el §9 del diseño (`2026-12-12-vecinopolis-design.md`) y la fila F3 del plan. **Puerta de F3:** el paquete
+> `es` reproduce la burbuja y el estallido de 2008–13 y la subida de 2014–25 dentro de la tolerancia de §5, y un
+> economista lo revisa. **Sin segundo modelo:** Python solo ajusta; el modelo es el núcleo TS, que se invoca por CLI.
+
+## 1. Punto de partida medido (2026-12-14)
+
+El t0 de `es` se calibra con constantes de tenencia (`ascTenure`) que igualan la demanda de cada mercado a su
+rotación. **En el mercado de compra no converge.** El peor error se queda en 0,647 (log) desde la iteración 10 y
+agota las 60 iteraciones.
+
+- **Dónde:** en Málaga, Gipuzkoa, Bizkaia, Cádiz, Madrid, Sevilla y Baleares, la demanda de compra ya es igual
+  a su techo: todos los hogares que pueden comprar, compran. En Málaga la constante de compra se pega al tope (+30).
+- **El techo** es la parte de cada cohorte que reúne la entrada (20 % + ITP) y una cuota dentro del 35 % de la
+  renta (`ownShare`). En Málaga da unas 6.400 compras al año frente a un objetivo de 12.200.
+- **Lo que dice el dato:** el INE (ETDP, tabla 6150) registra **35.115 compraventas** de vivienda en Málaga en los
+  últimos 12 meses, y 692.179 en España. El objetivo no es demasiado alto: **el techo es demasiado bajo.**
+- **Herencias (ETDP, tabla 6149): 211.198 viviendas al año** en España. La mayoría de las casas que deja un hogar
+  que se disuelve no salen a la venta. En el modelo pasan a vacías y de ahí los caseros las reparten, lo cual es
+  coherente con ese dato.
+
+Tres causas en el bloque de asequibilidad, de mayor a menor peso medido:
+
+1. **Ahorro y renta se tratan como independientes.** `ownShare` multiplica la probabilidad de tener la entrada
+   por la de soportar la cuota. Pero el ahorro sale de la renta: van correlacionados. Con correlación perfecta,
+   el techo de Málaga sube ×1,49 (Baleares ×1,45, Madrid ×1,42, Jaén ×1,02). Es una cota superior, no basta sola.
+2. **La renta es por comunidad autónoma, no por provincia.** Málaga y Jaén tienen la misma renta por cohorte.
+3. **La escala del ahorro** (`savingsYears`) es un supuesto sin dato. No recoge la ayuda familiar ni las herencias
+   en vida, que en España financian buena parte de la primera compra.
+
+## 2. Bloques de trabajo
+
+Cada bloque entra por PR con su test visto en rojo. El test golden (`test/engine-golden.test.ts`) se regenera
+**solo** en los commits que cambian el modelo a propósito, y el mensaje del commit lo dice.
+
+### B1. Asequibilidad y t0 (primero: desbloquea la calibración)
+
+1. **Renta por provincia.** Fuente: INE ADRH, «Indicadores de renta media y mediana» (una tabla por provincia,
+   p. ej. 30656 para Albacete). Solo trae municipios y secciones, así que la renta neta media por hogar de la
+   provincia se agrega ponderando por hogares, que salen de los «Indicadores demográficos» de la misma operación.
+   El perfil por quintil y edad se conserva y se reescala por provincia.
+2. **Correlación renta–ahorro.** Se sustituye el producto por una cópula gaussiana con correlación `rhoYS`:
+   P(entrada y cuota) = Φ₂(a, b; ρ). Prior: 0,3–0,7. **Pendiente de leer** la fuente de la Encuesta Financiera
+   de las Familias (Banco de España).
+3. **Escala del ahorro**, con la ayuda familiar dentro. Se calibra para que **todas** las provincias converjan
+   y la demanda de compra quede, como mucho, en el 90 % de su techo. Validación cruzada: las compras del modelo
+   frente a las compraventas de la ETDP por provincia deben guardar una proporción estable. La ETDP incluye
+   compras entre propietarios, extranjeros e inversores, que el modelo v0 no tiene (`hO = 0`), así que se compara
+   el patrón entre provincias, no el nivel.
+4. **Informe de calibración.** `initWorld` devuelve qué zonas no convergen y por qué (techo de compra o límite de
+   la constante). Una zona que no converge es un fallo visible, no un silencio.
+5. Con B1 dentro se recalcula la tabla `lowBuildCut` del reto por la regla aprobada (§ reto de España).
+
+### B2. Historia: estado inicial de 2008 y perturbaciones 2008–2025
+
+- **Pack `es-2008`:** el estado de 2008 con los mismos adaptadores de `build_es.py` en modo histórico: hogares
+  (ECP/EPA), parque (Censo 2011 retrotraído con las terminaciones), precio (MIVAU 35101, trimestral desde 1995).
+  El alquiler de antes de 2011 no tiene SERPAVI: se retrotrae con el IPC de alquiler del INE, y ese hueco se declara.
+- **Trayectorias trimestrales de las perturbaciones** (`Shock`):
+  - `i`: tipo medio de las hipotecas sobre vivienda (INE, hipotecas; o BdE);
+  - `gY`: renta real (contabilidad regional y ADRH desde 2015);
+  - `intl`: saldo migratorio exterior (INE EM);
+  - `cc`: coste de construcción (índice del MITMA);
+  - `str`: turísticos. No hay datos por provincia antes de 2020 (INE, medición experimental). Se modela 0 y se declara.
+- **CLI:** `npm run sim -- --pack <json> --shocks <json> --params <json> --json`, sin E/S aparte de leer y escribir.
+
+### B3. Ajuste
+
+- Parámetros libres: los del §6.6 sin dato (`κ`, `λ`, `ω`, `θL`, `βc`, `γ_k`, `μ_k`, `rhoYS`, escala del ahorro, `ε` por
+  grupos de provincias). Priors del §6.6.
+- Método, en dos pasos:
+  1. modo por mínimos cuadrados ponderados (SciPy), para tener un punto de partida barato;
+  2. posterior con SMC-ABC o MCMC sobre un emulador.
+
+  Con el motor actual, una corrida de 52 zonas y 72 trimestres cuesta ~0,5 s: 10.000 corridas son ~1,5 h en una máquina.
+- **Series objetivo:**
+  - precio (MIVAU 35101, trimestral);
+  - alquiler (SERPAVI 2011–2024, anual);
+  - compraventas (ETDP 6150, mensual desde 2007);
+  - terminaciones (MIVAU 32201);
+  - hogares (ECP).
+
+  Pesos iguales por serie, normalizados por su varianza.
+
+### B4. Informe de backtest
+
+Error por zona y periodo (MAPE) para cada serie, gráfico observado frente a modelo, y la lista de lo que no se
+reproduce. Se publica con el paquete.
+
+### B5. Sensibilidad
+
+Índices de Sobol de primer orden y totales sobre los indicadores del reto. Lista pública de parámetros no
+identificables.
+
+## 3. Tolerancia (propuesta, la aprueba Oscar)
+
+| Serie | Alcance | Tolerancia |
+|---|---|---|
+| Precio, índice nacional | 2008–2025 | MAPE ≤ 10 %; pico y valle con ±4 trimestres de margen; caída de 2008–13 entre −25 % y −45 % |
+| Precio por provincia | 2008–2025 | MAPE mediano ≤ 15 %; ninguna por encima del 30 % |
+| Alquiler, nacional | 2011–2024 | MAPE ≤ 10 % |
+| Alquiler por provincia | 2011–2024 | MAPE mediano ≤ 15 % |
+| Compraventas, nacional | 2008–2025 | dirección del ciclo correcta; MAPE ≤ 25 % (el modelo no tiene compras entre propietarios) |
+
+## 4. Riesgos
+
+- **Datos que faltan antes de 2011** (alquiler) y **antes de 2020** (turísticos): el backtest de esos tramos es más
+  débil, y se dice.
+- **Identificación:** con 52 zonas y unas 70 observaciones por serie, varios `γ_k` y `μ_k` no se identifican por separado. B5 lo
+  hace explícito en vez de esconderlo.
+- **El reto cambia.** Cada bloque que mueve el t0 mueve los márgenes del reto. La suite lenta de neutralidad
+  decide, con la regla aprobada.
+- **Revisión experta:** la puerta pide un economista. Sin nombre todavía (plan, §8, pregunta 5).

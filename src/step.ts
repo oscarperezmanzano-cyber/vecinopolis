@@ -12,6 +12,8 @@ export interface ZoneStats {
   thetaRentShadow: number; // rent tightness evaluated at the shadow rent (differs only under a binding cap)
   matches: Record<Market | 'soc', number>;
   seekers: Record<Market | 'soc', number>;
+  /** Own-market seekers if every household able to buy chose to: the ceiling of own demand. */
+  ownCeiling: number;
 }
 
 export interface StepResult { state: WorldState; ledger: Ledger; stats: ZoneStats[] }
@@ -242,8 +244,10 @@ function chooseAndMatch(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol
   const p = pack.params;
   const opts = Array.from({ length: N_C }, (_, c) => tenureOptions(z, zi, c, p, pol, sh));
   const dem = Array.from({ length: 5 }, () => new Array<number>(N_C).fill(0));
+  let ownCeiling = 0;
   for (let c = 0; c < N_C; c++) {
     if (s[c]! <= 0) continue;
+    ownCeiling += s[c]! * opts[c]!.ownShare;
     const sh2 = tenureShares(opts[c]!);
     for (let k = 0; k < 5; k++) dem[k]![c] = s[c]! * sh2[k]!;
   }
@@ -259,6 +263,7 @@ function chooseAndMatch(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol
     thetaRentShadow: 1,
     matches: { rent: 0, temp: 0, own: 0, soc: 0 },
     seekers: { rent: 0, temp: 0, own: 0, soc: 0 },
+    ownCeiling,
   };
   const order: [Market, number][] = [['own', T.own], ['rent', T.rent], ['temp', T.temp]];
   order.forEach(([m, k], idx) => {

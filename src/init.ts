@@ -73,11 +73,37 @@ export function validatePack(pack: Pack): string[] {
   return err;
 }
 
+/** A market of a zone whose tenure constant could not bring demand to its target. */
+export interface UnfitMarket {
+  zone: string;
+  market: 'rent' | 'temp' | 'own';
+  /** log(target / demand) after the last iteration. */
+  logErr: number;
+  target: number;
+  demand: number;
+  /** Own market only: demand if every household able to buy chose to. */
+  ceiling: number;
+  /** ceiling: the target is above what buyers can pay; bound: the constant hit its limit; slow: neither. */
+  reason: 'ceiling' | 'bound' | 'slow';
+}
+
+export interface CalibrationReport {
+  converged: boolean;
+  iterations: number;
+  worst: number;
+  unfit: UnfitMarket[];
+}
+
 /**
  * t0 world calibrated so that, with the base policy and shock, landlords keep the observed mix of
  * uses, zones keep their share of movers, and prices start flat.
  */
 export function initWorld(pack: Pack, pol: Policy = basePolicy(pack)): WorldState {
+  return calibrate(pack, pol).world;
+}
+
+/** initWorld plus the report of what the tenure calibration could not fit. */
+export function calibrate(pack: Pack, pol: Policy = basePolicy(pack)): { world: WorldState; report: CalibrationReport } {
   const errors = validatePack(pack);
   if (errors.length) throw new Error(`Invalid pack ${pack.id}: ${errors.join('; ')}`);
   const p = pack.params;
@@ -96,17 +122,20 @@ export function initWorld(pack: Pack, pol: Policy = basePolicy(pack)): WorldStat
     z.calib.ascZone = Math.log(hh[zi]! / tot) - sum(a) / N_C;
   });
 
-  calibrateTenure(w, pack, pol);
+  const report = calibrateTenure(w, pack, pol);
   const dry = step(w, pack, pol, pack.baseShock, { dryRun: true });
   w.zones.forEach((z, zi) => (z.calib.thetaStar = { ...dry.stats[zi]!.theta }));
-  return w;
+  return { world: w, report };
 }
 
 /**
  * Tenure constants such that, at t0, each market receives as many searchers as it loses occupants per
  * quarter (stationary turnover). Fixed-point iteration on log(target/actual), BLP-style.
  */
-function calibrateTenure(w: WorldState, pack: Pack, pol: Policy, iters = 60): void {
+const ASC_BOUND = 30;
+const CALIB_TOL = 1e-4;
+
+function calibrateTenure(w: WorldState, pack: Pack, pol: Policy, iters = 60): CalibrationReport {
   const p = pack.params;
   const targets = w.zones.map((z) => {
     const occ = (k: number) => sum(z.H.map((h) => h[k]!));
@@ -118,18 +147,41 @@ function calibrateTenure(w: WorldState, pack: Pack, pol: Policy, iters = 60): vo
     };
   });
   const keys = [['rent', T.rent], ['temp', T.temp], ['own', T.own]] as const;
-  for (let it = 0; it < iters; it++) {
+  let worst = 0;
+  let it = 0;
+  let last: ReturnType<typeof step>['stats'] = [];
+  for (; it < iters; it++) {
     const dry = step(w, pack, pol, pack.baseShock, { dryRun: true });
-    let worst = 0;
+    last = dry.stats;
+    worst = 0;
     w.zones.forEach((z, zi) => {
       for (const [m, k] of keys) {
         const actual = Math.max(dry.stats[zi]!.seekers[m], 1e-9);
         const target = Math.max(targets[zi]![m], 1e-9);
         const d = Math.log(target / actual);
         worst = Math.max(worst, Math.abs(d));
-        z.calib.ascTenure[k] = clamp(z.calib.ascTenure[k]! + 0.9 * d, -30, 30);
+        z.calib.ascTenure[k] = clamp(z.calib.ascTenure[k]! + 0.9 * d, -ASC_BOUND, ASC_BOUND);
       }
     });
-    if (worst < 1e-4) break;
+    if (worst < CALIB_TOL) break;
   }
+  // The errors measured on the last iteration, before its update: the state the report describes is one step
+  // behind the constants, which is the same lag the loop itself tolerates.
+  const unfit: UnfitMarket[] = [];
+  w.zones.forEach((z, zi) => {
+    const st = last[zi];
+    if (!st) return;
+    for (const [m, k] of keys) {
+      const demand = st.seekers[m];
+      const target = targets[zi]![m];
+      const logErr = Math.log(Math.max(target, 1e-9) / Math.max(demand, 1e-9));
+      if (Math.abs(logErr) < CALIB_TOL) continue;
+      const ceiling = m === 'own' ? st.ownCeiling : Infinity;
+      const reason = m === 'own' && target >= 0.999 * ceiling ? 'ceiling'
+        : Math.abs(z.calib.ascTenure[k]!) >= ASC_BOUND ? 'bound' : 'slow';
+      unfit.push({ zone: z.id, market: m, logErr, target, demand, ceiling, reason });
+    }
+  });
+  unfit.sort((a, b) => Math.abs(b.logErr) - Math.abs(a.logErr));
+  return { converged: worst < CALIB_TOL, iterations: Math.min(it + 1, iters), worst, unfit };
 }
