@@ -1,15 +1,23 @@
 export const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));
 
-export const sum = (xs: readonly number[]): number => xs.reduce((s, x) => s + x, 0);
+// Plain loops on the hot paths (softmax and sum run thousands of times a quarter): no closures, no spread.
+export function sum(xs: readonly number[]): number {
+  let s = 0;
+  for (let i = 0; i < xs.length; i++) s += xs[i]!;
+  return s;
+}
 
 /** Logit shares; options with utility -Infinity get share 0. Returns zeros if none is feasible. */
 export function softmax(u: readonly number[]): number[] {
-  const finite = u.filter(Number.isFinite);
-  if (finite.length === 0) return u.map(() => 0);
-  const m = Math.max(...finite);
-  const e = u.map((x) => (Number.isFinite(x) ? Math.exp(x - m) : 0));
-  const s = sum(e);
-  return e.map((x) => x / s);
+  const n = u.length;
+  let m = -Infinity;
+  for (let i = 0; i < n; i++) if (Number.isFinite(u[i]!) && u[i]! > m) m = u[i]!;
+  const e = new Array<number>(n).fill(0);
+  if (m === -Infinity) return e;
+  let s = 0;
+  for (let i = 0; i < n; i++) if (Number.isFinite(u[i]!)) s += e[i] = Math.exp(u[i]! - m);
+  for (let i = 0; i < n; i++) e[i]! /= s;
+  return e;
 }
 
 /** Monthly payment of a fixed-rate loan. */
