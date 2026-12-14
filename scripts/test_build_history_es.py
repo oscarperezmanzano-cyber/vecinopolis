@@ -128,6 +128,25 @@ class Tables(unittest.TestCase):
         self.assertEqual(out["es"][(2008, 2)], 1.0)
 
 
+class Rollback(unittest.TestCase):
+    def test_completions_come_out_of_the_stock_and_households_follow_population(self):
+        r = h.stock_rollback(total11=1000, main11=600, second11=150, pop08=950, pop_census=1000, completed=100, tourist08=10)
+        self.assertEqual(r["total"], 900)
+        self.assertAlmostEqual(r["main"], 570)
+        self.assertAlmostEqual(r["nonmain"], 330)
+        self.assertAlmostEqual(r["vacant"], 330 - 150 - 10)
+
+    def test_empty_stock_is_never_negative(self):
+        r = h.stock_rollback(1000, 800, 190, 1000, 1000, 50, 5)
+        self.assertEqual(r["vacant"], 0.0)
+
+    def test_refuses_impossible_inputs(self):
+        for args in [(1000, 600, 150, 950, 0, 100, 0), (1000, 600, 150, 950, 1000, 1000, 0),
+                     (1000, 990, 0, 1000, 1000, 100, 0), (1000, float("nan"), 0, 1, 1, 1, 0), (1000, 600, -1, 950, 1000, 1, 0)]:
+            with self.subTest(args=args), self.assertRaises(b.BuildError):
+                h.stock_rollback(*args)
+
+
 @unittest.skipUnless((b.RAW / "hist_sales.json").exists(), "history data not fetched")
 class FullHistory(unittest.TestCase):
     @classmethod
@@ -163,6 +182,18 @@ class FullHistory(unittest.TestCase):
         zones = set(self.targets["rent_serpavi"]["zone"])
         self.assertGreaterEqual(len(zones), 48)
         self.assertTrue({p.code for p in b.Geo().provinces} - zones <= h.SERPAVI_FORAL)
+
+    def test_pack_2008(self):
+        pack = b.build_pack(inputs=h.load_inputs_2008(shocks=self.shocks))
+        self.assertEqual((pack["id"], len(pack["zones"])), ("es-2008", 52))
+        stock = sum(sum(z["D"].values()) for z in pack["zones"])
+        hh = sum(z["D"]["ownocc"] + sum(z["occupied"].values()) for z in pack["zones"])
+        self.assertTrue(23e6 < stock < 25.2e6, stock)  # below the 25.2 M dwellings of the 2011 census
+        self.assertTrue(16e6 < hh < 18.1e6, hh)  # below the 18.1 M households of 2011
+        madrid = next(z for z in pack["zones"] if z["id"] == "madrid")
+        self.assertTrue(250_000 < madrid["P"] < 350_000, madrid["P"])  # 2008Q1 appraisal x 90 m2
+        self.assertEqual(pack["baseShock"]["i"], self.shocks["quarters"][0]["i"])
+        self.assertIn("stock_rollback", pack["meta"]["assumptions"])
 
     def test_bust_in_the_targets(self):
         p = self.targets["price_appraisal"]

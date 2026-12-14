@@ -259,6 +259,30 @@
       "table": 6150,
       "nult": 240,
       "use": "History (F3 B2): house sales registered per month by province, since 2007: sales target."
+    },
+    {
+      "key": "hist_census_2011",
+      "publisher": "INE",
+      "operation": "Censos de Población y Viviendas 2011",
+      "table": 3457,
+      "nult": 1,
+      "use": "History (F3 B2): dwellings by type (main, secondary, empty) by province on 1 November 2011: stock of the 2008 pack, rolled back with completions."
+    },
+    {
+      "key": "hist_population",
+      "publisher": "INE",
+      "operation": "Cifras oficiales de población (Padrón)",
+      "table": 2852,
+      "nult": 30,
+      "use": "History (F3 B2): population by province on 1 January, yearly: households of 2008 from the 2011 census main dwellings."
+    },
+    {
+      "key": "hist_ecv_tenure_ccaa",
+      "publisher": "INE",
+      "operation": "ECV",
+      "table": 9997,
+      "nult": 25,
+      "use": "History (F3 B2): tenure by region since 2008: tenure split and rental split of the 2008 pack."
     }
   ],
   "pending": [

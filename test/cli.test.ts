@@ -98,6 +98,13 @@ describe('run (CLI)', () => {
     expect(() => run(['--pack', 'nope.json', '--json'])).toThrow();
   });
 
+  it('runs the 2008 pack through the 2008-2025 path within the invariants', () => {
+    const out = JSON.parse(run(['--pack', 'packs/es-2008.json', '--shocks', 'packs/es-shocks-2008.json', '--fields', 'price', '--json']));
+    expect(out.pack).toBe('es-2008');
+    expect(out.series).toHaveLength(73);
+    expect(out.series[72].zones).toHaveLength(52);
+  }, 20_000);
+
   it('says where the shock path starts', () => {
     const out = JSON.parse(run(['--pack', 'lab', '--shocks', '{"start":"2008Q1","quarters":[{}]}', '--json']));
     expect(out.start).toBe('2008Q1');

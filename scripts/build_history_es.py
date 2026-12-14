@@ -21,10 +21,13 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_es import RAW, ROOT, A, BuildError, Geo, _tempus, es_number, load_serpavi  # noqa: E402
+from build_es import (  # noqa: E402
+    RAW, ROOT, A, BuildError, Geo, PackInputs, _tempus, build_pack, es_number, load_inputs, load_serpavi, summary as pack_summary,
+)
 
 LOG = logging.getLogger("build_history_es")
 SHOCKS_OUT = ROOT / "packs" / "es-shocks-2008.json"
+PACK_OUT = ROOT / "packs" / "es-2008.json"
 TARGETS_OUT = ROOT / "data" / "backtest" / "es"
 FIRST, LAST = (2008, 1), (2025, 4)
 SERPAVI_FORAL = {"01", "20", "31", "48"}  # Araba, Gipuzkoa, Navarra, Bizkaia: may lack tax-agency rent data
@@ -354,6 +357,118 @@ def build_targets(raw: Path = RAW, geo: Geo | None = None) -> dict[str, pd.DataF
     return out
 
 
+# ---------- the 2008 pack ----------
+
+ASSUMPTIONS_2008: dict[str, dict] = {
+    "t0": {"value": "2008Q1", "why": "Start of the backtest: the top of the price cycle (MIVAU appraisals peak in 2008Q1)."},
+    "stock_rollback": {"value": "Census 2011 minus completions", "why": "Dwellings on 1 January 2008 = Census of 1 November 2011 minus the free and protected completions of 2008, 2009, 2010 and ten twelfths of 2011 (MIVAU). Demolitions are ignored: no series by province."},
+    "households_2008": {"value": "main dwellings 2011 x population ratio", "why": "Households on 1 January 2008 = Census 2011 main dwellings times the province population of 2008 over that of the census date (Padron, 1 January, interpolated to November 2011). Holds household size at its 2011 value: households of 2008 are slightly overstated where size fell."},
+    "second_homes_2008": {"value": "Census 2011", "why": "Second homes kept at their 2011 number; the dwellings removed by the rollback come out of the empty stock (most completions of 2008-2011 were unsold or empty in 2011)."},
+    "tenure_2008": {"value": "ECV 2008 by region", "why": "Owner, renter and other shares of each region (ECV 2008) applied to every province of the region; the 2021 census split by province is too far in time."},
+    "rent_2008": {"value": "SERPAVI 2011 x CPI rent 2008Q1 / CPI rent 2011", "why": "SERPAVI starts in 2011. Rolled back with the CPI rent index, which follows rents in force, as SERPAVI does."},
+    "income_2008": {"value": "ECV 2009 (income of 2008) by region", "why": "Same statistic as the latest pack, eighteen years earlier."},
+    "income_ratio_2008": {"value": "latest ADRH ratio", "why": "The ADRH starts in 2015: province over region income held at the latest ratio."},
+    "youth_2008": {"value": "latest ratio", "why": "Young residents per household held at the latest value; the cohorts aged 18-34 were larger in 2008, so potential households are understated."},
+    "tourist_2008": {"value": 0.25, "why": "Tourist dwellings of 2008 as a share of the latest count. No series before 2020 (INE experimental statistics); a guess flagged for the sensitivity analysis (B5)."},
+    "completion_years_2008": {"value": [2009, 2011], "why": "Building rate at t0 = starts of 2008, read as the median completions of 2009-2011 (the pipeline takes about ten quarters). The engine starts with a pipeline in steady state, so it does not deliver the boom still under way in 2008: completions of 2008-2009 come out too low. Known limit, to fix with an initial pipeline in the pack if B3 needs it."},
+}
+
+
+def stock_rollback(total11: float, main11: float, second11: float, pop08: float, pop_census: float,
+                   completed: float, tourist08: float) -> dict[str, float]:
+    """Census 2011 quantities of one province rolled back to 1 January 2008 (see ASSUMPTIONS_2008)."""
+    if not all(math.isfinite(x) and x >= 0 for x in (total11, main11, second11, pop08, pop_census, completed, tourist08)):
+        raise BuildError("stock rollback: non-finite or negative input")
+    if pop_census <= 0 or completed >= total11:
+        raise BuildError("stock rollback: implausible input")
+    total = total11 - completed
+    hh = main11 * pop08 / pop_census
+    nonmain = total - hh
+    if nonmain <= 0:
+        raise BuildError("stock rollback: more households than dwellings")
+    return {"total": total, "main": hh, "nonmain": nonmain, "vacant": max(nonmain - second11 - tourist08, 0.0)}
+
+
+def annual_by_place(raw: Path, key: str, pattern: str, match) -> dict[str, dict[int, float]]:
+    return {c: {y: v for (y, _), v in values(d, "A").items()} for c, d in series_by_place(_tempus(raw, key), pattern, match).items()}
+
+
+def load_inputs_2008(raw: Path = RAW, geo: Geo | None = None, shocks: dict | None = None) -> PackInputs:
+    geo = geo or Geo()
+    shocks = shocks or build_shocks(raw)
+    latest = load_inputs(raw, geo)
+    codes = [p.code for p in geo.provinces]
+
+    census = {k: annual_by_place(raw, "hist_census_2011", rf"^[^.]+\. {v}\. Total habitantes\. Vivienda\.", geo.province)
+              for k, v in (("total", "Total viviendas"), ("main", "Vivienda principal"), ("second", "Vivienda secundaria"))}
+    pop = annual_by_place(raw, "hist_population", r"^[^.]+\. Total\. Total habitantes\. Personas\.", geo.province)
+    comp: dict[str, dict[int, float]] = {}
+    for key in ("completions_free", "completions_protected"):
+        frame = pd.read_excel(raw / f"{key}.xls", header=None, engine="xlrd")
+        for code, ys in province_years(frame, geo).items():
+            for y, v in ys.items():
+                comp.setdefault(code, {})[y] = comp.get(code, {}).get(y, 0.0) + v
+
+    share = ASSUMPTIONS_2008["tourist_2008"]["value"]
+    rows, completions = {}, {}
+    for c in codes:
+        try:
+            p = pop[c]
+            pop_census = p[2011] + 10 / 12 * (p[2012] - p[2011])
+            done = sum(comp[c][y] for y in (2008, 2009, 2010)) + 10 / 12 * comp[c][2011]
+            rows[c] = stock_rollback(census["total"][c][2011], census["main"][c][2011], census["second"][c][2011],
+                                     p[2008], pop_census, done, float(latest.tourist[c]) * share)
+            lo, hi = ASSUMPTIONS_2008["completion_years_2008"]["value"]
+            completions[c] = float(pd.Series([comp[c][y] for y in range(lo, hi + 1)]).median())
+        except KeyError as e:
+            raise BuildError(f"2008 pack: province {c} lacks {e}") from e
+
+    def ccaa(pattern: str) -> dict[str, float]:
+        return {c: d[2008] for c, d in annual_by_place(raw, "hist_ecv_tenure_ccaa", pattern, geo.region).items() if 2008 in d}
+    own, market = ccaa(r"^[^.]+\. Propiedad\. Hogar"), ccaa(r"^[^.]+\. Alquiler a precio de mercado\. Hogar")
+    below, other = ccaa(r"^[^.]+\. Alquiler inferior al precio de mercado\. Hogar"), ccaa(r"^[^.]+\. Cesi.n\. Hogar")
+    regions = {p.ccaa for p in geo.provinces}
+    for name, d in (("owners", own), ("market renters", market), ("below-market renters", below), ("other", other)):
+        if not regions <= set(d):
+            raise BuildError(f"ECV 2008 {name}: regions {sorted(regions - set(d))} missing")
+    frame = pd.DataFrame.from_dict(rows, orient="index").sort_index()
+    for p in geo.provinces:
+        frame.loc[p.code, "own"] = own[p.ccaa]
+        frame.loc[p.code, "rent"] = market[p.ccaa] + below[p.ccaa]
+        frame.loc[p.code, "other"] = other[p.ccaa]
+
+    appr: dict[str, dict] = {}
+    for name, f in pd.read_excel(raw / "valor_tasado.xls", header=None, sheet_name=None, engine="xlrd").items():
+        if re.search(r"200[78]", name):
+            for code, pts in appraisal_sheet(f, name, geo).items():
+                appr.setdefault(code, {}).update(pts)
+    try:
+        appraisal = pd.DataFrame({c: {"eur_m2": appr[c][(2008, 1)], "eur_m2_year_before": appr[c][(2007, 1)]} for c in codes}).T.sort_index()
+    except KeyError as e:
+        raise BuildError(f"2008 pack: appraisal missing {e}") from e
+
+    cpi = quarterly_mean(one_series(_tempus(raw, "hist_rent_cpi"), r"^Nacional\. Vivienda en alquiler\. .ndice\."))
+    need(cpi, quarter_range((2008, 1), (2011, 4)), "rent CPI")
+    back = cpi[(2008, 1)] / (sum(cpi[(2011, q)] for q in range(1, 5)) / 4)
+    rents = load_serpavi(raw, 11) * back
+
+    inc = series_by_place(_tempus(raw, "hist_income"), r"\. Renta neta media por hogar\.", geo.region)
+    income = {c: values(d, "A")[(2009, 0)] for c, d in inc.items() if (2009, 0) in values(d, "A")}
+    if not regions <= set(income):
+        raise BuildError(f"ECV 2009 income: regions {sorted(regions - set(income))} missing")
+
+    q0 = shocks["quarters"][0]
+    return PackInputs(
+        census=frame, households=frame["main"], tourist=latest.tourist * share, appraisal=appraisal, rents=rents,
+        completions=pd.Series(completions).sort_index(), income=income, income_ratio=latest.income_ratio,
+        market=market, below=below, youth=latest.youth,
+        net_abroad=q0["intl"] * 4 * HIST_ASSUMPTIONS["persons_per_migrant_household"]["value"], mortgage_rate=q0["i"],
+        pack_id="es-2008", pack_name="España 2008 (provincias)",
+        vintage="State on 1 January 2008 for the F3 backtest: Census 2011 rolled back with MIVAU completions and the Padron; tenure and income from the ECV of 2008-2009 by region; prices from MIVAU appraisals of 2008Q1; rents from SERPAVI 2011 rolled back with the CPI rent index. See assumptions (ASSUMPTIONS_2008 keys) for every step that is not data.",
+        extra_assumptions=ASSUMPTIONS_2008,
+    )
+
+
 # ---------- output ----------
 
 def write_csv(df: pd.DataFrame, path: Path) -> None:
@@ -388,13 +503,17 @@ def main() -> int:
     a = ap.parse_args()
     try:
         shocks, targets = build_shocks(), build_targets()
+        pack = build_pack(inputs=load_inputs_2008(shocks=shocks))
     except (BuildError, FileNotFoundError, KeyError) as e:
         LOG.error("build failed: %s", e)
         return 1
     print(summary(shocks, targets))
+    print(pack_summary(pack))
     if not a.apply:
-        LOG.info("[dry-run] would write %s and %d files in %s", SHOCKS_OUT.relative_to(ROOT), len(targets) + 1, TARGETS_OUT.relative_to(ROOT))
+        LOG.info("[dry-run] would write %s, %s and %d files in %s", PACK_OUT.relative_to(ROOT), SHOCKS_OUT.relative_to(ROOT),
+                 len(targets) + 1, TARGETS_OUT.relative_to(ROOT))
         return 0
+    PACK_OUT.write_text(json.dumps(pack, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8", newline="\n")
     SHOCKS_OUT.write_text(json.dumps(shocks, ensure_ascii=False, indent=1, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
     TARGETS_OUT.mkdir(parents=True, exist_ok=True)
     for name, df in targets.items():
