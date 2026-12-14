@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { lab } from '../packs/lab';
-import { CHALLENGE, DEFAULT_LEVERS, challengeFor, evaluateChallenge, leverRanges, leversToPolicy, type Levers } from '../src/game';
+import { CHALLENGE, DEFAULT_LEVERS, ES_CHALLENGE, challengeFor, evaluateChallenge, leverRanges, leversToPolicy, type Levers } from '../src/game';
 import type { Indicators } from '../src/indicators';
 import { parsePack } from '../src/packio';
 import { simulate } from '../src/simulate';
@@ -34,6 +34,12 @@ function checkNeutrality(id: string): void {
   const runOf = (k: string) => runs.get(k) ?? runs.set(k, play(z, r[k]!)).get(k)!;
   const goals = (k: string) => ch.evaluate(runOf(k), base);
   const wins = (k: string) => goals(k).every((g) => g.ok);
+  // Rule of the effort target (spec 11): the national 5 % where both winning routes beat it by half a point or more
+  // (Zaragoza, the tightest, at 5.8 %); elsewhere 85 % of the weaker route, rounded down to half a point.
+  const cut = (k: string) => 1 - runOf(k)[Q]!.zones[z]!.youngEffort / base[Q]!.zones[z]!.youngEffort;
+  const weaker = Math.min(cut('supply'), cut('touristAndVacancy'));
+  const ruled = weaker >= ES_CHALLENGE.effortCut + 0.005 ? ES_CHALLENGE.effortCut : Math.floor(200 * 0.85 * weaker) / 200;
+  expect(ES_CHALLENGE.lowBuildCut[id] ?? ES_CHALLENGE.effortCut, `${id}: effort cut follows the rule (weaker route ${weaker})`).toBeCloseTo(ruled, 9);
   expect(wins('nothing'), `${id}: doing nothing`).toBe(false);
   expect(wins('supply'), `${id}: supply`).toBe(true);
   expect(wins('touristAndVacancy'), `${id}: tourist quota + vacancy`).toBe(true);
@@ -64,6 +70,15 @@ describe('Spain challenge', () => {
   });
 
   it('is neutral in Madrid: supply wins, tourist quota + vacancy wins, a cap alone and a bono alone lose', () => checkNeutrality('madrid'), 60_000);
+  it('is neutral in Lugo, the province that builds least, with its own lower effort target', () => {
+    const z = zi('lugo');
+    const eB = base[Q]!.zones[z]!.youngEffort;
+    const ch = challengeFor('es', z, base, 'Lugo')!;
+    expect(ch.effortTarget).toBeCloseTo(Math.floor(1000 * eB * 0.97) / 1000, 9);
+    expect(ch.text).toContain('se construye poco');
+    expect(challengeFor('es', zi('madrid'), base, 'Madrid')!.text).not.toContain('se construye poco');
+    checkNeutrality('lugo');
+  }, 60_000);
   it('is neutral in Zaragoza, the tightest margin measured (5.9 % for the tourist route)', () => checkNeutrality('zaragoza'), 60_000);
 
   // All 52 provinces take about four minutes: run with VECINOPOLIS_SLOW=1 after touching the engine or the pack.
