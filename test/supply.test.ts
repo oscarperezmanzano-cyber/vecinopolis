@@ -54,7 +54,7 @@ describe('zone supply', () => {
     const parsed = parsePack(p);
     expect(parsed.zones[0]!.starts0).toBe(0.001);
     expect(parsed.zones[0]!.eps).toBe(1.2);
-    for (const [k, v] of [['starts0', -0.1], ['eps', '1'], ['starts0', Number.NaN]] as const) {
+    for (const [k, v] of [['starts0', -0.1], ['eps', '1'], ['starts0', Number.NaN], ['starts0', 0.5], ['eps', 1e6]] as const) {
       const q = clone(lab) as any;
       q.zones[1][k] = v;
       expect(() => parsePack(q), `${k}=${String(v)}`).toThrow(PackError);

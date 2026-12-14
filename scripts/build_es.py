@@ -232,11 +232,14 @@ def completions_from_frame(frame: pd.DataFrame, geo: Geo, years: int) -> dict[st
     top = next((i for i, n in names.items() if isinstance(n, str) and n.strip().upper() == "TOTAL NACIONAL"), None)
     if top is None or top == 0:
         raise BuildError("completions: TOTAL NACIONAL row not found")
+    head = frame.iloc[top - 1]
     year_cols = [j for j in frame.columns[2:]
-                 if isinstance(frame.iloc[top - 1, j], (int, float)) and 1990 < frame.iloc[top - 1, j] < 2100]
+                 if isinstance(head[j], (int, float)) and not isinstance(head[j], bool) and 1990 < head[j] < 2100]
     if len(year_cols) < years:
         raise BuildError(f"completions: {len(year_cols)} year columns, expected at least {years}")
-    cols = year_cols[-years:]
+    if len({head[j] for j in year_cols}) != len(year_cols):
+        raise BuildError("completions: a year appears twice in the header")
+    cols = sorted(year_cols, key=lambda j: head[j])[-years:]  # the latest years by value, not by position
     out: dict[str, float] = {}
     for i, n in names.items():
         if i <= top or not isinstance(n, str):
@@ -244,9 +247,11 @@ def completions_from_frame(frame: pd.DataFrame, geo: Geo, years: int) -> dict[st
         code = geo.province(n)
         if code is None or code in out:
             continue
-        vals = [v for v in (es_number(frame.iloc[i, j]) for j in cols) if not math.isnan(v) and v >= 0]
+        vals = [v for v in (es_number(frame.iloc[i, j]) for j in cols) if math.isfinite(v) and v >= 0]
         if len(vals) * 2 < years:
             raise BuildError(f"completions: {n.strip()} has {len(vals)} of {years} years")
+        if len(vals) < years:
+            LOG.warning("completions: %s has %d of %d years; median of those", n.strip(), len(vals), years)
         out[code] = float(pd.Series(vals).median())
     return out
 
@@ -421,6 +426,8 @@ def build_pack(raw: Path = RAW, geo: Geo | None = None) -> dict:
         z["D"]["temp"] = max(z["D"]["temp"], math.ceil(z["occupied"]["temp"] / RHO))
         # quarterly starts over the t0 stock; a province with no recent completions still gets a trickle
         z["starts0"] = round(max(float(completions[z["code"]]), 1.0) / 4 / sum(z["D"].values()), 7)
+        if not 0 < z["starts0"] <= 0.01:  # the engine caps it at 0.02; 1 % a quarter would already be a record boom
+            raise BuildError(f"{z['id']}: implausible building rate {z['starts0']}")
 
     prof = ecv_profiles(raw)
     lab_like = {"temp": {"age": [0.75, 0.15, 0.06, 0.04], "q": [1.3, 1.2, 1, 0.8, 0.6]},
@@ -479,7 +486,7 @@ def main() -> int:
         return 1
     print(summary(pack))
     if a.apply:
-        OUT.write_text(json.dumps(pack, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+        OUT.write_text(json.dumps(pack, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
         LOG.info("wrote %s (%d bytes)", OUT.relative_to(ROOT), OUT.stat().st_size)
     else:
         LOG.info("[dry-run] would write %s", OUT.relative_to(ROOT))

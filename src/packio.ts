@@ -8,8 +8,10 @@ export class PackError extends Error {}
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-function num(v: unknown, where: string, min = -Infinity): number {
-  if (typeof v !== 'number' || !Number.isFinite(v) || v < min) throw new PackError(`${where}: expected a finite number${min > -Infinity ? ` >= ${min}` : ''}`);
+function num(v: unknown, where: string, min = -Infinity, max = Infinity): number {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) {
+    throw new PackError(`${where}: expected a finite number${min > -Infinity ? ` >= ${min}` : ''}${max < Infinity ? ` <= ${max}` : ''}`);
+  }
   return v;
 }
 function nums(v: unknown, where: string, len: number, min = -Infinity): number[] {
@@ -42,8 +44,9 @@ function zone(v: unknown, i: number): ZoneInit {
     R: num(z.R, at('R'), 1), RT: num(z.RT, at('RT'), 1), P: num(z.P, at('P'), 1), Eg: num(z.Eg, at('Eg'), -0.1),
     incomeByQ: nums(z.incomeByQ, at('incomeByQ'), N_Q, 1),
     incomeAge: nums(z.incomeAge, at('incomeAge'), N_A, 0),
-    ...(z.starts0 === undefined ? {} : { starts0: num(z.starts0, at('starts0'), 0) }),
-    ...(z.eps === undefined ? {} : { eps: num(z.eps, at('eps'), 0) }),
+    // Plausibility caps: 2 % of the stock started per quarter is far above any recorded boom; eps above 10 is not a supply curve.
+    ...(z.starts0 === undefined ? {} : { starts0: num(z.starts0, at('starts0'), 0, 0.02) }),
+    ...(z.eps === undefined ? {} : { eps: num(z.eps, at('eps'), 0, 10) }),
   };
 }
 

@@ -72,6 +72,21 @@ class Completions(unittest.TestCase):
         self.assertEqual(got["04"], 200)  # median of 2022-2024: 200, 300, 0
         self.assertEqual(got["28"], 3)  # ND is skipped: median of 2, 4
 
+    def test_non_finite_values_are_missing(self):
+        geo = b.Geo()
+        got = b.completions_from_frame(self.frame([("TOTAL NACIONAL", [9, 9, 9, 9]), ("Almería", [float("inf"), "1e999", 4, 6])]), geo, years=4)
+        self.assertEqual(got["04"], 5)  # inf is skipped like ND: median of 4, 6
+
+    def test_takes_the_latest_years_by_value_not_by_position(self):
+        import pandas as pd
+        geo = b.Geo()
+        head = [["", "Tabla", "", "", ""], ["", "", 2024.0, 2023.0, 2022.0]]
+        rows = [["", "TOTAL NACIONAL", 1, 1, 1], ["", "Almería", 10, 20, 1000]]
+        self.assertEqual(b.completions_from_frame(pd.DataFrame(head + rows), geo, years=2)["04"], 15)  # 2023-2024
+        dup = [["", "Tabla", "", "", ""], ["", "", 2023.0, 2023.0, 2024.0]]
+        with self.assertRaises(b.BuildError):
+            b.completions_from_frame(pd.DataFrame(dup + rows), geo, years=2)
+
     def test_rejects_a_table_without_years_or_total(self):
         geo = b.Geo()
         import pandas as pd
