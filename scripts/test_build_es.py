@@ -96,7 +96,6 @@ class Completions(unittest.TestCase):
             b.completions_from_frame(self.frame([("Almería", ["ND", "ND", "ND", "ND"])]), geo, years=3)
 
 
-@unittest.skipUnless((b.RAW / "manifest.json").exists(), "raw data not fetched")
 class ProvinceIncome(unittest.TestCase):
     """Regional ECV income scaled to each province by the ADRH (tax-based) income per household."""
 
@@ -125,6 +124,23 @@ class ProvinceIncome(unittest.TestCase):
         with self.assertRaises(b.BuildError):
             b.province_income_ratio(**self.args(pop={"29": 590_000.0, "23": 620_000.0, "28": 7_000_000.0}))
 
+    def test_out_of_range_ratio_or_households_fail_as_build_errors(self):
+        for over in [dict(inc_p={"29": 1e9, "23": 31000.0, "28": 52000.0}),      # absurd province income
+                     dict(inc_r={"01": 1e-320, "13": 52000.0}),                   # denormal region: ratio inf
+                     dict(households={"29": 0.0, "23": 248_000.0, "28": 2_800_000.0}),
+                     dict(households={"29": float("nan"), "23": 248_000.0, "28": 2_800_000.0}),
+                     dict(households={"23": 248_000.0, "28": 2_800_000.0})]:
+            with self.subTest(over=over), self.assertRaises(b.BuildError):
+                b.province_income_ratio(**self.args(**over))
+
+    def test_strict_lookup_rejects_two_different_values_for_one_place(self):
+        doc = [{"Nombre": "Málaga. Dato base. Renta neta media por hogar. ", "Data": [{"Anyo": 2024, "Valor": 28000.0}]},
+               {"Nombre": "Málaga. Dato base. Renta neta media por hogar. ", "Data": [{"Anyo": 2024, "Valor": 35844.0}]}]
+        with self.assertRaises(b.BuildError):
+            b.unique_by_place(doc, r"\. Renta neta media por hogar", self.geo.province, "adrh_income")
+        same = [doc[1], doc[1]]  # a region and its single province carry the same value: fine
+        self.assertEqual(b.unique_by_place(same, r"\. Renta neta media por hogar", self.geo.province, "adrh_income"), {"29": 35844.0})
+
     def test_missing_or_non_finite_values_fail(self):
         with self.assertRaises(b.BuildError):
             b.province_income_ratio(**self.args(inc_p={"29": 36000.0, "23": float("nan"), "28": 52000.0}))
@@ -132,6 +148,7 @@ class ProvinceIncome(unittest.TestCase):
             b.province_income_ratio(**self.args(inc_r={"01": 34000.0}))
 
 
+@unittest.skipUnless((b.RAW / "manifest.json").exists(), "raw data not fetched")
 class FullBuild(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -157,6 +157,27 @@ def tempus_by_place(raw: Path, key: str, pattern: str, match, part: int = 0) -> 
 
 
 HOUSEHOLD_CROSSCHECK = 0.10  # ADRH households (population / mean size) against the ECP count, relative
+INCOME_RATIO_BOUNDS = (0.5, 2.0)  # province over region net income per household; measured 0.86-1.15 in 2024
+
+
+def unique_by_place(doc: list, pattern: str, match, key: str) -> dict[str, float]:
+    """Like tempus_by_place, but two matching series of one place must agree: the ADRH summary repeats names
+    (a province and its capital, a region and its only province), and taking whichever comes first is safe only
+    while they carry the same value."""
+    out: dict[str, float] = {}
+    rx = re.compile(pattern)
+    for s in doc:
+        name = s.get("Nombre", "")
+        if not isinstance(name, str) or not rx.search(name):
+            continue
+        code = match(name.split(". ")[0])
+        if not code:
+            continue
+        v = latest_value(s)
+        if code in out and not (out[code] == v or (math.isnan(out[code]) and math.isnan(v))):
+            raise BuildError(f"{key}: two different values for {name.split('. ')[0]!r} ({out[code]} and {v})")
+        out.setdefault(code, v)
+    return out
 
 
 def province_income_ratio(inc_p: dict, inc_r: dict, pop: dict, size: dict, households, provinces) -> dict[str, float]:
@@ -169,11 +190,18 @@ def province_income_ratio(inc_p: dict, inc_r: dict, pop: dict, size: dict, house
         vals = [inc_p.get(c), inc_r.get(p.ccaa), pop.get(c), size.get(c)]
         if any(v is None or not math.isfinite(v) or v <= 0 for v in vals):
             raise BuildError(f"ADRH: missing or invalid income/population for {p.name}")
-        hh = float(households[c])
+        hh = households.get(c) if hasattr(households, "get") else None
+        if hh is None or not math.isfinite(float(hh)) or float(hh) <= 0:
+            raise BuildError(f"ADRH: no valid ECP household count for {p.name}")
+        hh = float(hh)
         if abs(pop[c] / size[c] / hh - 1) > HOUSEHOLD_CROSSCHECK:
             raise BuildError(f"ADRH: {p.name} has {pop[c] / size[c]:.0f} households against {hh:.0f} in the ECP: "
                              "a city row was probably read as the province")
-        out[c] = inc_p[c] / inc_r[p.ccaa]
+        ratio = inc_p[c] / inc_r[p.ccaa]
+        lo, hi = INCOME_RATIO_BOUNDS
+        if not (math.isfinite(ratio) and lo <= ratio <= hi):
+            raise BuildError(f"ADRH: {p.name} income is {ratio:.3g} times its region's, outside {lo}-{hi}")
+        out[c] = ratio
     return out
 
 
@@ -390,11 +418,12 @@ def build_pack(raw: Path = RAW, geo: Geo | None = None) -> dict:
     completions = load_completions(raw, geo)
     income = tempus_by_place(raw, "ecv_income_ccaa", r"Renta neta media por hogar", geo.region)
     rx_inc = r"\. Renta neta media por hogar"
+    adrh_inc, adrh_demo = _tempus(raw, "adrh_income"), _tempus(raw, "adrh_demography")
     income_ratio = province_income_ratio(
-        inc_p=tempus_by_place(raw, "adrh_income", rx_inc, match_p),
-        inc_r=tempus_by_place(raw, "adrh_income", rx_inc, geo.region),
-        pop=tempus_by_place(raw, "adrh_demography", r"\. Población\. ", match_p),
-        size=tempus_by_place(raw, "adrh_demography", r"\. Tamaño medio del hogar\. ", match_p),
+        inc_p=unique_by_place(adrh_inc, rx_inc, match_p, "adrh_income"),
+        inc_r=unique_by_place(adrh_inc, rx_inc, geo.region, "adrh_income"),
+        pop=unique_by_place(adrh_demo, r"\. Población\. ", match_p, "adrh_demography"),
+        size=unique_by_place(adrh_demo, r"\. Tamaño medio del hogar\. ", match_p, "adrh_demography"),
         households=households, provinces=geo.provinces)
     market = tempus_by_place(raw, "ecv_tenure_ccaa", r"\. Alquiler a precio de mercado\. Hogar", geo.region)
     below = tempus_by_place(raw, "ecv_tenure_ccaa", r"\. Alquiler inferior al precio de mercado\. Hogar", geo.region)

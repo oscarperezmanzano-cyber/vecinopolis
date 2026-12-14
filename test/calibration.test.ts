@@ -49,3 +49,12 @@ describe('affordability with correlated income and savings', () => {
     expect(() => calibrate(pack, basePolicy(pack))).toThrow(/rhoYS/);
   });
 });
+
+describe('pack validation of rhoYS', () => {
+  it('rejects a non-number that compares as one (null, a string) when parsePack is bypassed', () => {
+    for (const bad of [null, '0.5'] as unknown as number[]) {
+      const pack = { ...lab, params: { ...lab.params, rhoYS: bad } };
+      expect(() => calibrate(pack, basePolicy(pack))).toThrow(/rhoYS/);
+    }
+  });
+});

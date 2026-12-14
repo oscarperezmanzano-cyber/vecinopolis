@@ -71,7 +71,7 @@ export function validatePack(pack: Pack): string[] {
   }
   if (pack.dist.length !== pack.zones.length) err.push('dist must be zones x zones');
   const r = pack.params.rhoYS;
-  if (!(r >= 0 && r <= 0.95)) err.push(`params.rhoYS ${r} outside [0, 0.95]`);
+  if (!(typeof r === 'number' && r >= 0 && r <= 0.95)) err.push(`params.rhoYS ${r} outside [0, 0.95]`);
   return err;
 }
 
