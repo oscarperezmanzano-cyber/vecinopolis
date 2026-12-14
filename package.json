@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "sim": "tsx src/cli.ts",
     "bench": "tsx scripts/bench.ts",
+    "golden": "tsx scripts/golden.ts",
     "build:web": "esbuild web/main.ts --bundle --format=iife --outfile=web/dist/app.js"
   },
   "devDependencies": {
