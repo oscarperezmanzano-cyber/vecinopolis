@@ -43,14 +43,23 @@ Cada bloque entra por PR con su test visto en rojo. El test golden (`test/engine
 2. **Correlación renta–ahorro.** Se sustituye el producto por una cópula gaussiana con correlación `rhoYS`:
    P(entrada y cuota) = Φ₂(a, b; ρ). Prior: 0,3–0,7. **Pendiente de leer** la fuente de la Encuesta Financiera
    de las Familias (Banco de España).
-3. **Escala del ahorro**, con la ayuda familiar dentro. Se calibra para que **todas** las provincias converjan
-   y la demanda de compra quede, como mucho, en el 90 % de su techo. Validación cruzada: las compras del modelo
-   frente a las compraventas de la ETDP por provincia deben guardar una proporción estable. La ETDP incluye
-   compras entre propietarios, extranjeros e inversores, que el modelo v0 no tiene (`hO = 0`), así que se compara
-   el patrón entre provincias, no el nivel.
+3. **Escala del ahorro**, con la ayuda familiar dentro: la menor escala (en pasos de 0,5) con la que **todas** las
+   provincias convergen. La primera idea era dejar un margen del 10 % bajo el techo en todas, pero el barrido
+   (2026-12-14, ρ = 0,5) mostró que lo decide una sola provincia: Málaga pide ×3,5 cuando la mediana ya está al
+   43 % de su techo con ×2,5. Subir el ahorro de toda España para cubrir un hueco de Málaga distorsionaría las otras 51.
+   Validación cruzada: las compras del modelo frente a las compraventas de la ETDP por provincia deben guardar una
+   proporción estable. La ETDP incluye compras entre propietarios, extranjeros e inversores, que el modelo v0 no
+   tiene (`hO = 0`), así que se compara el patrón entre provincias, no el nivel.
+3b. **Demanda no residente** (extranjeros e inversores), probable causa de que Málaga esté al límite de su techo. Pieza
+   aparte, con dato por provincia, antes del ajuste B3.
 4. **Informe de calibración.** `initWorld` devuelve qué zonas no convergen y por qué (techo de compra o límite de
    la constante). Una zona que no converge es un fallo visible, no un silencio.
-5. Con B1 dentro se recalcula la tabla `lowBuildCut` del reto por la regla aprobada (§ reto de España).
+5. Con B1 dentro se recalcula la tabla del reto por la regla aprobada (`localCut`, que ahora guarda también qué
+   ruta se queda corta, para que la página diga el motivo correcto).
+
+**Hecho el 2026-12-14** (`ρ = 0,5`, escala ×2,5, renta provincial del ADRH): las 52 provincias convergen. Málaga
+queda al 97 % de su techo y la mediana al 48 %. Las tres causas pesan así en Málaga: renta provincial ×1,08,
+correlación y escala juntas el resto.
 
 ### B2. Historia: estado inicial de 2008 y perturbaciones 2008–2025
 

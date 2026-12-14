@@ -18,12 +18,20 @@ describe('calibration report', () => {
   });
 
   it('names the zones whose own market is capped by affordability, with the gap', () => {
-    const report = esBase();
+    // Before F3 block B1 (independent income and savings, regional income, unscaled savings) Malaga was capped.
+    const pack = { ...es, params: { ...es.params, rhoYS: 0 }, profiles: { ...es.profiles, savingsYears: { age: [0.3, 1.2, 2.5, 3.5], q: [0.2, 0.5, 1, 1.6, 2.8] } } };
+    const report = calibrate(pack, basePolicy(pack)).report;
     const malaga = report.unfit.find((u) => u.zone === 'malaga' && u.market === 'own');
     expect(malaga).toBeDefined();
     expect(malaga!.reason).toBe('ceiling');
     expect(malaga!.target).toBeGreaterThan(malaga!.ceiling); // the target is above what buyers can pay
     expect(report.converged).toBe(false);
+  });
+
+  it('the Spain pack fits every province: nothing capped, nothing at the bound', () => {
+    const report = esBase();
+    expect(report.unfit.filter((u) => u.reason !== 'slow')).toEqual([]);
+    expect(report.worst).toBeLessThan(1e-2);
   });
 });
 
@@ -31,8 +39,10 @@ describe('affordability with correlated income and savings', () => {
   it('more of a cohort can buy when income and savings go together', () => {
     const ceiling = (r: ReturnType<typeof calibrate>['report']) =>
       r.unfit.find((u) => u.zone === 'malaga' && u.market === 'own')?.ceiling ?? Infinity;
-    const pack = { ...es, params: { ...es.params, rhoYS: 0.6 } };
-    expect(ceiling(calibrate(pack, basePolicy(pack)).report)).toBeGreaterThan(1.15 * ceiling(esBase()));
+    const unscaled = { ...es.profiles, savingsYears: { age: [0.3, 1.2, 2.5, 3.5], q: [0.2, 0.5, 1, 1.6, 2.8] } };
+    const pack = { ...es, profiles: unscaled, params: { ...es.params, rhoYS: 0.6 } };
+    const base = { ...es, profiles: unscaled, params: { ...es.params, rhoYS: 0 } };
+    expect(ceiling(calibrate(pack, basePolicy(pack)).report)).toBeGreaterThan(1.15 * ceiling(calibrate(base, basePolicy(base)).report));
   });
   it('rejects a correlation outside [0, 0.95]', () => {
     const pack = { ...lab, params: { ...lab.params, rhoYS: 0.99 } };

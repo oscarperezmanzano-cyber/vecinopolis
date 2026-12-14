@@ -97,6 +97,41 @@ class Completions(unittest.TestCase):
 
 
 @unittest.skipUnless((b.RAW / "manifest.json").exists(), "raw data not fetched")
+class ProvinceIncome(unittest.TestCase):
+    """Regional ECV income scaled to each province by the ADRH (tax-based) income per household."""
+
+    def setUp(self):
+        self.geo = b.Geo()
+        self.prov = {p.code: p for p in self.geo.provinces}
+
+    def args(self, **over):
+        inc_p = {"29": 36000.0, "23": 31000.0, "28": 52000.0}
+        inc_r = {"01": 34000.0, "13": 52000.0}
+        pop = {"29": 1_800_000.0, "23": 620_000.0, "28": 7_000_000.0}
+        size = {"29": 2.5, "23": 2.5, "28": 2.5}
+        hh = {"29": 720_000.0, "23": 248_000.0, "28": 2_800_000.0}
+        a = dict(inc_p=inc_p, inc_r=inc_r, pop=pop, size=size, households=hh, provinces=[self.prov[c] for c in ("29", "23", "28")])
+        a.update(over)
+        return a
+
+    def test_ratio_to_the_region(self):
+        r = b.province_income_ratio(**self.args())
+        self.assertAlmostEqual(r["29"], 36000 / 34000)
+        self.assertAlmostEqual(r["23"], 31000 / 34000)
+        self.assertAlmostEqual(r["28"], 1.0)  # single-province region
+
+    def test_a_city_row_read_as_the_province_is_caught(self):
+        # Malaga city has ~590,000 people against 1.8 million in the province: households would not match the ECP.
+        with self.assertRaises(b.BuildError):
+            b.province_income_ratio(**self.args(pop={"29": 590_000.0, "23": 620_000.0, "28": 7_000_000.0}))
+
+    def test_missing_or_non_finite_values_fail(self):
+        with self.assertRaises(b.BuildError):
+            b.province_income_ratio(**self.args(inc_p={"29": 36000.0, "23": float("nan"), "28": 52000.0}))
+        with self.assertRaises(b.BuildError):
+            b.province_income_ratio(**self.args(inc_r={"01": 34000.0}))
+
+
 class FullBuild(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
