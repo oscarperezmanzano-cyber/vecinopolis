@@ -30,6 +30,11 @@ class Periods(unittest.TestCase):
         with self.assertRaises(b.BuildError):
             h.period_of(pt(2008, 40, 0))
 
+    def test_duplicate_points_with_different_values_are_refused(self):
+        self.assertEqual(h.values([pt(2010, 28, 1.0), pt(2010, 28, 1.0)], "A"), {(2010, 0): 1.0})
+        with self.assertRaises(b.BuildError):
+            h.values([pt(2010, 28, 1.0), pt(2010, 28, 999.0)], "A")
+
     def test_quarterly_mean_needs_the_three_months(self):
         pts = [pt(2010, m, float(m)) for m in range(1, 6)]  # Q2 has only April and May
         self.assertEqual(h.quarterly_mean(pts), {(2010, 1): 2.0})
@@ -71,6 +76,19 @@ class Shocks(unittest.TestCase):
         self.assertEqual(last, 2009)
         self.assertAlmostEqual(g[(2010, 2)], g[(2009, 2)])  # 2010 income not published: repeats 2009
 
+    def test_income_must_be_positive(self):
+        for bad in (0.0, -5.0):
+            with self.subTest(bad=bad), self.assertRaises(b.BuildError):
+                h.income_growth({2008: bad, 2009: 100.0}, h.quarter_range((2008, 1), (2008, 4)))
+
+    def test_mortgage_rate_falls_back_to_the_year_only_in_2008(self):
+        qs = h.quarter_range((2008, 1), (2009, 2))
+        monthly = {(2009, 1): 0.05}  # 2009Q2 lacks a month
+        with self.assertRaises(b.BuildError):
+            h.rate_path(monthly, {(2008, 0): 5.0, (2009, 0): 4.0}, qs)
+        out = h.rate_path({(2009, 1): 5.0, (2009, 2): 4.5}, {(2008, 0): 6.0}, qs)
+        self.assertEqual((out[(2008, 3)], out[(2009, 2)]), (0.06, 0.045))
+
     def test_migration_splice(self):
         em = {(2008, 1): 200.0, (2008, 2): 100.0}
         emcr = {2009: 400.0}
@@ -102,6 +120,13 @@ class Shocks(unittest.TestCase):
 
 
 class Tables(unittest.TestCase):
+    def test_completions_add_tables_and_flag_a_year_one_table_lacks(self):
+        free = {"04": {2008: 10.0, 2009: 20.0}}
+        prot = {"04": {2008: 1.0}}
+        total, gaps = h.add_years([free, prot])
+        self.assertEqual(total["04"], {2008: 11.0, 2009: 20.0})
+        self.assertEqual(gaps, [("04", 2009)])
+
     def test_province_years_reads_every_year_column(self):
         geo = b.Geo()
         frame = pd.DataFrame([

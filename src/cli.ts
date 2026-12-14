@@ -39,7 +39,7 @@ export function run(argv: string[]): string {
     return i >= 0 ? argv[i + 1] : undefined;
   };
   const which = arg('pack') ?? 'lab';
-  let pack = BUILTIN[which] ? BUILTIN[which]() : loadPack(which);
+  let pack = Object.hasOwn(BUILTIN, which) ? BUILTIN[which]!() : loadPack(which);
   const rawParams = arg('params');
   if (rawParams) pack = { ...pack, params: parseParamOverrides(jsonArg(rawParams), pack.params) };
   const errs = validatePack(pack);
@@ -49,8 +49,9 @@ export function run(argv: string[]): string {
   const shocks = rawShocks ? parseShocks(jsonArg(rawShocks), pack) : undefined;
   const rawPolicy = arg('policy');
   const policy: Partial<Policy> = rawPolicy ? (jsonArg(rawPolicy) as Partial<Policy>) : {};
-  const quarters = Number(arg('quarters') ?? shocks?.path.length ?? 40);
-  if (!Number.isInteger(quarters) || quarters < 0) throw new Error('--quarters: expected a whole number');
+  const rawQuarters = arg('quarters');
+  if (rawQuarters !== undefined && !/^\d+$/.test(rawQuarters)) throw new Error('--quarters: expected a whole number');
+  const quarters = Number(rawQuarters ?? shocks?.path.length ?? 40);
   if (shocks && quarters > shocks.path.length) throw new Error(`--quarters ${quarters} is longer than the shock path (${shocks.path.length})`);
   const fields = arg('fields')?.split(',').map((f) => f.trim());
   for (const f of fields ?? []) if (!ZONE_FIELDS.has(f)) throw new Error(`--fields: unknown field ${f}`);

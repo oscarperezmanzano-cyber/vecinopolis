@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { lab } from '../packs/lab';
 import { run } from '../src/cli';
+import { basePolicy, calibrate } from '../src/init';
 import { PackError, parsePack, parseParamOverrides, parseShocks } from '../src/packio';
 import { simulate } from '../src/simulate';
 
@@ -40,6 +41,8 @@ describe('parseShocks', () => {
     [{ quarters: [{ str: [1] }] }, 'quarters[0].str'],
     [{ quarters: [{ ii: 0.05 }] }, 'quarters[0].ii'],
     [{ start: '2008-1', quarters: [{}] }, 'start'],
+    [{ quarters: [{ i: 2 }] }, 'quarters[0].i'],
+    [{ quarters: [{ gY: -0.9 }] }, 'quarters[0].gY'],
   ])('rejects %j', (raw, where) => {
     expect(() => parseShocks(raw, lab)).toThrow(PackError);
     expect(() => parseShocks(raw, lab)).toThrow(where);
@@ -59,6 +62,8 @@ describe('parseParamOverrides', () => {
     expect(() => parseParamOverrides({ kappaP: 'x' }, lab.params)).toThrow('params.kappaP');
     expect(() => parseParamOverrides({ gamma: { owner: 1 } }, lab.params)).toThrow('params.gamma.owner');
     expect(() => parseParamOverrides({ ageRate: [1] }, lab.params)).toThrow('params.ageRate');
+    expect(() => parseParamOverrides({ constructor: {} }, lab.params)).toThrow('params.constructor');
+    expect(() => parseParamOverrides({ gamma: { toString: 1 } }, lab.params)).toThrow('params.gamma.toString');
   });
 });
 
@@ -93,10 +98,21 @@ describe('run (CLI)', () => {
     expect(b.series[8].zones[0].price).not.toBeCloseTo(a.series[8].zones[0].price, 3);
   });
 
-  it('rejects an unknown field and an unknown pack', () => {
+  it('rejects an unknown field, an unknown pack and a malformed quarter count', () => {
     expect(() => run(['--pack', 'lab', '--fields', 'prize', '--json'])).toThrow('prize');
     expect(() => run(['--pack', 'nope.json', '--json'])).toThrow();
+    for (const p of ['toString', 'constructor', '__proto__']) expect(() => run(['--pack', p, '--json'])).toThrow(/ENOENT|no such file/);
+    for (const q of ['', '0x4', '1e1', '-1', '2.5']) expect(() => run(['--pack', 'lab', '--quarters', q, '--json'])).toThrow('--quarters');
   });
+
+  it('the 2008 pack calibrates except the documented own-market ceilings (spec F3, B2; fixed in B3)', () => {
+    const es08 = parsePack(JSON.parse(readFileSync(new URL('../packs/es-2008.json', import.meta.url), 'utf8')));
+    const { report } = calibrate(es08, basePolicy(es08));
+    const capped = report.unfit.filter((u) => u.reason !== 'slow');
+    expect(capped.every((u) => u.reason === 'ceiling' && u.market === 'own')).toBe(true);
+    expect(new Set(capped.map((u) => u.zone))).toEqual(new Set(['bizkaia', 'malaga', 'gipuzkoa', 'araba', 'pontevedra', 'cadiz', 'huelva', 'alicante']));
+    expect(report.worst).toBeLessThan(0.5);
+  }, 20_000);
 
   it('runs the 2008 pack through the 2008-2025 path within the invariants', () => {
     const out = JSON.parse(run(['--pack', 'packs/es-2008.json', '--shocks', 'packs/es-shocks-2008.json', '--fields', 'price', '--json']));

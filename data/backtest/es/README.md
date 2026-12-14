@@ -68,15 +68,18 @@ serie para leerla en una hoja de cálculo.
    | Palencia (34), Soria (42) | 2 cada una |
    | Ourense (32), Segovia (40), Melilla (52) | 1 cada una |
 
-5. **El empalme de migraciones no es exacto.** Para 2021 hay dos cifras:
+5. **Terminaciones de 2024 en Las Palmas (35) y Santa Cruz de Tenerife (38):** MIVAU no publica las protegidas, así
+   que esas dos filas solo suman las libres. Las protegidas de los años vecinos van de 0 a 196, así que el error es
+   pequeño. El builder lo avisa.
+6. **El empalme de migraciones no es exacto.** Para 2021 hay dos cifras:
    - la EM da 148.070 personas;
    - la EMCR, que la sustituye, da 191.094.
 
    La serie usa la EM hasta 2021 y la EMCR desde 2022, así que en 2022 hay un escalón metodológico, además del real.
-6. **El coste de construcción es una aproximación.** No se ha podido descargar el índice del Ministerio (ICCE).
+7. **El coste de construcción es una aproximación.** No se ha podido descargar el índice del Ministerio (ICCE).
    El peso de la mano de obra (0,4) es un supuesto, y B5 mide cuánto importa.
-7. **Turísticos:** no hay serie por provincia antes de 2020, así que la trayectoria no los mueve.
-8. **Falta la serie de hogares por provincia antes de 2013.** La spec la pedía. La ECH empieza en 2013 y la ECP
+8. **Turísticos:** no hay serie por provincia antes de 2020, así que la trayectoria no los mueve.
+9. **Falta la serie de hogares por provincia antes de 2013.** La spec la pedía. La ECH empieza en 2013 y la ECP
    de hogares en 2021; antes solo está la EPA, que es una encuesta. Queda pendiente para B3.
 
 ## Hechos que la serie muestra (para leer el backtest)

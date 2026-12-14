@@ -71,6 +71,8 @@ def values(points: list[dict], freq: str) -> dict[tuple[int, int], float]:
         f, y, s = period_of(p)
         v = p.get("Valor")
         if f == freq and isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
+            if (y, s) in out and out[(y, s)] != float(v):
+                raise BuildError(f"two different values for period {y}/{s}")
             out[(y, s)] = float(v)
     return out
 
@@ -160,17 +162,30 @@ def need(series: dict, qs: list, what: str) -> None:
         raise BuildError(f"{what}: missing {', '.join(miss[:4])}{'...' if len(miss) > 4 else ''}")
 
 
+def rate_path(monthly: dict, yearly: dict, qs: list) -> dict:
+    """Annual rate per quarter as a fraction: the quarterly mean of the monthly series; only 2008, before the monthly
+    series starts, takes the yearly mean (HIST_ASSUMPTIONS mortgage_rate_2008). A later gap is an error."""
+    out = {}
+    for q in qs:
+        if q in monthly:
+            out[q] = monthly[q] / 100
+        elif q[0] == 2008 and (2008, 0) in yearly:
+            out[q] = yearly[(2008, 0)] / 100
+    need(out, qs, "mortgage rate")
+    return out
+
+
 def mortgage_rate(raw: Path, qs: list) -> dict:
     pat = r"^Viviendas\. Tipo de inter.s medio\. Total Nacional\. Base nueva\. Mensual\. Total\."
     monthly = quarterly_mean(one_series(_tempus(raw, "hist_mortgage_rate"), pat))
     yearly = values(one_series(_tempus(raw, "hist_mortgage_rate_annual"), pat), "A")
-    out = {q: (monthly[q] if q in monthly else yearly.get((q[0], 0), math.nan)) / 100 for q in qs}
-    need({q: v for q, v in out.items() if math.isfinite(v)}, qs, "mortgage rate")
-    return out
+    return rate_path(monthly, yearly, qs)
 
 
 def income_growth(by_survey: dict[int, float], qs: list) -> tuple[dict, int]:
     """Quarterly growth of mean household income. Returns the growth per quarter and the last income year published."""
+    if any(not v > 0 for v in by_survey.values()):
+        raise BuildError("income: non-positive mean income")
     income = {y - 1: v for y, v in by_survey.items()}
     years = sorted(income)
     growth = {y: income[y] / income[y - 1] for y in years if y - 1 in income}
@@ -269,6 +284,29 @@ def province_years(frame: pd.DataFrame, geo: Geo) -> dict[str, dict[int, float]]
     return out
 
 
+def add_years(tables: list[dict[str, dict[int, float]]]) -> tuple[dict[str, dict[int, float]], list[tuple[str, int]]]:
+    """Sum of several province-year tables, and the (province, year) pairs some table has and another lacks (an
+    unpublished 'ND' cell): those totals hold only the tables that have them."""
+    total: dict[str, dict[int, float]] = {}
+    for t in tables:
+        for code, ys in t.items():
+            for y, v in ys.items():
+                total.setdefault(code, {})[y] = total.get(code, {}).get(y, 0.0) + v
+    gaps = sorted((c, y) for c, ys in total.items() for y in ys if any(y not in t.get(c, {}) for t in tables))
+    return total, gaps
+
+
+def completions_by_year(raw: Path, geo: Geo) -> dict[str, dict[int, float]]:
+    """Free plus protected completions per province and year (MIVAU); a year one table lacks is logged."""
+    tables = [province_years(pd.read_excel(raw / f"{key}.xls", header=None, engine="xlrd"), geo)
+              for key in ("completions_free", "completions_protected")]
+    total, gaps = add_years(tables)
+    if gaps:
+        LOG.warning("completions: one of the two MIVAU tables lacks %s; totals hold the other only",
+                    ", ".join(f"{c}/{y}" for c, y in gaps))
+    return total
+
+
 def appraisal_sheet(frame: pd.DataFrame, sheet: str, geo: Geo) -> dict[str, dict[tuple[int, int], float]]:
     """One sheet of MIVAU 35101: four years side by side, four quarter columns each; 'es' is TOTAL NACIONAL."""
     years = [int(y) for y in re.findall(r"\d{4}", sheet)]
@@ -328,12 +366,11 @@ def build_targets(raw: Path = RAW, geo: Geo | None = None) -> dict[str, pd.DataF
         sales[kind] = keep(tidy(kind, "dwellings per quarter", {c: quarterly_sum(d) for c, d in by.items()}, qlabel), lo, hi)
     out["sales"] = pd.concat(sales.values(), ignore_index=True)
 
-    comp: dict[str, dict[int, float]] = {}
-    for key in ("completions_free", "completions_protected"):
-        frame = pd.read_excel(raw / f"{key}.xls", header=None, engine="xlrd")
-        for code, ys in province_years(frame, geo).items():
-            for y, v in ys.items():
-                comp.setdefault(code, {})[y] = comp.get(code, {}).get(y, 0.0) + v
+    comp = completions_by_year(raw, geo)
+    years = set(range(FIRST[0], LAST[0] + 1))
+    short = sorted(c for c, ys in comp.items() if not years <= set(ys))
+    if short:
+        raise BuildError(f"completions: provinces {short} lack years of {FIRST[0]}-{LAST[0]}")
     out["completions"] = keep(tidy("completions", "dwellings per year", comp, str), str(FIRST[0]), str(LAST[0]))
 
     rent: dict[str, dict[int, float]] = {}
@@ -402,12 +439,7 @@ def load_inputs_2008(raw: Path = RAW, geo: Geo | None = None, shocks: dict | Non
     census = {k: annual_by_place(raw, "hist_census_2011", rf"^[^.]+\. {v}\. Total habitantes\. Vivienda\.", geo.province)
               for k, v in (("total", "Total viviendas"), ("main", "Vivienda principal"), ("second", "Vivienda secundaria"))}
     pop = annual_by_place(raw, "hist_population", r"^[^.]+\. Total\. Total habitantes\. Personas\.", geo.province)
-    comp: dict[str, dict[int, float]] = {}
-    for key in ("completions_free", "completions_protected"):
-        frame = pd.read_excel(raw / f"{key}.xls", header=None, engine="xlrd")
-        for code, ys in province_years(frame, geo).items():
-            for y, v in ys.items():
-                comp.setdefault(code, {})[y] = comp.get(code, {}).get(y, 0.0) + v
+    comp = completions_by_year(raw, geo)
 
     share = ASSUMPTIONS_2008["tourist_2008"]["value"]
     rows, completions = {}, {}
@@ -504,7 +536,7 @@ def main() -> int:
     try:
         shocks, targets = build_shocks(), build_targets()
         pack = build_pack(inputs=load_inputs_2008(shocks=shocks))
-    except (BuildError, FileNotFoundError, KeyError) as e:
+    except (BuildError, FileNotFoundError, KeyError, ValueError, ZeroDivisionError) as e:
         LOG.error("build failed: %s", e)
         return 1
     print(summary(shocks, targets))

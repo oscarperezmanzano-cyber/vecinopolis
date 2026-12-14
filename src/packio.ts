@@ -61,14 +61,15 @@ export function parseParamOverrides(v: unknown, base: Params): Params {
   const o = obj(v, 'params');
   const out: Record<string, unknown> = { ...base };
   for (const [k, val] of Object.entries(o)) {
+    // own keys only: 'constructor' or 'toString' must not pass as parameters through the prototype
+    if (!Object.hasOwn(base, k)) throw new PackError(`params.${k}: unknown parameter`);
     const def = (base as unknown as Obj)[k];
-    if (def === undefined) throw new PackError(`params.${k}: unknown parameter`);
     if (typeof def === 'number') out[k] = num(val, `params.${k}`);
     else if (Array.isArray(def)) out[k] = nums(val, `params.${k}`, def.length);
     else {
       const d = def as Obj, vo = obj(val, `params.${k}`);
-      for (const kk of Object.keys(vo)) if (!(kk in d)) throw new PackError(`params.${k}.${kk}: unknown key`);
-      out[k] = Object.fromEntries(Object.keys(d).map((kk) => [kk, kk in vo ? num(vo[kk], `params.${k}.${kk}`) : d[kk]]));
+      for (const kk of Object.keys(vo)) if (!Object.hasOwn(d, kk)) throw new PackError(`params.${k}.${kk}: unknown key`);
+      out[k] = Object.fromEntries(Object.keys(d).map((kk) => [kk, Object.hasOwn(vo, kk) ? num(vo[kk], `params.${k}.${kk}`) : d[kk]]));
     }
   }
   return out as unknown as Params;
@@ -76,7 +77,8 @@ export function parseParamOverrides(v: unknown, base: Params): Params {
 
 function shock(v: unknown, where: string, n: number): Shock {
   const s = obj(v, where);
-  return { gY: num(s.gY, `${where}.gY`), i: num(s.i, `${where}.i`, 0), str: nums(s.str, `${where}.str`, n, 0), intl: num(s.intl, `${where}.intl`), cc: num(s.cc, `${where}.cc`, 0) };
+  // Plausibility bounds: an annual rate above 100 % or income moving by half in a quarter is a unit error.
+  return { gY: num(s.gY, `${where}.gY`, -0.5, 0.5), i: num(s.i, `${where}.i`, 0, 1), str: nums(s.str, `${where}.str`, n, 0), intl: num(s.intl, `${where}.intl`), cc: num(s.cc, `${where}.cc`, 0) };
 }
 
 export interface ShockPath { start?: string; path: Shock[] }
