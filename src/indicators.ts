@@ -18,6 +18,8 @@ export interface ZoneIndicators {
   stockRent: number; stockTemp: number; stockStr: number; stockVacant: number; stock: number;
   stockOwn: number; stockSoc: number; stockSecond: number;
   transactions: number;
+  completions: number; // dwellings completed this quarter, private and public
+  households: number; // formed households (own, rent, seasonal, social)
 }
 
 export interface Indicators { t: number; zones: ZoneIndicators[]; fiscal: number }
@@ -54,6 +56,8 @@ export function zoneIndicators(z: ZoneState, zi: number, pol: Policy, st: ZoneSt
     stockRent: z.D.rent, stockTemp: z.D.temp, stockStr: z.D.str, stockVacant: z.D.vacant, stock,
     stockOwn: z.D.ownocc, stockSoc: z.D.soc, stockSecond: z.D.second,
     transactions: st?.matches.own ?? 0,
+    completions: st?.completions ?? 0,
+    households: formed,
   };
 }
 

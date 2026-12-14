@@ -14,6 +14,8 @@ export interface ZoneStats {
   seekers: Record<Market | 'soc', number>;
   /** Own-market seekers if every household able to buy chose to: the ceiling of own demand. */
   ownCeiling: number;
+  /** Dwellings completed this quarter, private and public (0 in a dry run). */
+  completions: number;
 }
 
 export interface StepResult { state: WorldState; ledger: Ledger; stats: ZoneStats[] }
@@ -70,7 +72,7 @@ export function step(prev: WorldState, pack: Pack, pol: Policy, sh: Shock, opts:
 
   w.zones.forEach((z, zi) => {
     prices(z, stats[zi]!, pack);
-    construction(w, z, zi, pack, pol, sh, led);
+    stats[zi]!.completions = construction(w, z, zi, pack, pol, sh, led);
     fiscal(w, z, zi, pack, pol);
     for (let c = 0; c < N_C; c++) {
       z.Y[c] = z.Y[c]! * (1 + sh.gY);
@@ -143,7 +145,8 @@ function leaveForSearch(z: ZoneState, pack: Pack): number[] {
   return s;
 }
 
-/** Internal moves between zones and international arrivals, by a logit on attractiveness. */
+/** Internal moves between zones and international arrivals, by a logit on attractiveness; net departures abroad
+ * when the shock is negative. */
 function migrate(w: WorldState, pack: Pack, pol: Policy, seekers: number[][], sh: Shock, led: Ledger): void {
   const p = pack.params;
   const nz = w.zones.length;
@@ -168,9 +171,22 @@ function migrate(w: WorldState, pack: Pack, pol: Policy, seekers: number[][], sh
       const f = movers / s;
       for (let d = 0; d < nz; d++) moved[d]! += f * a[d]! * Ko[d]!;
     }
-    const arrivals = sh.intl * (pack.intlProfile[c] ?? 0);
-    for (let d = 0; d < nz; d++) seekers[d]![c]! += moved[d]! + arrivals * shares[d]!;
-    led.intl += arrivals;
+    const net = sh.intl * (pack.intlProfile[c] ?? 0);
+    if (net >= 0) {
+      for (let d = 0; d < nz; d++) seekers[d]![c]! += moved[d]! + net * shares[d]!;
+      led.intl += net;
+      continue;
+    }
+    // Net emigration (Spain 2010-2015): households leave from those searching, where they are, never more than
+    // there are. They have already left their dwelling in leaveForSearch, so nothing else changes.
+    let pool = 0;
+    for (let d = 0; d < nz; d++) {
+      seekers[d]![c]! += moved[d]!;
+      pool += seekers[d]![c]!;
+    }
+    const out = Math.min(-net, pool);
+    if (out > 0) for (let d = 0; d < nz; d++) seekers[d]![c]! -= (out * seekers[d]![c]!) / pool;
+    led.intl -= out;
   }
 }
 
@@ -264,6 +280,7 @@ function chooseAndMatch(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol
     matches: { rent: 0, temp: 0, own: 0, soc: 0 },
     seekers: { rent: 0, temp: 0, own: 0, soc: 0 },
     ownCeiling,
+    completions: 0,
   };
   const order: [Market, number][] = [['own', T.own], ['rent', T.rent], ['temp', T.temp]];
   order.forEach(([m, k], idx) => {
@@ -352,7 +369,8 @@ function prices(z: ZoneState, st: ZoneStats, pack: Pack): void {
 }
 
 /** Starts respond to price over cost; completions arrive after the licence-and-build lag. */
-function construction(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: Policy, sh: Shock, led: Ledger): void {
+/** Starts, completions and ruin of one zone; returns the dwellings completed this quarter. */
+function construction(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: Policy, sh: Shock, led: Ledger): number {
   const p = pack.params;
   const own = pack.zones[zi]!;
   const eps = (own.eps ?? p.eps) * pol.epsMultiplier;
@@ -376,6 +394,7 @@ function construction(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: 
   z.D.vacant -= rv;
   z.D.second -= rs;
   led.ruin += rv + rs;
+  return done + socDone;
 }
 
 /** Quarterly public balance: tax on rents, vacancy surcharge, transfer tax already booked; minus rent subsidy. */

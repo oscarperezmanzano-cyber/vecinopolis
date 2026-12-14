@@ -53,6 +53,15 @@ describe('comparative statics (Capital, 5 years)', () => {
     expect(at({}, (_t, b) => ({ ...b, intl: b.intl * 4 })).rentShadow).toBeGreaterThan(base.rentShadow);
   });
 
+  it('net emigration leaves from the search: fewer households, lower rents (Spain 2010-2015)', () => {
+    const out = (_t: number, b: Shock) => ({ ...b, intl: -b.intl });
+    const r = simulate(lab, { quarters: 16, shocks: out });
+    const pop = (s: typeof r.series[number]) => s.zones.reduce((a, z) => a + z.households, 0);
+    expect(pop(r.series[16]!)).toBeLessThan(pop(simulate(lab, { quarters: 16 }).series[16]!));
+    expect(at({}, out).rentShadow).toBeLessThan(base.rentShadow);
+    expect(r.violations).toEqual([]);
+  });
+
   it('building public housing grows the social stock and lowers homelessness', () => {
     const r = at({ socBuild: [800, 0, 0] });
     expect(r.stock).toBeGreaterThan(base.stock);

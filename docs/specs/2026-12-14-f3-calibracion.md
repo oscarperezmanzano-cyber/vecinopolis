@@ -1,8 +1,10 @@
 # F3: calibración y backtest (spec, 2026-12-14)
 
 > Desarrolla el §9 del diseño (`2026-12-12-vecinopolis-design.md`) y la fila F3 del plan. **Puerta de F3:** el paquete
-> `es` reproduce la burbuja y el estallido de 2008–13 y la subida de 2014–25 dentro de la tolerancia de §5, y un
-> economista lo revisa. **Sin segundo modelo:** Python solo ajusta; el modelo es el núcleo TS, que se invoca por CLI.
+> `es` reproduce la burbuja y el estallido de 2008–13 y la subida de 2014–25 dentro de la tolerancia de §3, con un
+> análisis económico escrito y los datos ordenados para que un revisor externo pueda comprobarlo todo. **Decisión de
+> Oscar (2026-12-14):** el análisis lo hace Claude con la mejor bibliografía disponible
+> (`docs/review/2026-12-14-revision-economica-f3.md`); no hay que esperar a un economista para avanzar. **Sin segundo modelo:** Python solo ajusta; el modelo es el núcleo TS, que se invoca por CLI.
 
 ## 1. Punto de partida medido (2026-12-14)
 
@@ -74,7 +76,31 @@ correlación y escala juntas el resto.
   - `str`: turísticos. No hay datos por provincia antes de 2020 (INE, medición experimental). Se modela 0 y se declara.
 - **CLI:** `npm run sim -- --pack <json> --shocks <json> --params <json> --json`, sin E/S aparte de leer y escribir.
 
+**Hecho (2026-12-14), con estas diferencias respecto al plan.**
+
+Los ficheros:
+- CLI con `--pack`, `--shocks`, `--params` y `--fields`;
+- `packs/es-2008.json` y `packs/es-shocks-2008.json`;
+- las series objetivo en `data/backtest/es/`, con su diccionario.
+
+Las diferencias:
+- **Censo de partida:** el parque sale del Censo 2011 (INE 3457), no del de 2021, y los hogares, del Padrón.
+- **Coste de construcción:** el índice del Ministerio no se pudo descargar. `cc` se reconstruye con la ETCL y el
+  IPRI del INE (supuesto `labour_share_of_cost`).
+- **Emigración:** el motor admite ahora emigración neta (`intl` < 0).
+- **Calibración de 2008:** no cierra en 8 provincias, porque la cuota supera el límite de esfuerzo; queda para B3.
+- **Cartera de obra inicial:** empieza en estado estacionario, así que las terminaciones de 2008–09 saldrán bajas.
+- **Hogares por provincia antes de 2013:** siguen sin serie.
+
+El detalle está en el informe de revisión, §3.
+
 ### B3. Ajuste
+
+Lo que trae B2:
+- **Condiciones de crédito variables en el tiempo.** Hay que ajustar el esfuerzo máximo (`dstiMax`) como
+  perturbación, y quizá el LTV sobre tasación: con los valores fijos, 2008 no calibra.
+- **Cartera de obra inicial** en el pack, si las terminaciones de 2008–2010 pesan en el ajuste.
+
 
 - Parámetros libres: los del §6.6 sin dato (`κ`, `λ`, `ω`, `θL`, `βc`, `γ_k`, `μ_k`, `rhoYS`, escala del ahorro, `ε` por
   grupos de provincias). Priors del §6.6.
@@ -102,7 +128,7 @@ reproduce. Se publica con el paquete.
 Índices de Sobol de primer orden y totales sobre los indicadores del reto. Lista pública de parámetros no
 identificables.
 
-## 3. Tolerancia (propuesta, la aprueba Oscar)
+## 3. Tolerancia (aprobada por Oscar el 2026-12-14)
 
 | Serie | Alcance | Tolerancia |
 |---|---|---|
@@ -120,4 +146,6 @@ identificables.
   hace explícito en vez de esconderlo.
 - **El reto cambia.** Cada bloque que mueve el t0 mueve los márgenes del reto. La suite lenta de neutralidad
   decide, con la regla aprobada.
-- **Revisión experta:** la puerta pide un economista. Sin nombre todavía (plan, §8, pregunta 5).
+- **Revisión experta:** la hace Claude, que también construye el modelo, así que hay conflicto de interés. Se
+  compensa publicando los datos, el código y las preguntas abiertas para que cualquier economista pueda
+  revisarlo (informe de revisión, §5 y §6).
