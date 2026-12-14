@@ -1,7 +1,7 @@
 // Loads a pack from JSON (the format the country builders write) and checks its shape before the engine sees it.
 // A pack is data from outside the engine: every field is type-checked, every number must be finite.
 import { DEFAULT_PARAMS } from './params';
-import { N_A, N_C, N_Q, TENURES, USES, type Pack, type Params, type ZoneInit } from './types';
+import { N_A, N_C, N_Q, TENURES, USES, type Pack, type Params, type Shock, type ZoneInit } from './types';
 
 export class PackError extends Error {}
 
@@ -55,22 +55,54 @@ function profile(v: unknown, where: string): { age: number[]; q: number[] } {
   return { age: nums(p.age, `${where}.age`, N_A, 0), q: nums(p.q, `${where}.q`, N_Q, 0) };
 }
 
-/** Overrides are allowed only for parameters the engine knows, with the same shape as the default. */
-function params(v: unknown): Params {
-  if (v === undefined) return DEFAULT_PARAMS;
+/** Overrides are allowed only for parameters the engine knows, with the same shape as the default. An object
+ * parameter (gamma, mu) may name only some of its keys: the rest keep the base value. */
+export function parseParamOverrides(v: unknown, base: Params): Params {
   const o = obj(v, 'params');
-  const out: Record<string, unknown> = { ...DEFAULT_PARAMS };
+  const out: Record<string, unknown> = { ...base };
   for (const [k, val] of Object.entries(o)) {
-    const def = (DEFAULT_PARAMS as unknown as Obj)[k];
+    const def = (base as unknown as Obj)[k];
     if (def === undefined) throw new PackError(`params.${k}: unknown parameter`);
     if (typeof def === 'number') out[k] = num(val, `params.${k}`);
     else if (Array.isArray(def)) out[k] = nums(val, `params.${k}`, def.length);
     else {
       const d = def as Obj, vo = obj(val, `params.${k}`);
-      out[k] = Object.fromEntries(Object.keys(d).map((kk) => [kk, num(vo[kk], `params.${k}.${kk}`)]));
+      for (const kk of Object.keys(vo)) if (!(kk in d)) throw new PackError(`params.${k}.${kk}: unknown key`);
+      out[k] = Object.fromEntries(Object.keys(d).map((kk) => [kk, kk in vo ? num(vo[kk], `params.${k}.${kk}`) : d[kk]]));
     }
   }
   return out as unknown as Params;
+}
+
+function shock(v: unknown, where: string, n: number): Shock {
+  const s = obj(v, where);
+  return { gY: num(s.gY, `${where}.gY`), i: num(s.i, `${where}.i`, 0), str: nums(s.str, `${where}.str`, n, 0), intl: num(s.intl, `${where}.intl`, 0), cc: num(s.cc, `${where}.cc`, 0) };
+}
+
+export interface ShockPath { start?: string; path: Shock[] }
+
+const SHOCK_KEYS = ['gY', 'i', 'str', 'intl', 'cc'];
+
+/**
+ * A quarterly shock path: `{start?: "2008Q1", quarters: [{gY?, i?, intl?, cc?, str?}, ...]}`. Quarter t drives step t.
+ * A field a quarter leaves out keeps the pack's base value. cc must be positive (it divides the price in construction).
+ */
+export function parseShocks(raw: unknown, pack: Pack): ShockPath {
+  const o = obj(raw, 'shocks');
+  for (const k of Object.keys(o)) if (k !== 'start' && k !== 'quarters') throw new PackError(`shocks.${k}: unknown key`);
+  if (o.start !== undefined && (typeof o.start !== 'string' || !/^\d{4}Q[1-4]$/.test(o.start))) {
+    throw new PackError('shocks.start: expected a quarter like 2008Q1');
+  }
+  if (!Array.isArray(o.quarters) || o.quarters.length === 0) throw new PackError('shocks.quarters: expected a non-empty list');
+  const path = o.quarters.map((q, t) => {
+    const where = `quarters[${t}]`;
+    const qo = obj(q, where);
+    for (const k of Object.keys(qo)) if (!SHOCK_KEYS.includes(k)) throw new PackError(`${where}.${k}: unknown shock`);
+    const sh = shock({ ...pack.baseShock, ...qo }, where, pack.zones.length);
+    if (!(sh.cc > 0)) throw new PackError(`${where}.cc: expected a positive index`);
+    return sh;
+  });
+  return { ...(o.start === undefined ? {} : { start: o.start as string }), path };
 }
 
 export function parsePack(raw: unknown): Pack {
@@ -96,8 +128,8 @@ export function parsePack(raw: unknown): Pack {
       tenure: Object.fromEntries(TENURES.map((t) => [t, profile(ten[t], `profiles.tenure.${t}`)])) as Pack['profiles']['tenure'],
       savingsYears: profile(prof.savingsYears, 'profiles.savingsYears'),
     },
-    params: params(p.params),
-    baseShock: { gY: num(sh.gY, 'baseShock.gY'), i: num(sh.i, 'baseShock.i', 0), str: nums(sh.str, 'baseShock.str', n, 0), intl: num(sh.intl, 'baseShock.intl', 0), cc: num(sh.cc, 'baseShock.cc', 0) },
+    params: p.params === undefined ? DEFAULT_PARAMS : parseParamOverrides(p.params, DEFAULT_PARAMS),
+    baseShock: shock(sh, 'baseShock', n),
   };
   if (isObj(p.meta)) pack.meta = p.meta as unknown as Pack['meta'];
   return pack;

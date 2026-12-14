@@ -16,6 +16,9 @@ npm install
 npm test              # vitest: invariants, determinism, comparative statics, neutrality of the challenge
 npm run sim           # CLI table, 10 years of the lab pack
 npm run sim -- --quarters 32 --policy '{"rentCap":[1100,null,null]}'
+npm run sim -- --pack es --shocks shocks.json --params '{"kappaP":0.05}' --fields price,rent --json
+                      # what the F3 fit calls: a pack (lab, es or a JSON file), a quarterly shock path
+                      # {"start":"2008Q1","quarters":[{"i":0.05,"gY":0.004},...]}, parameter overrides
 npm run build:web     # bundles web/main.ts -> web/dist/app.js; then serve web/ over http (the bundle starts
                       # itself as a Web Worker, which browsers refuse from file://)
 ```

@@ -14,6 +14,8 @@ export interface ZoneStats {
   seekers: Record<Market | 'soc', number>;
   /** Own-market seekers if every household able to buy chose to: the ceiling of own demand. */
   ownCeiling: number;
+  /** Dwellings completed this quarter, private and public (0 in a dry run). */
+  completions: number;
 }
 
 export interface StepResult { state: WorldState; ledger: Ledger; stats: ZoneStats[] }
@@ -70,7 +72,7 @@ export function step(prev: WorldState, pack: Pack, pol: Policy, sh: Shock, opts:
 
   w.zones.forEach((z, zi) => {
     prices(z, stats[zi]!, pack);
-    construction(w, z, zi, pack, pol, sh, led);
+    stats[zi]!.completions = construction(w, z, zi, pack, pol, sh, led);
     fiscal(w, z, zi, pack, pol);
     for (let c = 0; c < N_C; c++) {
       z.Y[c] = z.Y[c]! * (1 + sh.gY);
@@ -264,6 +266,7 @@ function chooseAndMatch(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol
     matches: { rent: 0, temp: 0, own: 0, soc: 0 },
     seekers: { rent: 0, temp: 0, own: 0, soc: 0 },
     ownCeiling,
+    completions: 0,
   };
   const order: [Market, number][] = [['own', T.own], ['rent', T.rent], ['temp', T.temp]];
   order.forEach(([m, k], idx) => {
@@ -352,7 +355,8 @@ function prices(z: ZoneState, st: ZoneStats, pack: Pack): void {
 }
 
 /** Starts respond to price over cost; completions arrive after the licence-and-build lag. */
-function construction(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: Policy, sh: Shock, led: Ledger): void {
+/** Starts, completions and ruin of one zone; returns the dwellings completed this quarter. */
+function construction(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: Policy, sh: Shock, led: Ledger): number {
   const p = pack.params;
   const own = pack.zones[zi]!;
   const eps = (own.eps ?? p.eps) * pol.epsMultiplier;
@@ -376,6 +380,7 @@ function construction(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: 
   z.D.vacant -= rv;
   z.D.second -= rs;
   led.ruin += rv + rs;
+  return done + socDone;
 }
 
 /** Quarterly public balance: tax on rents, vacancy surcharge, transfer tax already booked; minus rent subsidy. */
