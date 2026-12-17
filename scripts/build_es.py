@@ -423,6 +423,7 @@ class PackInputs:
     youth: dict  # residents aged 18-34 per household, by region
     net_abroad: float  # net migration with abroad, persons per year
     mortgage_rate: float
+    mortgage_years: float | None = None  # credit shock `years`; None keeps the engine's parameter
     pack_id: str = "es"
     pack_name: str = "España (provincias)"
     vintage: str = LATEST_VINTAGE
@@ -554,6 +555,7 @@ def build_pack(raw: Path = RAW, geo: Geo | None = None, inputs: PackInputs | Non
             "gY": 0, "i": inp.mortgage_rate,
             "str": [round(12 * z["R"] * A("str_revenue_over_annual_rent")) for z in zones],
             "intl": round(net_abroad / A("persons_per_migrant_household") / 4), "cc": 1,
+            **({} if inp.mortgage_years is None else {"years": inp.mortgage_years}),
         },
     }
 

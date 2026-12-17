@@ -96,9 +96,20 @@ El detalle está en el informe de revisión, §3.
 
 ### B3. Ajuste
 
-Lo que trae B2:
-- **Condiciones de crédito variables en el tiempo.** Hay que ajustar el esfuerzo máximo (`dstiMax`) como
-  perturbación, y quizá el LTV sobre tasación: con los valores fijos, 2008 no calibra.
+**B3a, hecho (2026-12-17): el crédito varía en el tiempo.**
+- Cada trimestre de la trayectoria puede traer `dsti` (esfuerzo máximo), `ltv` y `years` (plazo). Si no los trae,
+  valen los parámetros.
+- El plazo es dato: INE, tablas 24458 (mensual, desde 2009) y 24461 (anual). Fue de 27 años en 2008 y de 23–25
+  después.
+- El CLI calibra el estado inicial a las condiciones del primer trimestre de la trayectoria, así que una corrida
+  arranca en reposo en vez de dar un salto en su primer paso.
+- **Hallazgo:** con el plazo de 2008 y el esfuerzo máximo de hoy (35 %), siguen sin calibrar 7 provincias. Con un
+  55 % calibran las 52 (peor error 0,003). Con 45 % quedan 3 y con 50 %, solo Bizkaia. El esfuerzo no se observa:
+  es parámetro libre del ajuste, con su trayectoria de 2008 a 2025.
+
+**B3b, siguiente: el ajuste.**
+- Trayectoria del esfuerzo máximo: un valor en 2008 que baja de forma lineal hasta el de hoy en un año que también
+  se ajusta (la Circular 5/2012 del Banco de España sobre préstamo responsable es la referencia del cambio).
 - **Cartera de obra inicial** en el pack, si las terminaciones de 2008–2010 pesan en el ajuste.
 
 
