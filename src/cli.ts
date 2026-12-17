@@ -56,6 +56,9 @@ export function run(argv: string[]): string {
   const fields = arg('fields')?.split(',').map((f) => f.trim());
   for (const f of fields ?? []) if (!ZONE_FIELDS.has(f)) throw new Error(`--fields: unknown field ${f}`);
 
+  // The start is calibrated to the conditions of the path's first quarter, so a run starts at rest instead of
+  // jumping in its first step when those conditions differ from the pack's base shock.
+  if (shocks) pack = { ...pack, baseShock: shocks.path[0]! };
   const res = simulate(pack, { quarters, policy, ...(shocks ? { shocks: (t: number) => shocks.path[t]! } : {}) });
 
   if (argv.includes('--json')) {

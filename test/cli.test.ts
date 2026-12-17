@@ -32,7 +32,18 @@ describe('parseShocks', () => {
     expect(parseShocks({ quarters: [{ str }] }, lab).path[0]!.str).toEqual(str);
   });
 
+  it('reads credit conditions per quarter and leaves them out when not given', () => {
+    const sh = parseShocks({ quarters: [{ dsti: 0.45, ltv: 0.9, years: 27 }, {}] }, lab);
+    expect(sh.path[0]).toMatchObject({ dsti: 0.45, ltv: 0.9, years: 27 });
+    expect('dsti' in sh.path[1]!).toBe(false);
+  });
+
   it.each([
+    [{ quarters: [{ dsti: 0 }] }, 'quarters[0].dsti'],
+    [{ quarters: [{ dsti: 1.5 }] }, 'quarters[0].dsti'],
+    [{ quarters: [{ ltv: 1.2 }] }, 'quarters[0].ltv'],
+    [{ quarters: [{ years: 0 }] }, 'quarters[0].years'],
+    [{ quarters: [{ years: 60 }] }, 'quarters[0].years'],
     [{ quarters: [] }, 'quarters'],
     [{ quarters: [{ i: -0.01 }] }, 'quarters[0].i'],
     [{ quarters: [{ i: Number.NaN }] }, 'quarters[0].i'],
@@ -73,7 +84,7 @@ describe('run (CLI)', () => {
     const out = JSON.parse(run(['--pack', 'lab', '--shocks', JSON.stringify(shocks), '--json']));
     expect(out.series).toHaveLength(4);
     const path = parseShocks(shocks, lab).path;
-    const ref = simulate(lab, { quarters: 3, shocks: (t) => path[t]! });
+    const ref = simulate({ ...lab, baseShock: path[0]! }, { quarters: 3, shocks: (t) => path[t]! });
     expect(out.series[3].zones[0].price).toBeCloseTo(ref.series[3]!.zones[0]!.price, 9);
     const flat = simulate(lab, { quarters: 3 });
     expect(out.series[3].zones[0].price).not.toBeCloseTo(flat.series[3]!.zones[0]!.price, 3);
@@ -105,14 +116,23 @@ describe('run (CLI)', () => {
     for (const q of ['', '0x4', '1e1', '-1', '2.5']) expect(() => run(['--pack', 'lab', '--quarters', q, '--json'])).toThrow('--quarters');
   });
 
-  it('the 2008 pack calibrates except the documented own-market ceilings (spec F3, B2; fixed in B3)', () => {
+  it('the 2008 pack calibrates once credit is as loose as it was then (spec F3, B3)', () => {
+    // With the 2008 term (27 years) and today's payment cap (35 %), 7 provinces cannot reach their buyers; a cap of
+    // 55 % closes all 52. The cap is a free parameter of the fit, not data.
     const es08 = parsePack(JSON.parse(readFileSync(new URL('../packs/es-2008.json', import.meta.url), 'utf8')));
-    const { report } = calibrate(es08, basePolicy(es08));
-    const capped = report.unfit.filter((u) => u.reason !== 'slow');
-    expect(capped.every((u) => u.reason === 'ceiling' && u.market === 'own')).toBe(true);
-    expect(new Set(capped.map((u) => u.zone))).toEqual(new Set(['bizkaia', 'malaga', 'gipuzkoa', 'araba', 'pontevedra', 'cadiz', 'huelva', 'alicante']));
-    expect(report.worst).toBeLessThan(0.5);
-  }, 20_000);
+    expect(es08.baseShock.years).toBe(27);
+    const capped = (dsti?: number) => {
+      const pack = { ...es08, baseShock: { ...es08.baseShock, ...(dsti ? { dsti } : {}) } };
+      return calibrate(pack, basePolicy(pack)).report;
+    };
+    const tight = capped();
+    expect(new Set(tight.unfit.filter((u) => u.reason !== 'slow').map((u) => u.zone))).toEqual(
+      new Set(['bizkaia', 'malaga', 'gipuzkoa', 'araba', 'pontevedra', 'cadiz', 'huelva']),
+    );
+    const loose = capped(0.55);
+    expect(loose.unfit.filter((u) => u.reason !== 'slow')).toEqual([]);
+    expect(loose.worst).toBeLessThan(0.01);
+  }, 30_000);
 
   it('runs the 2008 pack through the 2008-2025 path within the invariants', () => {
     const out = JSON.parse(run(['--pack', 'packs/es-2008.json', '--shocks', 'packs/es-shocks-2008.json', '--fields', 'price', '--json']));
@@ -120,6 +140,17 @@ describe('run (CLI)', () => {
     expect(out.series).toHaveLength(73);
     expect(out.series[72].zones).toHaveLength(52);
   }, 20_000);
+
+  it('calibrates the start to the first quarter of the shock path, so a run starts at rest', () => {
+    // At rest means the pack's own drift, not a jump: a dearer, tighter first quarter used to cut prices 2-5 %.
+    const drift = (argv: string[]) => {
+      const out = JSON.parse(run(['--pack', 'lab', '--quarters', '1', '--fields', 'price', '--json', ...argv]));
+      return out.series[1].zones.map((z: { price: number }, k: number) => z.price / out.series[0].zones[k].price - 1);
+    };
+    const flat = drift([]);
+    const shocked = drift(['--shocks', JSON.stringify({ quarters: [{ i: lab.baseShock.i + 0.03, dsti: 0.3 }, {}] })]);
+    shocked.forEach((d: number, k: number) => expect(Math.abs(d - flat[k])).toBeLessThan(1e-3));
+  });
 
   it('says where the shock path starts', () => {
     const out = JSON.parse(run(['--pack', 'lab', '--shocks', '{"start":"2008Q1","quarters":[{}]}', '--json']));

@@ -77,4 +77,15 @@ describe('comparative statics (Capital, 5 years)', () => {
   it('higher mortgage rates lower sale prices', () => {
     expect(at({}, (_t, b) => ({ ...b, i: 0.06 })).price).toBeLessThan(base.price);
   });
+
+  it('looser credit (higher payment cap, longer term) makes more owners', () => {
+    const owners = (sh: Partial<Shock>) => {
+      const r = simulate(lab, { quarters: 12, shocks: () => ({ ...lab.baseShock, ...sh }) });
+      return r.series.at(-1)!.zones.reduce((a, z) => a + z.stockOwn, 0);
+    };
+    const base = owners({});
+    expect(owners({ dsti: 0.5 })).toBeGreaterThan(base);
+    expect(owners({ years: 35 })).toBeGreaterThan(base);
+    expect(owners({ ltv: 0.95, dsti: 0.6 })).not.toBe(base);
+  });
 });
