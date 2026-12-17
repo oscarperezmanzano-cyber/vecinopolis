@@ -162,16 +162,16 @@ def need(series: dict, qs: list, what: str) -> None:
         raise BuildError(f"{what}: missing {', '.join(miss[:4])}{'...' if len(miss) > 4 else ''}")
 
 
-def rate_path(monthly: dict, yearly: dict, qs: list) -> dict:
-    """Annual rate per quarter as a fraction: the quarterly mean of the monthly series; only 2008, before the monthly
-    series starts, takes the yearly mean (HIST_ASSUMPTIONS mortgage_rate_2008). A later gap is an error."""
+def rate_path(monthly: dict, yearly: dict, qs: list, scale: float = 0.01, what: str = "mortgage rate") -> dict:
+    """A mortgage statistic per quarter (times `scale`): the quarterly mean of the monthly series; only 2008, before the
+    monthly series starts, takes the yearly mean (HIST_ASSUMPTIONS mortgage_rate_2008). A later gap is an error."""
     out = {}
     for q in qs:
         if q in monthly:
-            out[q] = monthly[q] / 100
+            out[q] = monthly[q] * scale
         elif q[0] == 2008 and (2008, 0) in yearly:
-            out[q] = yearly[(2008, 0)] / 100
-    need(out, qs, "mortgage rate")
+            out[q] = yearly[(2008, 0)] * scale
+    need(out, qs, what)
     return out
 
 
@@ -180,6 +180,14 @@ def mortgage_rate(raw: Path, qs: list) -> dict:
     monthly = quarterly_mean(one_series(_tempus(raw, "hist_mortgage_rate"), pat))
     yearly = values(one_series(_tempus(raw, "hist_mortgage_rate_annual"), pat), "A")
     return rate_path(monthly, yearly, qs)
+
+
+def mortgage_term(raw: Path, qs: list) -> dict:
+    """Mean term in years of the mortgages on dwellings signed each quarter (same statistic and 2008 rule as the rate)."""
+    pat = r"^Viviendas\. Plazo medio\. Total Nacional\. Base nueva\. Mensual\.\s*$"
+    monthly = quarterly_mean(one_series(_tempus(raw, "hist_mortgage_term"), pat))
+    yearly = values(one_series(_tempus(raw, "hist_mortgage_term_annual"), pat), "A")
+    return rate_path(monthly, yearly, qs, scale=1.0, what="mortgage term")
 
 
 def income_growth(by_survey: dict[int, float], qs: list) -> tuple[dict, int]:
@@ -227,6 +235,7 @@ def cost_index(labour: dict, materials: dict, w_labour: float, qs: list) -> dict
 def build_shocks(raw: Path = RAW) -> dict:
     qs = quarter_range(FIRST, LAST)
     i = mortgage_rate(raw, qs)
+    years = mortgage_term(raw, qs)
 
     inc = values(one_series(_tempus(raw, "hist_income"), r"^Total Nacional\. Renta neta media por hogar\."), "A")
     gY, inc_last = income_growth({y: v for (y, _), v in inc.items()}, qs)
@@ -242,13 +251,14 @@ def build_shocks(raw: Path = RAW) -> dict:
     cc = cost_index(labour, materials, HIST_ASSUMPTIONS["labour_share_of_cost"]["value"], qs)
 
     hh = HIST_ASSUMPTIONS["persons_per_migrant_household"]["value"]
-    quarters = [{"i": round(i[q], 5), "gY": round(gY[q], 6), "intl": round(persons[q] / hh), "cc": round(cc[q], 5)} for q in qs]
+    quarters = [{"i": round(i[q], 5), "gY": round(gY[q], 6), "intl": round(persons[q] / hh), "cc": round(cc[q], 5),
+                  "years": round(years[q], 2)} for q in qs]
     return {
         "start": qlabel(FIRST),
         "quarters": quarters,
         "meta": {
             "end": qlabel(LAST),
-            "sources": "INE: Estadistica de Hipotecas (tables 24457, 24460), ECV (49146), Estadistica de Migraciones (24403), EMCR (69764), ETCL (6062), IPRI (76655).",
+            "sources": "INE: Estadistica de Hipotecas (tables 24457, 24460; term 24458, 24461), ECV (49146), Estadistica de Migraciones (24403), EMCR (69764), ETCL (6062), IPRI (76655).",
             "income_last_published_year": inc_last,
             "migration_splice_check_2021": {"em": em_2021, "emcr": emcr.get(2021, math.nan)},
             "assumptions": HIST_ASSUMPTIONS,
@@ -407,7 +417,8 @@ ASSUMPTIONS_2008: dict[str, dict] = {
     "income_ratio_2008": {"value": "latest ADRH ratio", "why": "The ADRH starts in 2015: province over region income held at the latest ratio."},
     "youth_2008": {"value": "latest ratio", "why": "Young residents per household held at the latest value; the cohorts aged 18-34 were larger in 2008, so potential households are understated."},
     "tourist_2008": {"value": 0.25, "why": "Tourist dwellings of 2008 as a share of the latest count. No series before 2020 (INE experimental statistics); a guess flagged for the sensitivity analysis (B5)."},
-    "completion_years_2008": {"value": [2009, 2011], "why": "Building rate at t0 = starts of 2008, read as the median completions of 2009-2011 (the pipeline takes about ten quarters). The engine starts with a pipeline in steady state, so it does not deliver the boom still under way in 2008: completions of 2008-2009 come out too low. Known limit, to fix with an initial pipeline in the pack if B3 needs it."},
+    "starts_2008": {"value": "mean completions of 2010-2011", "why": "Building rate at t0 = starts of 2008. The engine delivers a start ten quarters later (param L), so starts of 2008 are the completions of 2010Q3-2011Q2, read as the mean of the 2010 and 2011 yearly figures."},
+    "pipeline_2008": {"value": "completions 2008Q1-2010Q2", "why": "The boom still under way in 2008: the first ten quarters (param L) deliver what MIVAU recorded, each year split evenly into quarters. Without it the engine starts in steady state and completions of 2008-2009 come out at half the real ones."},
 }
 
 
@@ -442,7 +453,7 @@ def load_inputs_2008(raw: Path = RAW, geo: Geo | None = None, shocks: dict | Non
     comp = completions_by_year(raw, geo)
 
     share = ASSUMPTIONS_2008["tourist_2008"]["value"]
-    rows, completions = {}, {}
+    rows, completions, pipeline = {}, {}, {}
     for c in codes:
         try:
             p = pop[c]
@@ -450,8 +461,8 @@ def load_inputs_2008(raw: Path = RAW, geo: Geo | None = None, shocks: dict | Non
             done = sum(comp[c][y] for y in (2008, 2009, 2010)) + 10 / 12 * comp[c][2011]
             rows[c] = stock_rollback(census["total"][c][2011], census["main"][c][2011], census["second"][c][2011],
                                      p[2008], pop_census, done, float(latest.tourist[c]) * share)
-            lo, hi = ASSUMPTIONS_2008["completion_years_2008"]["value"]
-            completions[c] = float(pd.Series([comp[c][y] for y in range(lo, hi + 1)]).median())
+            completions[c] = (comp[c][2010] + comp[c][2011]) / 2
+            pipeline[c] = [comp[c][2008] / 4] * 4 + [comp[c][2009] / 4] * 4 + [comp[c][2010] / 4] * 2
         except KeyError as e:
             raise BuildError(f"2008 pack: province {c} lacks {e}") from e
 
@@ -494,7 +505,7 @@ def load_inputs_2008(raw: Path = RAW, geo: Geo | None = None, shocks: dict | Non
         census=frame, households=frame["main"], tourist=latest.tourist * share, appraisal=appraisal, rents=rents,
         completions=pd.Series(completions).sort_index(), income=income, income_ratio=latest.income_ratio,
         market=market, below=below, youth=latest.youth,
-        net_abroad=q0["intl"] * 4 * HIST_ASSUMPTIONS["persons_per_migrant_household"]["value"], mortgage_rate=q0["i"],
+        net_abroad=q0["intl"] * 4 * HIST_ASSUMPTIONS["persons_per_migrant_household"]["value"], mortgage_rate=q0["i"], mortgage_years=q0["years"], pipeline=pipeline,
         pack_id="es-2008", pack_name="España 2008 (provincias)",
         vintage="State on 1 January 2008 for the F3 backtest: Census 2011 rolled back with MIVAU completions and the Padron; tenure and income from the ECV of 2008-2009 by region; prices from MIVAU appraisals of 2008Q1; rents from SERPAVI 2011 rolled back with the CPI rent index. See assumptions (ASSUMPTIONS_2008 keys) for every step that is not data.",
         extra_assumptions=ASSUMPTIONS_2008,
@@ -552,7 +563,7 @@ def main() -> int:
         write_csv(df, TARGETS_OUT / f"{name}.csv")
     rows = [{"series": "shock_" + k, "zone": "es", "period": qlabel(qq), "value": s[k], "unit": u}
             for qq, s in zip(quarter_range(FIRST, LAST), shocks["quarters"])
-            for k, u in (("i", "annual rate"), ("gY", "quarterly growth"), ("intl", "households per quarter"), ("cc", "index 2008Q1=1"))]
+            for k, u in (("i", "annual rate"), ("gY", "quarterly growth"), ("intl", "households per quarter"), ("cc", "index 2008Q1=1"), ("years", "years"))]
     write_csv(pd.DataFrame(rows, columns=["series", "zone", "period", "value", "unit"]), TARGETS_OUT / "shocks.csv")
     LOG.info("wrote %s and %s", SHOCKS_OUT.relative_to(ROOT), TARGETS_OUT.relative_to(ROOT))
     return 0

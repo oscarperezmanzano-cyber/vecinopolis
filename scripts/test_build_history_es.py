@@ -89,6 +89,13 @@ class Shocks(unittest.TestCase):
         out = h.rate_path({(2009, 1): 5.0, (2009, 2): 4.5}, {(2008, 0): 6.0}, qs)
         self.assertEqual((out[(2008, 3)], out[(2009, 2)]), (0.06, 0.045))
 
+    def test_mortgage_term_takes_the_same_path_in_years(self):
+        qs = h.quarter_range((2008, 1), (2009, 1))
+        out = h.rate_path({(2009, 1): 24.0}, {(2008, 0): 27.0}, qs, scale=1.0, what="mortgage term")
+        self.assertEqual((out[(2008, 1)], out[(2009, 1)]), (27.0, 24.0))
+        with self.assertRaisesRegex(b.BuildError, "mortgage term"):
+            h.rate_path({}, {}, qs, scale=1.0, what="mortgage term")
+
     def test_migration_splice(self):
         em = {(2008, 1): 200.0, (2008, 2): 100.0}
         emcr = {2009: 400.0}
@@ -194,6 +201,8 @@ class FullHistory(unittest.TestCase):
         self.assertLess(min(s["i"] for s in q[52:60]), 0.025)  # 2021: the floor
         self.assertLess(sum(s["intl"] for s in q[16:24]), 0)  # 2012-2013: net emigration
         self.assertGreater(q[-1]["cc"], 1.2)
+        self.assertEqual(q[0]["years"], 27)  # INE 24461: mean term of 2008
+        self.assertTrue(all(20 <= s["years"] <= 30 for s in q))
 
     def test_targets_have_every_province(self):
         for name in ("price_appraisal", "sales", "completions"):
@@ -219,6 +228,12 @@ class FullHistory(unittest.TestCase):
         self.assertTrue(250_000 < madrid["P"] < 350_000, madrid["P"])  # 2008Q1 appraisal x 90 m2
         self.assertEqual(pack["baseShock"]["i"], self.shocks["quarters"][0]["i"])
         self.assertIn("stock_rollback", pack["meta"]["assumptions"])
+        # The boom still under way: the first ten quarters deliver what MIVAU recorded for 2008-2010Q2.
+        first_year = sum(sum(z["pipe0"][:4]) for z in pack["zones"])
+        self.assertTrue(550_000 < first_year < 700_000, first_year)  # 2008: about 630,000 completions
+        self.assertTrue(all(len(z["pipe0"]) == 10 for z in pack["zones"]))
+        starts = sum(4 * z["starts0"] * sum(z["D"].values()) for z in pack["zones"])
+        self.assertTrue(150_000 < starts < 300_000, starts)  # 2008 starts = completions of 2010-2011
 
     def test_bust_in_the_targets(self):
         p = self.targets["price_appraisal"]

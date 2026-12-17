@@ -213,6 +213,22 @@
       "use": "History (F3 B2): the same rate, yearly since 2003: shock i for 2008, before the monthly series starts."
     },
     {
+      "key": "hist_mortgage_term",
+      "publisher": "INE",
+      "operation": "Estadística de Hipotecas (H)",
+      "table": 24458,
+      "nult": 240,
+      "use": "History (F3 B3): mean term in years of mortgages on dwellings at origination, monthly since 2009: credit shock years."
+    },
+    {
+      "key": "hist_mortgage_term_annual",
+      "publisher": "INE",
+      "operation": "Estadística de Hipotecas (H)",
+      "table": 24461,
+      "nult": 30,
+      "use": "History (F3 B3): the same term, yearly since 2003: shock years for 2008."
+    },
+    {
       "key": "hist_income",
       "publisher": "INE",
       "operation": "ECV",

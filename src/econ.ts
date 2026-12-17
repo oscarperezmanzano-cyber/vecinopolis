@@ -58,10 +58,12 @@ export function tenureOptions(z: ZoneState, zi: number, c: number, p: Params, po
 
   // Buying needs the down payment and an instalment within the debt-to-income limit. Savings and income
   // vary inside a cohort (lognormal), so a share of the cohort can buy rather than all or none.
-  const down = (1 - p.LTV) * z.P * (1 + p.itp);
-  const instalment = annuity(p.LTV * z.P, sh.i, p.mortgageYears);
+  // Credit conditions can move over time (a shock), as they did in Spain from 2008; the parameters are the default.
+  const ltv = sh.ltv ?? p.LTV;
+  const down = (1 - ltv) * z.P * (1 + p.itp);
+  const instalment = annuity(ltv * z.P, sh.i, sh.years ?? p.mortgageYears);
   cost[T.own] = instalment + ((p.ibiRate + p.maintRate) * z.P) / 12;
-  const ownShare = ableToBuy(down, z.S[c] ?? 0, instalment / p.dstiMax, Y, p);
+  const ownShare = ableToBuy(down, z.S[c] ?? 0, instalment / (sh.dsti ?? p.dstiMax), Y, p);
   u[T.own] = ownShare > 0 ? util(T.own, cost[T.own]! / Y) : -Infinity;
 
   const posted = postedRent(z, pol.rentCap[zi] ?? null);

@@ -99,6 +99,10 @@ export interface Shock {
   str: number[]; // annual gross STR revenue per dwelling, per zone
   intl: number; // net international household arrivals per quarter (whole country); negative = net departures
   cc: number; // construction cost index (1 = base)
+  // Credit conditions of the quarter; each one left out takes the parameter (LTV, dstiMax, mortgageYears).
+  dsti?: number; // most of income the instalment may take
+  ltv?: number; // loan-to-value at origination
+  years?: number; // mortgage term
 }
 
 export interface Pack {
@@ -140,6 +144,8 @@ export interface ZoneInit {
   incomeAge: number[];
   /** Quarterly private starts as a share of the stock at t0 (default params.starts0). */
   starts0?: number;
+  /** Dwellings finishing in each of the first quarters, oldest first (default: starts0 x stock in each of L). */
+  pipe0?: number[];
   /** Price elasticity of starts (default params.eps). */
   eps?: number;
 }

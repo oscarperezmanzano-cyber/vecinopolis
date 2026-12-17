@@ -96,10 +96,29 @@ El detalle está en el informe de revisión, §3.
 
 ### B3. Ajuste
 
-Lo que trae B2:
-- **Condiciones de crédito variables en el tiempo.** Hay que ajustar el esfuerzo máximo (`dstiMax`) como
-  perturbación, y quizá el LTV sobre tasación: con los valores fijos, 2008 no calibra.
-- **Cartera de obra inicial** en el pack, si las terminaciones de 2008–2010 pesan en el ajuste.
+**B3a, hecho (2026-12-17): el crédito varía en el tiempo.**
+- Cada trimestre de la trayectoria puede traer `dsti` (esfuerzo máximo), `ltv` y `years` (plazo). Si no los trae,
+  valen los parámetros.
+- El plazo es dato: INE, tablas 24458 (mensual, desde 2009) y 24461 (anual). Fue de 27 años en 2008 y de 23–25
+  después.
+- El CLI calibra el estado inicial a las condiciones del primer trimestre de la trayectoria, así que una corrida
+  arranca en reposo en vez de dar un salto en su primer paso.
+- **Hallazgo:** con el plazo de 2008 y el esfuerzo máximo de hoy (35 %), siguen sin calibrar 7 provincias. Con un
+  55 % calibran las 52 (peor error 0,003). Con 45 % quedan 3 y con 50 %, solo Bizkaia. El esfuerzo no se observa:
+  es parámetro libre del ajuste, con su trayectoria de 2008 a 2025.
+
+**B3b, hecho (2026-12-17): primer ajuste.** Resultado y lectura en `docs/review/2026-12-17-ajuste-b3.md`; datos en
+`data/fit/es/`.
+- Cartera de obra inicial en el pack `es-2008` (`pipe0`): las terminaciones de 2008–2010 salen del dato.
+- `scripts/fit_es.py`: modo por mínimos cuadrados ponderados sobre 9 parámetros (incluida la trayectoria del esfuerzo
+  máximo), llamando al CLI. Baja el coste de 24,1 a 3,6 en unos 2 minutos.
+- **Hallazgo:** el modelo no genera la V del precio. El ajuste apaga la dinámica de precio (`kappaP`, `omega` en sus
+  límites) y las iniciadas no caen lo bastante. Cuatro parámetros en sus límites: falta estructura.
+
+**B3c, siguiente: cambios de estructura, cada uno contrastado con el ajuste.**
+- Ajuste de precio asimétrico (más lento a la baja).
+- Iniciadas que respondan a las viviendas nuevas sin vender.
+- Si hace falta, racionamiento del crédito por cantidad en 2009–2013.
 
 
 - Parámetros libres: los del §6.6 sin dato (`κ`, `λ`, `ω`, `θL`, `βc`, `γ_k`, `μ_k`, `rhoYS`, escala del ahorro, `ε` por

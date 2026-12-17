@@ -41,7 +41,8 @@ function buildZone(zi: ZoneInit, pack: Pack): ZoneState {
     H,
     homeless: zi.homeless,
     D: { ...zi.D },
-    pipe: new Array(p.L).fill((zi.starts0 ?? p.starts0) * stock),
+    // The pack's own pipeline if it has one (padded with steady-state starts, cut at L), else steady state.
+    pipe: Array.from({ length: p.L }, (_, k) => zi.pipe0?.[k] ?? (zi.starts0 ?? p.starts0) * stock),
     socPipe: new Array(p.Ls).fill(0),
     R: zi.R,
     RT: zi.RT,
@@ -68,6 +69,13 @@ export function validatePack(pack: Pack): string[] {
     if (z.occupied.temp > pack.params.rho * z.D.temp) err.push(`${z.id}: occupied seasonal slots exceed capacity`);
     if (z.occupied.soc > z.D.soc) err.push(`${z.id}: occupied social exceeds social stock`);
     if (z.incomeByQ.length !== N_Q || z.incomeAge.length !== N_A) err.push(`${z.id}: income profile shape`);
+    if (z.pipe0) {
+      // init keeps the first L quarters: a longer pipeline would be dropped without a word
+      if (z.pipe0.length > pack.params.L) err.push(`${z.id}: pipe0 has ${z.pipe0.length} quarters, more than the lag L = ${pack.params.L}`);
+      // 5 % of the stock finishing in one quarter is beyond any boom on record (Spain 2006: about 0.5 %)
+      const cap = 0.05 * sum(Object.values(z.D));
+      if (z.pipe0.some((x) => x > cap)) err.push(`${z.id}: pipe0 above 5 % of the stock in a quarter`);
+    }
   }
   if (pack.dist.length !== pack.zones.length) err.push('dist must be zones x zones');
   const r = pack.params.rhoYS;

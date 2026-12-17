@@ -14,6 +14,11 @@ function num(v: unknown, where: string, min = -Infinity, max = Infinity): number
   }
   return v;
 }
+/** An initial construction pipeline: dwellings per quarter, at most 40 quarters (10 years). */
+function pipeline(v: unknown, where: string): number[] {
+  if (!Array.isArray(v) || v.length === 0 || v.length > 40) throw new PackError(`${where}: expected 1 to 40 numbers`);
+  return v.map((x, k) => num(x, `${where}[${k}]`, 0));
+}
 function nums(v: unknown, where: string, len: number, min = -Infinity): number[] {
   if (!Array.isArray(v) || v.length !== len) throw new PackError(`${where}: expected ${len} numbers`);
   return v.map((x, i) => num(x, `${where}[${i}]`, min));
@@ -46,6 +51,7 @@ function zone(v: unknown, i: number): ZoneInit {
     incomeAge: nums(z.incomeAge, at('incomeAge'), N_A, 0),
     // Plausibility caps: 2 % of the stock started per quarter is far above any recorded boom; eps above 10 is not a supply curve.
     ...(z.starts0 === undefined ? {} : { starts0: num(z.starts0, at('starts0'), 0, 0.02) }),
+    ...(z.pipe0 === undefined ? {} : { pipe0: pipeline(z.pipe0, at('pipe0')) }),
     ...(z.eps === undefined ? {} : { eps: num(z.eps, at('eps'), 0, 10) }),
   };
 }
@@ -78,12 +84,17 @@ export function parseParamOverrides(v: unknown, base: Params): Params {
 function shock(v: unknown, where: string, n: number): Shock {
   const s = obj(v, where);
   // Plausibility bounds: an annual rate above 100 % or income moving by half in a quarter is a unit error.
-  return { gY: num(s.gY, `${where}.gY`, -0.5, 0.5), i: num(s.i, `${where}.i`, 0, 1), str: nums(s.str, `${where}.str`, n, 0), intl: num(s.intl, `${where}.intl`), cc: num(s.cc, `${where}.cc`, 0) };
+  const out: Shock = { gY: num(s.gY, `${where}.gY`, -0.5, 0.5), i: num(s.i, `${where}.i`, 0, 1), str: nums(s.str, `${where}.str`, n, 0), intl: num(s.intl, `${where}.intl`), cc: num(s.cc, `${where}.cc`, 0) };
+  // Optional credit conditions; a payment cap or loan-to-value of zero would make buying impossible by a unit error.
+  for (const [k, lo, hi] of [['dsti', 0.01, 1], ['ltv', 0.01, 1], ['years', 1, 50]] as const) {
+    if (s[k] !== undefined) out[k] = num(s[k], `${where}.${k}`, lo, hi);
+  }
+  return out;
 }
 
 export interface ShockPath { start?: string; path: Shock[] }
 
-const SHOCK_KEYS = ['gY', 'i', 'str', 'intl', 'cc'];
+const SHOCK_KEYS = ['gY', 'i', 'str', 'intl', 'cc', 'dsti', 'ltv', 'years'];
 
 /**
  * A quarterly shock path: `{start?: "2008Q1", quarters: [{gY?, i?, intl?, cc?, str?}, ...]}`. Quarter t drives step t.

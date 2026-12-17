@@ -1,0 +1,174 @@
+{
+  "theta": {
+    "dsti0": 0.614715,
+    "dstiYears": 8.771928,
+    "dstiEnd": 0.250261,
+    "kappaP": 0.005,
+    "kappaR": 0.283892,
+    "lambda": 0.848832,
+    "omega": 0.0,
+    "eps": 3.0,
+    "thetaL": 191.730699
+  },
+  "free": [
+    {
+      "name": "dsti0",
+      "start": 0.55,
+      "lo": 0.35,
+      "hi": 0.7,
+      "why": "Payment cap in 2008Q1. 0.55 calibrates all 52 provinces (spec F3, B3a)."
+    },
+    {
+      "name": "dstiYears",
+      "start": 4.0,
+      "lo": 0.5,
+      "hi": 10.0,
+      "why": "Years for the cap to fall linearly to its later value. Bank of Spain Circular 5/2012 (responsible lending) is the usual marker of the change."
+    },
+    {
+      "name": "dstiEnd",
+      "start": 0.35,
+      "lo": 0.25,
+      "hi": 0.5,
+      "why": "Payment cap after the fall. 0.35 is the engine's default, which calibrates the 2024 pack."
+    },
+    {
+      "name": "kappaP",
+      "start": 0.04,
+      "lo": 0.005,
+      "hi": 0.2,
+      "why": "Response of prices to buyers' tightness, per quarter."
+    },
+    {
+      "name": "kappaR",
+      "start": 0.06,
+      "lo": 0.01,
+      "hi": 0.3,
+      "why": "Response of rents to tenants' tightness, per quarter."
+    },
+    {
+      "name": "lambda",
+      "start": 0.3,
+      "lo": 0.05,
+      "hi": 0.9,
+      "why": "Speed of adaptive price expectations."
+    },
+    {
+      "name": "omega",
+      "start": 0.5,
+      "lo": 0.0,
+      "hi": 1.0,
+      "why": "Weight of expected growth in the price step (momentum)."
+    },
+    {
+      "name": "eps",
+      "start": 1.0,
+      "lo": 0.3,
+      "hi": 3.0,
+      "why": "Supply elasticity, one value for Spain. Prior 0.3-3 (Saiz form, design spec 6.6)."
+    },
+    {
+      "name": "thetaL",
+      "start": 60.0,
+      "lo": 10.0,
+      "hi": 200.0,
+      "why": "Owners' sensitivity to the yield of each use of a dwelling."
+    }
+  ],
+  "near_bound": [
+    "dstiEnd",
+    "kappaP",
+    "omega",
+    "eps"
+  ],
+  "theta_optimiser": {
+    "dsti0": 0.614716,
+    "dstiYears": 8.486935,
+    "dstiEnd": 0.250261,
+    "kappaP": 0.005,
+    "kappaR": 0.28389,
+    "lambda": 0.848832,
+    "omega": 0.0,
+    "eps": 3.0,
+    "thetaL": 191.729453
+  },
+  "cost_start": 24.10099735688743,
+  "cost_fit": 3.6075504032907846,
+  "stats_start": {
+    "price": {
+      "n": 3675,
+      "sse_log": 1854.620884174981,
+      "rmse_log": 0.7103933727120433,
+      "mape": 0.41224067456832536,
+      "scale": 0.15928783597342708,
+      "weighted_sse": 19.889899018174255
+    },
+    "sales": {
+      "n": 3692,
+      "sse_log": 2506.3247471930695,
+      "rmse_log": 0.8239252737776166,
+      "mape": 1.2358316464570651,
+      "scale": 0.38509456339394016,
+      "weighted_sse": 4.577631985119793
+    },
+    "rent": {
+      "n": 626,
+      "sse_log": 160.9942895169949,
+      "rmse_log": 0.5071285598595602,
+      "mape": 0.3575632967358006,
+      "scale": 0.10587829716977602,
+      "weighted_sse": 22.94152284229993
+    },
+    "completions": {
+      "n": 935,
+      "sse_log": 601.123252093566,
+      "rmse_log": 0.801818289317491,
+      "mape": 1.1580529321493007,
+      "scale": 0.900441612877062,
+      "weighted_sse": 0.7929408681808884
+    }
+  },
+  "stats_fit": {
+    "price": {
+      "n": 3675,
+      "sse_log": 136.0349802843032,
+      "rmse_log": 0.19239626078954028,
+      "mape": 0.16763022462124255,
+      "scale": 0.15928783597342708,
+      "weighted_sse": 1.4589084183626793
+    },
+    "sales": {
+      "n": 3692,
+      "sse_log": 873.4088756965522,
+      "rmse_log": 0.4863825152734692,
+      "mape": 0.5360113015098104,
+      "scale": 0.38509456339394016,
+      "weighted_sse": 1.5952220118138045
+    },
+    "rent": {
+      "n": 626,
+      "sse_log": 21.195473611308113,
+      "rmse_log": 0.1840070217236918,
+      "mape": 0.12539876593566696,
+      "scale": 0.10587829716977602,
+      "weighted_sse": 3.0203334755911335
+    },
+    "completions": {
+      "n": 935,
+      "sse_log": 864.70932548629,
+      "rmse_log": 0.9616770809407529,
+      "mape": 1.6072624461878884,
+      "scale": 0.900441612877062,
+      "weighted_sse": 1.140636900813952
+    }
+  },
+  "optimiser": {
+    "method": "scipy least_squares trf",
+    "status": 3,
+    "message": "`xtol` termination condition is satisfied.",
+    "nfev": 29,
+    "njev": 14,
+    "runs": 155,
+    "seconds": 112
+  }
+}
