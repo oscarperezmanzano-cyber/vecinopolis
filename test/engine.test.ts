@@ -41,6 +41,13 @@ describe('engine invariants', () => {
     );
   }, 60_000);
 
+  it('a pack can start with its own construction pipeline (the boom still under way in 2008)', () => {
+    const z0 = { ...lab.zones[0]!, pipe0: [1000, 2000, 3000] };
+    const pack = { ...lab, zones: [z0, ...lab.zones.slice(1)] };
+    const r = simulate(pack, { quarters: 3 });
+    expect(r.series.slice(1).map((s) => s.zones[0]!.completions)).toEqual([1000, 2000, 3000]);
+  });
+
   it('is deterministic', () => {
     const policy: Partial<Policy> = { rentCap: [1100, null, null], bono: 250 };
     const a = JSON.stringify(simulate(lab, { quarters: 20, policy }).series);

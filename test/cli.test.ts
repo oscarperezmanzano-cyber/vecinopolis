@@ -32,6 +32,17 @@ describe('parseShocks', () => {
     expect(parseShocks({ quarters: [{ str }] }, lab).path[0]!.str).toEqual(str);
   });
 
+  it('reads an initial pipeline and refuses a malformed one', () => {
+    const raw = JSON.parse(readFileSync(new URL('../packs/es-2008.json', import.meta.url), 'utf8'));
+    const es08 = parsePack(raw);
+    expect(es08.zones.every((z) => z.pipe0?.length === es08.params.L)).toBe(true);
+    for (const bad of [[-1], new Array(41).fill(1), ['1']]) {
+      const r = structuredClone(raw);
+      r.zones[0].pipe0 = bad;
+      expect(() => parsePack(r)).toThrow('pipe0');
+    }
+  });
+
   it('reads credit conditions per quarter and leaves them out when not given', () => {
     const sh = parseShocks({ quarters: [{ dsti: 0.45, ltv: 0.9, years: 27 }, {}] }, lab);
     expect(sh.path[0]).toMatchObject({ dsti: 0.45, ltv: 0.9, years: 27 });

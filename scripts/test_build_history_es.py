@@ -228,6 +228,12 @@ class FullHistory(unittest.TestCase):
         self.assertTrue(250_000 < madrid["P"] < 350_000, madrid["P"])  # 2008Q1 appraisal x 90 m2
         self.assertEqual(pack["baseShock"]["i"], self.shocks["quarters"][0]["i"])
         self.assertIn("stock_rollback", pack["meta"]["assumptions"])
+        # The boom still under way: the first ten quarters deliver what MIVAU recorded for 2008-2010Q2.
+        first_year = sum(sum(z["pipe0"][:4]) for z in pack["zones"])
+        self.assertTrue(550_000 < first_year < 700_000, first_year)  # 2008: about 630,000 completions
+        self.assertTrue(all(len(z["pipe0"]) == 10 for z in pack["zones"]))
+        starts = sum(4 * z["starts0"] * sum(z["D"].values()) for z in pack["zones"])
+        self.assertTrue(150_000 < starts < 300_000, starts)  # 2008 starts = completions of 2010-2011
 
     def test_bust_in_the_targets(self):
         p = self.targets["price_appraisal"]

@@ -14,6 +14,11 @@ function num(v: unknown, where: string, min = -Infinity, max = Infinity): number
   }
   return v;
 }
+/** An initial construction pipeline: dwellings per quarter, at most 40 quarters (10 years). */
+function pipeline(v: unknown, where: string): number[] {
+  if (!Array.isArray(v) || v.length === 0 || v.length > 40) throw new PackError(`${where}: expected 1 to 40 numbers`);
+  return v.map((x, k) => num(x, `${where}[${k}]`, 0));
+}
 function nums(v: unknown, where: string, len: number, min = -Infinity): number[] {
   if (!Array.isArray(v) || v.length !== len) throw new PackError(`${where}: expected ${len} numbers`);
   return v.map((x, i) => num(x, `${where}[${i}]`, min));
@@ -46,6 +51,7 @@ function zone(v: unknown, i: number): ZoneInit {
     incomeAge: nums(z.incomeAge, at('incomeAge'), N_A, 0),
     // Plausibility caps: 2 % of the stock started per quarter is far above any recorded boom; eps above 10 is not a supply curve.
     ...(z.starts0 === undefined ? {} : { starts0: num(z.starts0, at('starts0'), 0, 0.02) }),
+    ...(z.pipe0 === undefined ? {} : { pipe0: pipeline(z.pipe0, at('pipe0')) }),
     ...(z.eps === undefined ? {} : { eps: num(z.eps, at('eps'), 0, 10) }),
   };
 }

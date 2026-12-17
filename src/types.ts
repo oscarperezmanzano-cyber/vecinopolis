@@ -144,6 +144,8 @@ export interface ZoneInit {
   incomeAge: number[];
   /** Quarterly private starts as a share of the stock at t0 (default params.starts0). */
   starts0?: number;
+  /** Dwellings finishing in each of the first quarters, oldest first (default: starts0 x stock in each of L). */
+  pipe0?: number[];
   /** Price elasticity of starts (default params.eps). */
   eps?: number;
 }
