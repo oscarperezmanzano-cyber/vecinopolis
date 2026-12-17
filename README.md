@@ -37,6 +37,11 @@ uv venv .venv; uv pip install --python .venv/Scripts/python.exe -r scripts/requi
 .venv/Scripts/python.exe -m unittest scripts/test_fetch_es.py scripts/test_build_es.py
 ```
 
+Backtest 2008–2025 (spec F3): `scripts/build_history_es.py --apply` writes the 2008 pack (`packs/es-2008.json`), the
+shock path (`packs/es-shocks-2008.json`) and the observed targets (`data/backtest/es/`, with a data dictionary).
+`scripts/fit_es.py --apply` fits the free parameters to those targets through the CLI and writes `data/fit/es/`
+(read `docs/review/2026-12-17-ajuste-b3.md` first: the model does not yet reproduce the bust).
+
 | What | Source |
 |---|---|
 | Stock by use (main, empty, sporadic), tenure | INE, Censo de Población y Viviendas 2021 (tables 59531, 59520, 59523) |
@@ -77,4 +82,4 @@ size and checks the structure of every file (JSON shape, CSV header, XLS/XLSX ma
 ## License
 
 - Code: [GNU AGPL-3.0](LICENSE). If you run a modified version as a public web service, publish your changes.
-- Data packs (`packs/`), backtest series (`data/backtest/`), documentation (`docs/`) and simulation outputs: [CC BY 4.0](LICENSE-DATA).
+- Data packs (`packs/`), backtest series and fits (`data/backtest/`, `data/fit/`), documentation (`docs/`) and simulation outputs: [CC BY 4.0](LICENSE-DATA).

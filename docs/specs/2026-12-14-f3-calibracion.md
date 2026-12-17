@@ -107,10 +107,18 @@ El detalle está en el informe de revisión, §3.
   55 % calibran las 52 (peor error 0,003). Con 45 % quedan 3 y con 50 %, solo Bizkaia. El esfuerzo no se observa:
   es parámetro libre del ajuste, con su trayectoria de 2008 a 2025.
 
-**B3b, siguiente: el ajuste.**
-- Trayectoria del esfuerzo máximo: un valor en 2008 que baja de forma lineal hasta el de hoy en un año que también
-  se ajusta (la Circular 5/2012 del Banco de España sobre préstamo responsable es la referencia del cambio).
-- **Cartera de obra inicial** en el pack, si las terminaciones de 2008–2010 pesan en el ajuste.
+**B3b, hecho (2026-12-17): primer ajuste.** Resultado y lectura en `docs/review/2026-12-17-ajuste-b3.md`; datos en
+`data/fit/es/`.
+- Cartera de obra inicial en el pack `es-2008` (`pipe0`): las terminaciones de 2008–2010 salen del dato.
+- `scripts/fit_es.py`: modo por mínimos cuadrados ponderados sobre 9 parámetros (incluida la trayectoria del esfuerzo
+  máximo), llamando al CLI. Baja el coste de 24,1 a 3,6 en 2 minutos.
+- **Hallazgo:** el modelo no genera la V del precio. El ajuste apaga la dinámica de precio (`kappaP`, `omega` en sus
+  límites) y las iniciadas no caen lo bastante. Cuatro parámetros en sus límites: falta estructura.
+
+**B3c, siguiente: cambios de estructura, cada uno contrastado con el ajuste.**
+- Ajuste de precio asimétrico (más lento a la baja).
+- Iniciadas que respondan a las viviendas nuevas sin vender.
+- Si hace falta, racionamiento del crédito por cantidad en 2009–2013.
 
 
 - Parámetros libres: los del §6.6 sin dato (`κ`, `λ`, `ω`, `θL`, `βc`, `γ_k`, `μ_k`, `rhoYS`, escala del ahorro, `ε` por
