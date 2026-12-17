@@ -50,6 +50,11 @@ class ModelFrame(unittest.TestCase):
         self.assertEqual(price.to_dict(), {"2008Q1": 2.0, "2008Q2": 3.0})
         self.assertEqual(set(m.zone), {"01"})
 
+    def test_a_null_value_is_an_error_not_a_crash(self):
+        out = {"start": "2008Q1", "series": [{"t": 0, "zones": []}, {"t": 1, "zones": [{"id": "a", "price": None}]}]}
+        with self.assertRaises(ValueError):
+            f.model_frame(out, {"a": "01"})
+
     def test_refuses_output_without_a_start(self):
         with self.assertRaises(ValueError):
             f.model_frame({"series": []}, {})
@@ -90,6 +95,14 @@ class Residuals(unittest.TestCase):
         self.assertGreater(stats["completions"]["rmse_log"], 0.6)
         self.assertLess(stats["price"]["rmse_log"], 1e-12)
 
+    def test_a_model_zero_is_a_large_residual_not_a_lost_row(self):
+        zero = self.model(completions=(250.0, 0.0, 75.0))
+        r0, _ = f.residuals(self.model(), self.targets)
+        r, stats = f.residuals(zero, self.targets)
+        self.assertEqual(len(r), len(r0))
+        self.assertTrue(np.all(np.isfinite(r)))
+        self.assertGreater(stats["completions"]["rmse_log"], 1.0)
+
     def test_missing_data_periods_are_skipped(self):
         t = dict(self.targets)
         t["price_appraisal"] = t["price_appraisal"].drop(index=[3, 4])
@@ -104,6 +117,42 @@ class Residuals(unittest.TestCase):
         self.assertAlmostEqual(stats["price"]["weighted_sse"] / stats["price"]["sse_log"],
                                1 / (stats["price"]["n"] * stats["price"]["scale"] ** 2))
         self.assertAlmostEqual(float(r @ r), sum(s["weighted_sse"] for s in stats.values()))
+
+
+class Optimiser(unittest.TestCase):
+    def test_near_bound_means_within_one_percent_of_the_range(self):
+        names = [t.name for t in f.THETA]
+        x = [t.x0 for t in f.THETA]
+        end = names.index("dstiEnd")
+        x[end] = 0.250261  # the first fit: 0.1 % of the range above the bound
+        self.assertEqual(f.near_bound(x), ["dstiEnd"])
+
+    def test_best_point_is_the_cheapest_evaluated(self):
+        cache = {(1.0,): (np.array([2.0]), {}), (2.0,): (np.array([1.0]), {}), (3.0,): (np.full(1, 10.0), {"failed": "x"})}
+        self.assertEqual(f.best_point(cache), (2.0,))
+
+    def test_a_transient_failure_is_retried_once(self):
+        class Flaky(f.Model):
+            def __init__(self):
+                self.cache, self.size, self.log_path, self.calls = {}, None, None, 0
+                self.targets = {}
+                import threading
+                self.lock = threading.Lock()
+
+            def frame(self, x):
+                self.calls += 1
+                if self.calls == 1:
+                    raise RuntimeError("out of memory")
+                return pd.DataFrame(columns=["series", "zone", "period", "value"])
+
+        m = Flaky()
+        orig = f.residuals
+        f.residuals = lambda model, targets: (np.zeros(3), {"ok": True})
+        try:
+            r, stats = m.evaluate([1.0])
+        finally:
+            f.residuals = orig
+        self.assertEqual((m.calls, stats), (2, {"ok": True}))
 
 
 class Theta(unittest.TestCase):

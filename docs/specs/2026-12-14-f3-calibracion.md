@@ -111,7 +111,7 @@ El detalle está en el informe de revisión, §3.
 `data/fit/es/`.
 - Cartera de obra inicial en el pack `es-2008` (`pipe0`): las terminaciones de 2008–2010 salen del dato.
 - `scripts/fit_es.py`: modo por mínimos cuadrados ponderados sobre 9 parámetros (incluida la trayectoria del esfuerzo
-  máximo), llamando al CLI. Baja el coste de 24,1 a 3,6 en 2 minutos.
+  máximo), llamando al CLI. Baja el coste de 24,1 a 3,6 en unos 2 minutos.
 - **Hallazgo:** el modelo no genera la V del precio. El ajuste apaga la dinámica de precio (`kappaP`, `omega` en sus
   límites) y las iniciadas no caen lo bastante. Cuatro parámetros en sus límites: falta estructura.
 

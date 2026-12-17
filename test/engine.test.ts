@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { lab } from '../packs/lab';
-import { basePolicy, initWorld } from '../src/init';
+import { basePolicy, initWorld, validatePack } from '../src/init';
 import { simulate } from '../src/simulate';
 import { step } from '../src/step';
 import type { Policy } from '../src/types';
@@ -46,6 +46,13 @@ describe('engine invariants', () => {
     const pack = { ...lab, zones: [z0, ...lab.zones.slice(1)] };
     const r = simulate(pack, { quarters: 3 });
     expect(r.series.slice(1).map((s) => s.zones[0]!.completions)).toEqual([1000, 2000, 3000]);
+  });
+
+  it('refuses an initial pipeline longer than the lag or larger than a plausible quarter', () => {
+    const withPipe = (pipe0: number[]) => ({ ...lab, zones: [{ ...lab.zones[0]!, pipe0 }, ...lab.zones.slice(1)] });
+    expect(validatePack(withPipe(new Array(lab.params.L).fill(10)))).toEqual([]);
+    expect(validatePack(withPipe(new Array(lab.params.L + 1).fill(10))).join()).toMatch(/pipe0/);
+    expect(validatePack(withPipe([1e12])).join()).toMatch(/pipe0/);
   });
 
   it('is deterministic', () => {

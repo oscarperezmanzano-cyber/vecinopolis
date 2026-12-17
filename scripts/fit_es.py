@@ -24,6 +24,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -108,9 +109,14 @@ def model_frame(out: dict, codes: dict[str, str]) -> pd.DataFrame:
     for s in out["series"][1:]:
         period = _quarter(start, s["t"] - 1)
         for z in s["zones"]:
+            if z["id"] not in codes:
+                raise ValueError(f"model output has an unknown zone {z['id']!r}")
             for k, v in z.items():
-                if k != "id":
-                    rows.append((k, codes[z["id"]], period, float(v)))
+                if k == "id":
+                    continue
+                if not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v):
+                    raise ValueError(f"model output {k} of {z['id']} in {period} is {v!r}")  # JSON writes NaN as null
+                rows.append((k, codes[z["id"]], period, float(v)))
     return pd.DataFrame(rows, columns=["series", "zone", "period", "value"])
 
 
@@ -145,8 +151,10 @@ def residuals(model: pd.DataFrame, targets: dict[str, pd.DataFrame]) -> tuple[np
         d = targets[tfile]
         d = d[(d.series == tser) & d.zone.isin(set(m.zone))][["zone", "period", "value"]]
         both = m.merge(d.astype({"period": str}), on=["zone", "period"], suffixes=("_m", "_d"))
-        both = both[(both.value_m > 0) & (both.value_d > 0)].sort_values(["zone", "period"])
-        lm, ld = np.log(both.value_m.to_numpy()), np.log(both.value_d.to_numpy())
+        # Data zeros carry no log information and are left out; a model zero (no building in a year) is kept as a
+        # large residual with a floor of one unit, so the residual vector keeps its length.
+        both = both[both.value_d > 0].sort_values(["zone", "period"])
+        lm, ld = np.log(np.maximum(both.value_m.to_numpy(), 1.0)), np.log(both.value_d.to_numpy())
         if how == "index":
             first = ~both.zone.duplicated().to_numpy()
             base_m = pd.Series(lm).groupby(both.zone.to_numpy()).transform("first").to_numpy()
@@ -183,6 +191,7 @@ class Model:
         self.log_path = log_path
         self.cache: dict[tuple, tuple[np.ndarray, dict]] = {}
         self.size: int | None = None
+        self.lock = threading.Lock()  # the jacobian evaluates in threads; the log and the cache are shared
 
     def frame(self, x) -> pd.DataFrame:
         params, credit = split(x)
@@ -202,24 +211,27 @@ class Model:
         if key in self.cache:
             return self.cache[key]
         t0 = time.time()
-        try:
-            r, stats = residuals(self.frame(x), self.targets)
-            if self.size is not None and len(r) != self.size:
-                raise RuntimeError(f"residual length {len(r)} != {self.size}")
-            if not np.all(np.isfinite(r)):
-                raise RuntimeError("non-finite residuals")
-            self.size = len(r)
-        except (RuntimeError, ValueError, subprocess.TimeoutExpired) as e:
-            # A point where the engine fails (an invariant breaks) is a very bad fit, not a crash of the fit.
-            LOG.warning("run failed at %s: %s", dict(zip((t.name for t in THETA), key)), e)
-            if self.size is None:
-                raise
-            r, stats = np.full(self.size, 10.0), {"failed": str(e)}
-        if self.log_path:
-            with open(self.log_path, "a", encoding="utf-8") as f:
-                f.write(json.dumps({"x": dict(zip((t.name for t in THETA), key)), "cost": float(r @ r) / 2,
-                                    "seconds": round(time.time() - t0, 2), "stats": stats}) + "\n")
-        self.cache[key] = (r, stats)
+        for attempt in (1, 2):  # one retry: with eight engines at once a timeout or a memory error can be transient
+            try:
+                r, stats = residuals(self.frame(x), self.targets)
+                if self.size is not None and len(r) != self.size:
+                    raise RuntimeError(f"residual length {len(r)} != {self.size}")
+                if not np.all(np.isfinite(r)):
+                    raise RuntimeError("non-finite residuals")
+                self.size = len(r)
+                break
+            except (RuntimeError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as e:
+                # A point where the engine fails (an invariant breaks) is a very bad fit, not a crash of the fit.
+                LOG.warning("run failed (attempt %d) at %s: %s", attempt, dict(zip((t.name for t in THETA), key)), e)
+                if self.size is None and attempt == 2:
+                    raise
+                r, stats = (np.full(self.size, 10.0) if self.size else np.array([])), {"failed": str(e)}
+        with self.lock:
+            if self.log_path:
+                with open(self.log_path, "a", encoding="utf-8", newline="\n") as f:
+                    f.write(json.dumps({"x": dict(zip((t.name for t in THETA), key)), "cost": float(r @ r) / 2,
+                                        "seconds": round(time.time() - t0, 2), "stats": stats}) + "\n")
+            self.cache[key] = (r, stats)
         return r, stats
 
     def fun(self, x) -> np.ndarray:
@@ -240,6 +252,19 @@ class Model:
         with ThreadPoolExecutor(max_workers=self.workers) as pool:
             fs = list(pool.map(lambda p: self.fun(p[0]), pts))
         return np.column_stack([(fk - f0) / h for fk, (_, h) in zip(fs, pts)])
+
+
+# ---------- optimiser helpers ----------
+
+def near_bound(x) -> list[str]:
+    """Free parameters within 1 % of their range from a bound: a sign of missing structure or a narrow range."""
+    return [t.name for t, v in zip(THETA, x) if min(v - t.lo, t.hi - v) <= 0.01 * (t.hi - t.lo)]
+
+
+def best_point(cache: dict) -> tuple:
+    """The cheapest point evaluated (the optimiser can stop next to a cheaper probe of the jacobian)."""
+    ok = {k: v for k, v in cache.items() if "failed" not in v[1]}
+    return min(ok, key=lambda k: float(ok[k][0] @ ok[k][0]))
 
 
 # ---------- main ----------
@@ -275,12 +300,14 @@ def main() -> int:
     lo, hi = np.array([t.lo for t in THETA]), np.array([t.hi for t in THETA])
     res = least_squares(model.fun, x0, jac=model.jac, bounds=(lo, hi), x_scale=hi - lo, max_nfev=args.max_evals,
                         method="trf")
-    r1, s1 = model.evaluate(res.x)
-    model.frame(res.x).to_csv(OUT / "model_fit.csv", index=False, lineterminator="\n")
+    best = np.array(best_point(model.cache))
+    r1, s1 = model.evaluate(best)
+    model.frame(best).to_csv(OUT / "model_fit.csv", index=False, lineterminator="\n")
     mode = {
-        "theta": {t.name: round(float(v), 6) for t, v in zip(THETA, res.x)},
+        "theta": {t.name: round(float(v), 6) for t, v in zip(THETA, best)},
         "free": [{"name": t.name, "start": t.x0, "lo": t.lo, "hi": t.hi, "why": t.why} for t in THETA],
-        "at_bound": [t.name for t, v in zip(THETA, res.x) if math.isclose(v, t.lo, abs_tol=1e-6) or math.isclose(v, t.hi, abs_tol=1e-6)],
+        "near_bound": near_bound(best),
+        "theta_optimiser": {t.name: round(float(v), 6) for t, v in zip(THETA, res.x)},
         "cost_start": float(r0 @ r0) / 2, "cost_fit": float(r1 @ r1) / 2,
         "stats_start": s0, "stats_fit": s1,
         "optimiser": {"method": "scipy least_squares trf", "status": int(res.status), "message": res.message,
@@ -290,7 +317,7 @@ def main() -> int:
     (OUT / "mode.json").write_text(json.dumps(mode, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     LOG.info("start: cost %.4f | %s", mode["cost_start"], summary(s0))
     LOG.info("fit:   cost %.4f | %s", mode["cost_fit"], summary(s1))
-    LOG.info("theta %s; at bound: %s", mode["theta"], mode["at_bound"] or "none")
+    LOG.info("theta %s; near a bound: %s", mode["theta"], mode["near_bound"] or "none")
     return 0
 
 
