@@ -32,8 +32,10 @@ describe('engine invariants', () => {
         fc.double({ min: 0, max: 0.08, noNaN: true }),
         fc.integer({ min: -15_000, max: 15_000 }), // net emigration too (Spain 2010-2015)
         fc.double({ min: 0.7, max: 1.5, noNaN: true }),
-        (policy, gY, i, intl, cc) => {
-          const res = simulate(lab, { quarters: 24, policy, shocks: (_t, b) => ({ ...b, gY, i, intl, cc }) });
+        fc.record({ loans: fc.double({ min: 0, max: 1, noNaN: true }), priceDown: fc.double({ min: 0, max: 1, noNaN: true }), startsTheta: fc.double({ min: 0, max: 5, noNaN: true }) }),
+        (policy, gY, i, intl, cc, { loans, priceDown, startsTheta }) => {
+          const pack = { ...lab, params: { ...lab.params, priceDown, startsTheta } };
+          const res = simulate(pack, { quarters: 24, policy, shocks: (_t, b) => ({ ...b, gY, i, intl, cc, loans }) });
           return res.violations.length === 0;
         },
       ),
@@ -53,6 +55,13 @@ describe('engine invariants', () => {
     expect(validatePack(withPipe(new Array(lab.params.L).fill(10)))).toEqual([]);
     expect(validatePack(withPipe(new Array(lab.params.L + 1).fill(10))).join()).toMatch(/pipe0/);
     expect(validatePack(withPipe([1e12])).join()).toMatch(/pipe0/);
+  });
+
+  it('refuses price and starts parameters outside their meaning', () => {
+    const withParams = (o: Partial<typeof lab.params>) => validatePack({ ...lab, params: { ...lab.params, ...o } }).join();
+    expect(withParams({ priceDown: 0, startsTheta: 5 })).toBe('');
+    for (const bad of [{ priceDown: -0.1 }, { priceDown: 1.1 }]) expect(withParams(bad)).toMatch(/priceDown/);
+    for (const bad of [{ startsTheta: -1 }, { startsTheta: 6 }]) expect(withParams(bad)).toMatch(/startsTheta/);
   });
 
   it('is deterministic', () => {

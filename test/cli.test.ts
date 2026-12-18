@@ -53,6 +53,8 @@ describe('parseShocks', () => {
     [{ quarters: [{ dsti: 0 }] }, 'quarters[0].dsti'],
     [{ quarters: [{ dsti: 1.5 }] }, 'quarters[0].dsti'],
     [{ quarters: [{ ltv: 1.2 }] }, 'quarters[0].ltv'],
+    [{ quarters: [{ loans: -0.1 }] }, 'quarters[0].loans'],
+    [{ quarters: [{ loans: 1.1 }] }, 'quarters[0].loans'],
     [{ quarters: [{ years: 0 }] }, 'quarters[0].years'],
     [{ quarters: [{ years: 60 }] }, 'quarters[0].years'],
     [{ quarters: [] }, 'quarters'],

@@ -72,7 +72,7 @@ export function step(prev: WorldState, pack: Pack, pol: Policy, sh: Shock, opts:
 
   w.zones.forEach((z, zi) => {
     prices(z, stats[zi]!, pack);
-    stats[zi]!.completions = construction(w, z, zi, pack, pol, sh, led);
+    stats[zi]!.completions = construction(w, z, zi, pack, pol, sh, led, stats[zi]!.theta.own);
     fiscal(w, z, zi, pack, pol);
     for (let c = 0; c < N_C; c++) {
       z.Y[c] = z.Y[c]! * (1 + sh.gY);
@@ -363,19 +363,23 @@ function prices(z: ZoneState, st: ZoneStats, pack: Pack): void {
   const g = (k: number, m: Market) => clamp(k * Math.log(st.theta[m] / ts[m]), -p.maxStep, p.maxStep);
   z.R *= Math.exp(clamp(p.kappaR * Math.log(st.thetaRentShadow / ts.rent), -p.maxStep, p.maxStep));
   z.RT *= Math.exp(g(p.kappaT, 'temp'));
-  const gP = clamp(p.kappaP * Math.log(st.theta.own / ts.own) + p.omega * z.Eg, -p.maxStep, p.maxStep);
+  const raw = clamp(p.kappaP * Math.log(st.theta.own / ts.own) + p.omega * z.Eg, -p.maxStep, p.maxStep);
+  const gP = raw < 0 ? p.priceDown * raw : raw;
   z.P *= Math.exp(gP);
   z.Eg += p.lambda * (gP - z.Eg);
 }
 
 /** Starts respond to price over cost; completions arrive after the licence-and-build lag. */
 /** Starts, completions and ruin of one zone; returns the dwellings completed this quarter. */
-function construction(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: Policy, sh: Shock, led: Ledger): number {
+function construction(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: Policy, sh: Shock, led: Ledger, thetaOwn: number): number {
   const p = pack.params;
   const own = pack.zones[zi]!;
   const eps = (own.eps ?? p.eps) * pol.epsMultiplier;
   const stock = sum(Object.values(z.D));
-  const starts = (own.starts0 ?? p.starts0) * pol.startsMultiplier * stock * (z.P / z.calib.Pref / sh.cc) ** eps;
+  // Builders also look at how fast dwellings sell: few buyers per dwelling for sale (falling sales, unsold stock) hold
+  // starts back before the price falls. Bounded: a market with almost nothing for sale does not build without limit.
+  const speed = clamp(thetaOwn / z.calib.thetaStar.own, 0.01, 3) ** p.startsTheta;
+  const starts = (own.starts0 ?? p.starts0) * pol.startsMultiplier * stock * (z.P / z.calib.Pref / sh.cc) ** eps * speed;
   const L = Math.max(1, Math.round(pol.licenceLag ?? p.L));
   const done = z.pipe.shift() ?? 0;
   while (z.pipe.length < L) z.pipe.push(0);
