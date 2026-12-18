@@ -64,7 +64,10 @@ export function tenureOptions(z: ZoneState, zi: number, c: number, p: Params, po
   const instalment = annuity(ltv * z.P, sh.i, sh.years ?? p.mortgageYears);
   cost[T.own] = instalment + ((p.ibiRate + p.maintRate) * z.P) / 12;
   const ownShare = (sh.loans ?? 1) * ableToBuy(down, z.S[c] ?? 0, instalment / (sh.dsti ?? p.dstiMax), Y, p);
-  u[T.own] = ownShare > 0 ? util(T.own, cost[T.own]! / Y) : -Infinity;
+  // User cost: what the owner expects to gain on the home lowers the cost compared with renting, an expected fall raises
+  // it. It changes who wants to buy, not who can (the bank looks at the instalment). Floor: owning is never free.
+  const userCost = Math.max(cost[T.own]! - (p.expGain * z.Eg * z.P) / 3, 0.1 * cost[T.own]!);
+  u[T.own] = ownShare > 0 ? util(T.own, userCost / Y) : -Infinity;
 
   const posted = postedRent(z, pol.rentCap[zi] ?? null);
   cost[T.rent] = Math.max(posted - bonoFor(c, pol), 0.05 * posted);

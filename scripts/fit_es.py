@@ -13,13 +13,15 @@ parameters and the credit path of a trial point. The residuals compare model and
 Each series weighs the same: its squared residuals are divided by its number of observations and by the variance
 of the data it is fitted to (spec F3, B3).
 
-A variant is the base set of free parameters plus one piece of structure (B3c): asymmetric prices, starts that look
-at sales, rationed loans, the first two, or all three. Every variant is fitted from the same number of starting points and judged
-by its cost and by the tolerance approved in the spec (section 3).
+A variant is the base set of free parameters plus pieces of structure: those of B3c (asymmetric prices, starts that look
+at sales, rationed loans) and those of B3d (expected gains, foreclosures, an anchor to what income, rates and dwellings
+per household support). Every variant is fitted from the same number of starting points and judged by its cost, by the
+tolerance approved in the spec (section 3) and by what building more does to its price: a model can follow the past
+closely and still be useless for a housing policy.
 
 Dry run by default: one run per variant at its starting point, nothing written. --apply runs the optimiser and
 writes data/fit/es/<variant>/ (mode.json, evals.jsonl, model_fit.csv), data/fit/es/comparison.csv and
-data/fit/es/model_fit.csv, the series of the cheapest variant.
+data/fit/es/model_fit.csv, the series of the reference variant (REFERENCE).
 """
 from __future__ import annotations
 
@@ -79,11 +81,28 @@ THETA = [
     Free("loansDepth", 0.4, 0.0, 0.95, "credit", "Share of otherwise eligible buyers refused a loan at the worst of the crunch."),
     Free("loansTrough", 4.0, 0.5, 7.0, "credit", "Years from 2008Q1 to the worst of the crunch."),
     Free("loansBack", 5.0, 0.5, 12.0, "credit", "Years from the worst of the crunch back to normal lending."),
+    Free("expGain", 0.1, 0.0, 1.0, "params", "Weight of the expected price change in the cost of owning that buyers compare."),
+    Free("forcedShare", 0.5, 0.0, 1.0, "params", "Share of the foreclosures on main homes that end with the home empty and for sale."),
+    Free("anchor", 0.06, 0.0, 0.3, "params", "Share of the gap to the supported price closed each quarter. Spain 1978-2002 (Banco de Espana WP 0307, table 3): 0.19 a year, 0.05 a quarter, with the rate in the equation; up to 0.49 and 0.15 without it."),
+    Free("overvalued", 0.3, 0.0, 0.6, "params", "Log gap of the 2008 price over the supported level. Same paper: 8 % to 17 % in 2002, before the last five years of the boom."),
+    Free("anchorStock", 2.3, 0.0, 5.0, "params", "Fall of the supported price per log point of dwellings per household. 2.3 from DiPasquale and Wheaton (1996, eq. 10.4); fixed there except in anchor-free and all."),
 ]
 
 # Structure each variant adds to the base. What it leaves out stays at the engine's default, which switches it off.
-EXTRA = {"asym": ["priceDown"], "starts": ["startsTheta"], "loans": ["loansDepth", "loansTrough", "loansBack"]}
-VARIANTS: dict[str, list[str]] = {"base": [], **EXTRA, "asym-starts": EXTRA["asym"] + EXTRA["starts"], "all": [n for names in EXTRA.values() for n in names]}
+B3C = ["priceDown", "startsTheta", "loansDepth", "loansTrough", "loansBack"]
+ANCHOR = ["anchor", "overvalued"]
+VARIANTS: dict[str, list[str]] = {
+    "base": [],
+    "b3c": B3C,
+    "b3c-expect": B3C + ["expGain"],
+    "b3c-forced": B3C + ["forcedShare"],
+    "anchor": ANCHOR,
+    "anchor-starts": ANCHOR + ["startsTheta"],
+    "anchor-starts-loans": ANCHOR + B3C[1:],
+    "anchor-free": ANCHOR + B3C[1:] + ["anchorStock"],
+    "all": B3C + ["expGain", "forcedShare"] + ANCHOR + ["anchorStock"],
+}
+REFERENCE = "anchor-starts-loans"
 
 
 def variant(name: str) -> list[Free]:
@@ -96,7 +115,8 @@ def starting_points(free: list[Free], n: int, seed: int = 2008) -> list[np.ndarr
     """The documented start and n - 1 random ones, the same on every run, away from the bounds. The draw covers every
     parameter, so two variants start from the same values of the parameters they share."""
     rng = np.random.default_rng(seed)
-    draws = [dict(zip((t.name for t in THETA), rng.random(len(THETA)))) for _ in range(n - 1)]
+    table = rng.random((len(THETA), n - 1))  # a row per parameter: one added at the end leaves the others as they were
+    draws = [{t.name: u for t, u in zip(THETA, col)} for col in table.T]
     return [np.array([t.x0 for t in free])] + [
         np.array([t.lo + (0.1 + 0.8 * u[t.name]) * (t.hi - t.lo) for t in free]) for u in draws]
 
@@ -329,7 +349,7 @@ class Model:
         self.size: int | None = None
         self.lock = threading.Lock()  # the jacobian evaluates in threads; the log and the cache are shared
 
-    def frame(self, x) -> pd.DataFrame:
+    def frame(self, x, policy: dict | None = None) -> pd.DataFrame:
         params, credit = split(x, self.free)
         paths = credit_paths(len(self.shocks["quarters"]), credit)
         with tempfile.TemporaryDirectory() as tmp:
@@ -337,6 +357,8 @@ class Model:
             sh.write_text(json.dumps(with_credit(self.shocks, paths)), encoding="utf-8")
             cmd = ["node", str(TSX), "src/cli.ts", "--pack", str(PACK), "--shocks", str(sh),
                    "--params", json.dumps(params), "--fields", FIELDS, "--json"]
+            if policy:
+                cmd += ["--policy", json.dumps(policy)]
             res = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=600)
         if res.returncode != 0:
             raise RuntimeError(res.stderr.strip().splitlines()[-1] if res.stderr.strip() else f"exit {res.returncode}")
@@ -403,6 +425,18 @@ def best_point(cache: dict) -> tuple:
     return min(ok, key=lambda k: float(ok[k][0] @ ok[k][0]))
 
 
+def build_more(model: Model, x, starts: float = 1.5) -> dict:
+    """What multiplying the starts from 2008 does to the last price and rent of the country, as a share."""
+    a, b = model.frame(x), model.frame(x, {"startsMultiplier": starts})
+
+    def last(m: pd.DataFrame, ser: str, weights: dict) -> float:
+        return float(_national(m[m.series == ser], weights).loc["2025Q4"])
+
+    built = [m[m.series == "completions"].value.sum() for m in (a, b)]
+    return {"starts": starts, "completions": round(float(built[1] / built[0] - 1), 4),
+            **{f"{s}_2025Q4": round(last(b, s, w) / last(a, s, w) - 1, 4) for s, w in (("price", model.stock), ("rent", model.let))}}
+
+
 # ---------- main ----------
 
 def summary(stats: dict) -> str:
@@ -444,7 +478,7 @@ def fit(name: str, starts: int, max_evals: int, workers: int) -> dict:
         "theta": {t.name: round(float(v), 6) for t, v in zip(free, best)},
         "free": [{"name": t.name, "start": t.x0, "lo": t.lo, "hi": t.hi, "why": t.why} for t in free],
         "near_bound": near_bound(best, free),
-        "cost_fit": float(r1 @ r1) / 2, "stats_fit": s1, "tolerance": tol, "starts": ends,
+        "cost_fit": float(r1 @ r1) / 2, "stats_fit": s1, "tolerance": tol, "build_more": build_more(model, best), "starts": ends,
         "runs": len(model.cache), "seconds": round(time.time() - t0),
     }
     (out / "mode.json").write_text(json.dumps(mode, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
@@ -472,9 +506,12 @@ def comparison() -> pd.DataFrame:
         if not f.exists():
             continue
         m = json.loads(f.read_text(encoding="utf-8"))
+        if "build_more" not in m:
+            LOG.warning("%s: fitted by an older version of this script, left out", name)
+            continue
         rows.append({"variant": name, "parameters": len(m["theta"]), "cost": round(m["cost_fit"], 4),
                      **{f"rmse_{k}": round(s["rmse_log"], 4) for k, s in m["stats_fit"].items()},
-                     "checks_passed": sum(c["ok"] for c in m["tolerance"].values()), "checks": len(m["tolerance"]),
+                     "checks_passed": sum(c["ok"] for c in m["tolerance"].values()), "checks": len(m["tolerance"]), "price_if_building_50pct_more": m["build_more"]["price_2025Q4"],
                      "near_bound": " ".join(m["near_bound"])})
     return pd.DataFrame(rows)
 
@@ -505,9 +542,12 @@ def main() -> int:
     if table.empty:
         return 1
     table.to_csv(OUT / "comparison.csv", index=False, lineterminator="\n")
-    best = table.loc[table.cost.idxmin(), "variant"]
-    shutil.copyfile(OUT / best / "model_fit.csv", OUT / "model_fit.csv")
-    LOG.info("comparison:\n%s\nmodel_fit.csv: series of %s", table.to_string(index=False), best)
+    LOG.info("comparison:\n%s", table.to_string(index=False))
+    series = OUT / REFERENCE / "model_fit.csv"
+    if series.exists():
+        shutil.copyfile(series, OUT / "model_fit.csv")
+    else:
+        LOG.warning("%s not fitted here: model_fit.csv left as it was", REFERENCE)
     return 0 if len(done) == len(names) else 1
 
 

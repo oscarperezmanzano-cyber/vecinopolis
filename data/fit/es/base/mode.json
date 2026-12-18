@@ -170,6 +170,12 @@
       "limit": "-0.43, +1.28: same signs"
     }
   },
+  "build_more": {
+    "starts": 1.5,
+    "completions": 0.3117,
+    "price_2025Q4": -0.0407,
+    "rent_2025Q4": -0.041
+  },
   "starts": [
     {
       "start": {
@@ -203,91 +209,91 @@
     {
       "start": {
         "dsti0": 0.635644,
-        "dstiYears": 6.663235,
-        "dstiEnd": 0.444366,
-        "kappaP": 0.026745,
-        "kappaR": 0.098085,
-        "lambda": 0.658258,
-        "omega": 0.594023,
-        "eps": 2.594715,
-        "thetaL": 38.455155
-      },
-      "cost_start": 5.566758187279125,
-      "cost_end": 4.042955734652778,
-      "theta_end": {
-        "dsti0": 0.580934,
-        "dstiYears": 3.621829,
-        "dstiEnd": 0.480562,
-        "kappaP": 0.2,
-        "kappaR": 0.227149,
-        "lambda": 0.74585,
-        "omega": 0.111881,
-        "eps": 3.0,
-        "thetaL": 200.0
-      },
-      "status": 3,
-      "message": "`xtol` termination condition is satisfied.",
-      "nfev": 26
-    },
-    {
-      "start": {
-        "dsti0": 0.597391,
-        "dstiYears": 8.456126,
-        "dstiEnd": 0.382799,
-        "kappaP": 0.088442,
-        "kappaR": 0.05113,
-        "lambda": 0.69752,
-        "omega": 0.463346,
+        "dstiYears": 1.559392,
+        "dstiEnd": 0.398506,
+        "kappaP": 0.11644,
+        "kappaR": 0.109631,
+        "lambda": 0.761864,
+        "omega": 0.141827,
         "eps": 0.676328,
-        "thetaL": 94.032921
+        "thetaL": 104.294212
       },
-      "cost_start": 8.02669741372403,
-      "cost_end": 4.023334059865007,
+      "cost_start": 7.459124518626458,
+      "cost_end": 4.009300338460673,
       "theta_end": {
-        "dsti0": 0.485865,
-        "dstiYears": 9.998639,
-        "dstiEnd": 0.370877,
-        "kappaP": 0.2,
-        "kappaR": 0.198462,
-        "lambda": 0.897669,
-        "omega": 0.421845,
-        "eps": 3.0,
-        "thetaL": 200.0
+        "dsti0": 0.656187,
+        "dstiYears": 1.470847,
+        "dstiEnd": 0.408819,
+        "kappaP": 0.196494,
+        "kappaR": 0.226128,
+        "lambda": 0.88426,
+        "omega": 0.065025,
+        "eps": 2.999979,
+        "thetaL": 199.975547
       },
       "status": 3,
       "message": "`xtol` termination condition is satisfied.",
-      "nfev": 27
+      "nfev": 19
     },
     {
       "start": {
-        "dsti0": 0.386317,
-        "dstiYears": 5.733751,
-        "dstiEnd": 0.472977,
-        "kappaP": 0.099939,
-        "kappaR": 0.061367,
-        "lambda": 0.633755,
-        "omega": 0.272138,
-        "eps": 0.771489,
-        "thetaL": 85.665964
+        "dsti0": 0.577067,
+        "dstiYears": 3.385546,
+        "dstiEnd": 0.462474,
+        "kappaP": 0.162257,
+        "kappaR": 0.240916,
+        "lambda": 0.501518,
+        "omega": 0.761788,
+        "eps": 1.494152,
+        "thetaL": 154.292337
       },
-      "cost_start": 7.35124044710635,
-      "cost_end": 3.520827230527077,
+      "cost_start": 5.246197734746696,
+      "cost_end": 3.9761773120045363,
       "theta_end": {
-        "dsti0": 0.644492,
-        "dstiYears": 6.073423,
-        "dstiEnd": 0.25,
-        "kappaP": 0.006142,
-        "kappaR": 0.299389,
-        "lambda": 0.642593,
+        "dsti0": 0.625622,
+        "dstiYears": 1.388713,
+        "dstiEnd": 0.376345,
+        "kappaP": 0.199986,
+        "kappaR": 0.195756,
+        "lambda": 0.880056,
+        "omega": 0.583686,
+        "eps": 2.999941,
+        "thetaL": 199.999998
+      },
+      "status": 3,
+      "message": "`xtol` termination condition is satisfied.",
+      "nfev": 20
+    },
+    {
+      "start": {
+        "dsti0": 0.622112,
+        "dstiYears": 7.298172,
+        "dstiEnd": 0.287441,
+        "kappaP": 0.031228,
+        "kappaR": 0.214981,
+        "lambda": 0.413721,
+        "omega": 0.463346,
+        "eps": 2.242025,
+        "thetaL": 115.848948
+      },
+      "cost_start": 5.66875788184791,
+      "cost_end": 4.007408398276489,
+      "theta_end": {
+        "dsti0": 0.582514,
+        "dstiYears": 1.49762,
+        "dstiEnd": 0.379997,
+        "kappaP": 0.199508,
+        "kappaR": 0.264105,
+        "lambda": 0.05425,
         "omega": 0.0,
         "eps": 3.0,
         "thetaL": 200.0
       },
       "status": 3,
       "message": "`xtol` termination condition is satisfied.",
-      "nfev": 33
+      "nfev": 34
     }
   ],
-  "runs": 733,
-  "seconds": 520
+  "runs": 639,
+  "seconds": 508
 }

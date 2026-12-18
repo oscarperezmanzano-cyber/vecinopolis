@@ -1,6 +1,7 @@
 """Tests of the F3 B3 fit: credit path, model output to tidy frame, residuals against the backtest targets."""
 import math
 import sys
+import json
 import unittest
 from pathlib import Path
 
@@ -217,7 +218,7 @@ class Tolerance(unittest.TestCase):
 class Variants(unittest.TestCase):
     def test_base_keeps_the_new_structure_off(self):
         free = [t.name for t in f.variant("base")]
-        for name in ("priceDown", "startsTheta", "loansDepth"):
+        for name in ("priceDown", "startsTheta", "loansDepth", "expGain", "forcedShare", "anchor", "anchorStock"):
             self.assertNotIn(name, free)
         params, credit = f.split([t.x0 for t in f.variant("base")], f.variant("base"))
         self.assertNotIn("priceDown", params)
@@ -236,6 +237,45 @@ class Variants(unittest.TestCase):
         np.testing.assert_array_equal(a[0], [t.x0 for t in free])
         for x in a:
             self.assertTrue(all(t.lo <= v <= t.hi for t, v in zip(free, x)))
+
+    def test_a_new_parameter_does_not_move_the_starts_of_the_others(self):
+        full = {t.name: list(x) for t, x in zip(f.THETA, np.array(f.starting_points(f.THETA, 4)).T)}
+        orig, f.THETA = f.THETA, f.THETA[:-3]
+        try:
+            for t, x in zip(f.THETA, np.array(f.starting_points(f.THETA, 4)).T):
+                self.assertEqual(full[t.name], list(x), t.name)
+        finally:
+            f.THETA = orig
+
+    def test_comparison_leaves_out_fits_made_by_an_older_script(self):
+        import tempfile
+        from pathlib import Path
+        new = {"theta": {"a": 1}, "cost_fit": 1.0, "stats_fit": {}, "tolerance": {}, "near_bound": [], "build_more": {"price_2025Q4": -0.1}}
+        orig = f.OUT
+        with tempfile.TemporaryDirectory() as tmp:
+            f.OUT = Path(tmp)
+            try:
+                for name, m in (("base", {k: v for k, v in new.items() if k != "build_more"}), ("anchor", new)):
+                    (f.OUT / name).mkdir()
+                    (f.OUT / name / "mode.json").write_text(json.dumps(m), encoding="utf-8")
+                with self.assertLogs("fit_es", "WARNING"):
+                    table = f.comparison()
+            finally:
+                f.OUT = orig
+        self.assertEqual(list(table.variant), ["anchor"])
+
+    def test_building_more_is_measured_against_the_same_world(self):
+        class Fake(f.Model):
+            def __init__(self):
+                self.stock = self.let = {"01": 1.0}
+
+            def frame(self, x, policy=None):
+                p = 90.0 if policy == {"startsMultiplier": 1.5} else 100.0
+                return pd.DataFrame([(s, "01", "2025Q4", v) for s, v in (("price", p), ("rent", p + 5), ("completions", 200 - p))],
+                                    columns=["series", "zone", "period", "value"])
+
+        out = f.build_more(Fake(), [0.0])
+        self.assertEqual(out, {"starts": 1.5, "completions": 0.1, "price_2025Q4": -0.1, "rent_2025Q4": -0.0952})
 
     def test_variants_start_from_the_same_values_of_what_they_share(self):
         every = [dict(zip((t.name for t in f.THETA), x)) for x in f.starting_points(f.variant("all"), 4)]
@@ -264,17 +304,17 @@ class Optimiser(unittest.TestCase):
 
     def test_one_failed_variant_does_not_stop_the_rest(self):
         def fake(name, *_):
-            if name == "asym":
+            if name == "b3c":
                 raise RuntimeError("engine failed")
             return {"cost_fit": 1.0}
 
         orig, f.fit = f.fit, fake
         try:
             with self.assertLogs("fit_es", "ERROR"):
-                done = f.fit_all(["base", "asym", "starts"], 1, 1, 1)
+                done = f.fit_all(["base", "b3c", "anchor"], 1, 1, 1)
         finally:
             f.fit = orig
-        self.assertEqual(sorted(done), ["base", "starts"])
+        self.assertEqual(sorted(done), ["anchor", "base"])
 
     def test_near_bound_means_within_one_percent_of_the_range(self):
         free = f.variant("base")

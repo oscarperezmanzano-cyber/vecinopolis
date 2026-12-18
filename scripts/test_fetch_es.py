@@ -122,6 +122,12 @@ class FileSources(unittest.TestCase):
             z.writestr("[Content_Types].xml", "<x/>")
             z.writestr("xl/workbook.xml", "<x/>")
         self.assertEqual(f.validate_file(buf.getvalue(), "xlsx"), 0)
+        big, f.MAX_UNPACKED = f.MAX_UNPACKED, 7
+        try:
+            with self.assertRaisesRegex(f.FetchError, "unpack"):
+                f.validate_file(buf.getvalue(), "xlsx")
+        finally:
+            f.MAX_UNPACKED = big
         notbook = io.BytesIO()
         with zipfile.ZipFile(notbook, "w") as z:
             z.writestr("evil.txt", "x")

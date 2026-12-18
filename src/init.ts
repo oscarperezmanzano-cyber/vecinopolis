@@ -1,7 +1,7 @@
 // Builds the t0 world from a pack and fits the constants that make the observed state the baseline.
 import { attractiveness, landlordWeights, landlordYields } from './econ';
 import { clamp, sum } from './math';
-import { step } from './step';
+import { homesPerHousehold, step } from './step';
 import { LANDLORD_USES, N_A, N_C, N_Q, TENURES, T, ca, cq, type Pack, type Policy, type WorldState, type ZoneInit, type ZoneState } from './types';
 
 export function basePolicy(pack: Pack): Policy {
@@ -56,6 +56,9 @@ function buildZone(zi: ZoneInit, pack: Pack): ZoneState {
       ascZone: 0,
       thetaStar: { rent: 1, temp: 1, own: 1 },
       Pref: zi.P,
+      Yref: Y[0]!,
+      iref: pack.baseShock.i,
+      homesRef: 1, // set by initWorld
     },
   };
 }
@@ -83,6 +86,14 @@ export function validatePack(pack: Pack): string[] {
   const { priceDown, startsTheta } = pack.params;
   if (!(priceDown >= 0 && priceDown <= 1)) err.push(`params.priceDown ${priceDown} outside [0, 1]`);
   if (!(startsTheta >= 0 && startsTheta <= 3)) err.push(`params.startsTheta ${startsTheta} outside [0, 3]`);
+  for (const k of ['expGain', 'forcedShare', 'anchor', 'overvalued'] as const) {
+    const v = pack.params[k];
+    if (!(v >= 0 && v <= 1)) err.push(`params.${k} ${v} outside [0, 1]`);
+  }
+  for (const k of ['anchorRate', 'anchorStock'] as const) {
+    const v = pack.params[k];
+    if (!(v >= 0 && v <= 20)) err.push(`params.${k} ${v} outside [0, 20]`);
+  }
   return err;
 }
 
@@ -137,7 +148,10 @@ export function calibrate(pack: Pack, pol: Policy = basePolicy(pack)): { world: 
 
   const report = calibrateTenure(w, pack, pol);
   const dry = step(w, pack, pol, pack.baseShock, { dryRun: true });
-  w.zones.forEach((z, zi) => (z.calib.thetaStar = { ...dry.stats[zi]!.theta }));
+  w.zones.forEach((z, zi) => {
+    z.calib.thetaStar = { ...dry.stats[zi]!.theta };
+    z.calib.homesRef = homesPerHousehold(dry.state.zones[zi]!); // after the moves of the first quarter, as prices() sees it
+  });
   return { world: w, report };
 }
 

@@ -8,6 +8,9 @@ parámetro lo arreglaba. Aquí se prueban tres piezas de estructura y se corrige
 .venv/Scripts/python.exe scripts/fit_es.py --apply --starts 4 --max-evals 60   # ~50 min con 8 procesos
 ```
 
+> Desde B3d (`2026-12-18-caida-b3d.md`), `fit_es.py` ajusta otras variantes: conserva la base y «las tres» (`b3c`). Para repetir
+> las seis de este informe, usar el commit `829a954`.
+
 ## Resumen
 
 - **La causa principal era un dato, no una ecuación: faltaban hogares.** Con la demografía fija, el modelo bajaba de

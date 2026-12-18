@@ -123,10 +123,14 @@ El detalle está en el informe de revisión, §3.
   apagados por defecto. Con los tres, 7 de las 10 comprobaciones de §3 (la base, 3).
 - El racionamiento es provisional: dos de sus tres parámetros acaban en su límite.
 
-**B3d, siguiente: que el precio caiga antes y más** (hoy −16 % hasta 2013 y valle en 2021; el dato, −30 % y 2014).
-- Ventas forzosas: las ejecuciones hipotecarias añaden oferta en la crisis.
-- Expectativas en la demanda: quien prevé bajadas espera para comprar.
-
+**B3d, hecho (2026-12-18): que el precio caiga antes y más.** Resultado en `docs/review/2026-12-18-caida-b3d.md`.
+- Ventas forzosas (`forced`, `forcedShare`) y ganancia esperada (`expGain`): descartadas. Con todas las ejecuciones dentro, la
+  caída hasta 2013 cambia 0,1 puntos.
+- Ancla del precio (`anchor`, `overvalued`): el precio corrige hacia el nivel que sostienen renta, tipo y viviendas por
+  hogar. Caída del 28 % hasta 2013 y valle en 2016T1; 8 de las 10 comprobaciones. Describe la caída, no la explica.
+- **`anchorStock` (2,3) se impone, no se ajusta.** Libre, cumple las diez, pero se va a cero y construir más dejaría de bajar el
+  precio. Los datos no lo identifican. El efecto de construir un 50 % más sobre el precio de 2025 va de −0,5 % a −5,5 %
+  según su valor: B4 y B5 tienen que llevar ese rango.
 
 - Parámetros libres: los del §6.6 sin dato (`κ`, `λ`, `ω`, `θL`, `βc`, `γ_k`, `μ_k`, `rhoYS`, escala del ahorro, `ε` por
   grupos de provincias). Priors del §6.6.
@@ -150,6 +154,8 @@ Error por zona y periodo (MAPE) para cada serie, gráfico observado frente a mod
 reproduce. Se publica con el paquete.
 
 ### B5. Sensibilidad
+
+Incluye `anchorStock` y `anchorRate`, que B3d impone sin ajustarlos.
 
 Índices de Sobol de primer orden y totales sobre los indicadores del reto. Lista pública de parámetros no
 identificables.

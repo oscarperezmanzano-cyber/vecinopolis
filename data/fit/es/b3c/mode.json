@@ -1,0 +1,381 @@
+{
+  "variant": "b3c",
+  "theta": {
+    "dsti0": 0.7,
+    "dstiYears": 10.0,
+    "dstiEnd": 0.250001,
+    "kappaP": 0.143615,
+    "kappaR": 0.248258,
+    "lambda": 0.9,
+    "omega": 1e-05,
+    "eps": 2.32691,
+    "thetaL": 13.051297,
+    "priceDown": 0.137276,
+    "startsTheta": 1.2517,
+    "loansDepth": 0.708307,
+    "loansTrough": 6.999999,
+    "loansBack": 11.999995
+  },
+  "free": [
+    {
+      "name": "dsti0",
+      "start": 0.55,
+      "lo": 0.35,
+      "hi": 0.7,
+      "why": "Payment cap in 2008Q1. 0.55 calibrates all 52 provinces (spec F3, B3a)."
+    },
+    {
+      "name": "dstiYears",
+      "start": 4.0,
+      "lo": 0.5,
+      "hi": 10.0,
+      "why": "Years for the cap to fall linearly to its later value. Bank of Spain Circular 5/2012 (responsible lending) is the usual marker of the change."
+    },
+    {
+      "name": "dstiEnd",
+      "start": 0.35,
+      "lo": 0.25,
+      "hi": 0.5,
+      "why": "Payment cap after the fall. 0.35 is the engine's default, which calibrates the 2024 pack."
+    },
+    {
+      "name": "kappaP",
+      "start": 0.04,
+      "lo": 0.005,
+      "hi": 0.2,
+      "why": "Response of prices to buyers' tightness, per quarter."
+    },
+    {
+      "name": "kappaR",
+      "start": 0.06,
+      "lo": 0.01,
+      "hi": 0.3,
+      "why": "Response of rents to tenants' tightness, per quarter."
+    },
+    {
+      "name": "lambda",
+      "start": 0.3,
+      "lo": 0.05,
+      "hi": 0.9,
+      "why": "Speed of adaptive price expectations."
+    },
+    {
+      "name": "omega",
+      "start": 0.5,
+      "lo": 0.0,
+      "hi": 1.0,
+      "why": "Weight of expected growth in the price step (momentum)."
+    },
+    {
+      "name": "eps",
+      "start": 1.0,
+      "lo": 0.3,
+      "hi": 3.0,
+      "why": "Supply elasticity, one value for Spain. Prior 0.3-3 (Saiz form, design spec 6.6)."
+    },
+    {
+      "name": "thetaL",
+      "start": 60.0,
+      "lo": 10.0,
+      "hi": 200.0,
+      "why": "Owners' sensitivity to the yield of each use of a dwelling."
+    },
+    {
+      "name": "priceDown",
+      "start": 0.6,
+      "lo": 0.0,
+      "hi": 1.0,
+      "why": "Share of each fall that reaches the price, 1 = symmetric. Sellers resist losses (Genesove and Mayer 2001)."
+    },
+    {
+      "name": "startsTheta",
+      "start": 0.5,
+      "lo": 0.0,
+      "hi": 3.0,
+      "why": "Elasticity of starts to the speed of sales, 0 = price only."
+    },
+    {
+      "name": "loansDepth",
+      "start": 0.4,
+      "lo": 0.0,
+      "hi": 0.95,
+      "why": "Share of otherwise eligible buyers refused a loan at the worst of the crunch."
+    },
+    {
+      "name": "loansTrough",
+      "start": 4.0,
+      "lo": 0.5,
+      "hi": 7.0,
+      "why": "Years from 2008Q1 to the worst of the crunch."
+    },
+    {
+      "name": "loansBack",
+      "start": 5.0,
+      "lo": 0.5,
+      "hi": 12.0,
+      "why": "Years from the worst of the crunch back to normal lending."
+    }
+  ],
+  "near_bound": [
+    "dsti0",
+    "dstiYears",
+    "dstiEnd",
+    "lambda",
+    "omega",
+    "loansTrough",
+    "loansBack"
+  ],
+  "cost_fit": 2.2276805465764205,
+  "stats_fit": {
+    "price": {
+      "n": 3675,
+      "sse_log": 98.22330497887425,
+      "rmse_log": 0.16348525904871145,
+      "mape": 0.1325717189945008,
+      "scale": 0.15928783597342708,
+      "weighted_sse": 1.0533967529057633
+    },
+    "sales": {
+      "n": 3536,
+      "sse_log": 996.8203489209043,
+      "rmse_log": 0.5309484035892861,
+      "mape": 0.561601475635895,
+      "scale": 0.38863302561833546,
+      "weighted_sse": 1.8664881252505756
+    },
+    "rent": {
+      "n": 626,
+      "sse_log": 7.494503839922104,
+      "rmse_log": 0.10941686735826142,
+      "mape": 0.06853311949353028,
+      "scale": 0.10587829716977602,
+      "weighted_sse": 1.067959190050201
+    },
+    "completions": {
+      "n": 935,
+      "sse_log": 354.4215788619412,
+      "rmse_log": 0.6156789034487123,
+      "mape": 0.4520164363681674,
+      "scale": 0.900441612877062,
+      "weighted_sse": 0.4675170249463003
+    }
+  },
+  "tolerance": {
+    "price_mape": {
+      "ok": true,
+      "model": 0.0939,
+      "limit": "<= 0.10"
+    },
+    "price_peak": {
+      "ok": true,
+      "model": "2008Q1",
+      "limit": "2008Q1 +- 4 quarters"
+    },
+    "price_trough": {
+      "ok": false,
+      "model": "2021Q2",
+      "limit": "2014Q3 +- 4 quarters"
+    },
+    "price_fall_2008_2013": {
+      "ok": false,
+      "model": -0.1546,
+      "limit": "-0.45 to -0.25"
+    },
+    "price_province_median": {
+      "ok": true,
+      "model": 0.1217,
+      "limit": "<= 0.15"
+    },
+    "price_province_worst": {
+      "ok": true,
+      "model": 0.292,
+      "limit": "<= 0.30"
+    },
+    "rent_mape": {
+      "ok": true,
+      "model": 0.0659,
+      "limit": "<= 0.10"
+    },
+    "rent_province_median": {
+      "ok": true,
+      "model": 0.0545,
+      "limit": "<= 0.15"
+    },
+    "sales_mape": {
+      "ok": false,
+      "model": 0.2662,
+      "limit": "<= 0.25"
+    },
+    "sales_cycle": {
+      "ok": true,
+      "model": "-0.51 to 2013, +2.35 after",
+      "limit": "-0.43, +1.28: same signs"
+    }
+  },
+  "build_more": {
+    "starts": 1.5,
+    "completions": 0.2017,
+    "price_2025Q4": -0.0543,
+    "rent_2025Q4": -0.0481
+  },
+  "starts": [
+    {
+      "start": {
+        "dsti0": 0.55,
+        "dstiYears": 4.0,
+        "dstiEnd": 0.35,
+        "kappaP": 0.04,
+        "kappaR": 0.06,
+        "lambda": 0.3,
+        "omega": 0.5,
+        "eps": 1.0,
+        "thetaL": 60.0,
+        "priceDown": 0.6,
+        "startsTheta": 0.5,
+        "loansDepth": 0.4,
+        "loansTrough": 4.0,
+        "loansBack": 5.0
+      },
+      "cost_start": 5.864962964432346,
+      "cost_end": 2.2450724809432723,
+      "theta_end": {
+        "dsti0": 0.389777,
+        "dstiYears": 9.836444,
+        "dstiEnd": 0.250042,
+        "kappaP": 0.09725,
+        "kappaR": 0.22381,
+        "lambda": 0.9,
+        "omega": 0.068044,
+        "eps": 2.524373,
+        "thetaL": 12.94791,
+        "priceDown": 0.147753,
+        "startsTheta": 1.23805,
+        "loansDepth": 0.681174,
+        "loansTrough": 6.999336,
+        "loansBack": 11.999802
+      },
+      "status": 3,
+      "message": "`xtol` termination condition is satisfied.",
+      "nfev": 22
+    },
+    {
+      "start": {
+        "dsti0": 0.635644,
+        "dstiYears": 1.559392,
+        "dstiEnd": 0.398506,
+        "kappaP": 0.11644,
+        "kappaR": 0.109631,
+        "lambda": 0.761864,
+        "omega": 0.141827,
+        "eps": 0.676328,
+        "thetaL": 104.294212,
+        "priceDown": 0.378813,
+        "startsTheta": 2.67573,
+        "loansDepth": 0.652432,
+        "loansTrough": 3.088572,
+        "loansBack": 8.901231
+      },
+      "cost_start": 4.779843865857132,
+      "cost_end": 2.2388560526491808,
+      "theta_end": {
+        "dsti0": 0.393029,
+        "dstiYears": 10.0,
+        "dstiEnd": 0.25,
+        "kappaP": 0.131909,
+        "kappaR": 0.3,
+        "lambda": 0.0511,
+        "omega": 0.0,
+        "eps": 2.461101,
+        "thetaL": 11.372505,
+        "priceDown": 0.144995,
+        "startsTheta": 1.245569,
+        "loansDepth": 0.682987,
+        "loansTrough": 7.0,
+        "loansBack": 12.0
+      },
+      "status": 4,
+      "message": "Both `ftol` and `xtol` termination conditions are satisfied.",
+      "nfev": 46
+    },
+    {
+      "start": {
+        "dsti0": 0.577067,
+        "dstiYears": 3.385546,
+        "dstiEnd": 0.462474,
+        "kappaP": 0.162257,
+        "kappaR": 0.240916,
+        "lambda": 0.501518,
+        "omega": 0.761788,
+        "eps": 1.494152,
+        "thetaL": 154.292337,
+        "priceDown": 0.103763,
+        "startsTheta": 1.460597,
+        "loansDepth": 0.258531,
+        "loansTrough": 5.169875,
+        "loansBack": 6.656734
+      },
+      "cost_start": 3.482870524816387,
+      "cost_end": 2.2278762917582453,
+      "theta_end": {
+        "dsti0": 0.7,
+        "dstiYears": 10.0,
+        "dstiEnd": 0.250001,
+        "kappaP": 0.143714,
+        "kappaR": 0.240412,
+        "lambda": 0.9,
+        "omega": 1e-05,
+        "eps": 2.331927,
+        "thetaL": 13.021323,
+        "priceDown": 0.137083,
+        "startsTheta": 1.252628,
+        "loansDepth": 0.707812,
+        "loansTrough": 6.999999,
+        "loansBack": 11.999997
+      },
+      "status": 3,
+      "message": "`xtol` termination condition is satisfied.",
+      "nfev": 24
+    },
+    {
+      "start": {
+        "dsti0": 0.622112,
+        "dstiYears": 7.298172,
+        "dstiEnd": 0.287441,
+        "kappaP": 0.031228,
+        "kappaR": 0.214981,
+        "lambda": 0.413721,
+        "omega": 0.463346,
+        "eps": 2.242025,
+        "thetaL": 115.848948,
+        "priceDown": 0.550921,
+        "startsTheta": 0.531381,
+        "loansDepth": 0.165894,
+        "loansTrough": 3.786098,
+        "loansBack": 10.696047
+      },
+      "cost_start": 4.183954808451176,
+      "cost_end": 2.2390426321094483,
+      "theta_end": {
+        "dsti0": 0.394286,
+        "dstiYears": 10.0,
+        "dstiEnd": 0.25,
+        "kappaP": 0.120575,
+        "kappaR": 0.289286,
+        "lambda": 0.9,
+        "omega": 0.001086,
+        "eps": 2.475109,
+        "thetaL": 11.738803,
+        "priceDown": 0.144588,
+        "startsTheta": 1.238146,
+        "loansDepth": 0.684207,
+        "loansTrough": 7.0,
+        "loansBack": 12.0
+      },
+      "status": 3,
+      "message": "`xtol` termination condition is satisfied.",
+      "nfev": 24
+    }
+  ],
+  "runs": 1096,
+  "seconds": 1179
+}

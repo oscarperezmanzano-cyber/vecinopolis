@@ -41,6 +41,8 @@ HIST_ASSUMPTIONS: dict[str, dict] = {
     "migration_splice": {"value": "EM to 2021, EMCR from 2022", "why": "The Estadistica de Migraciones (half-yearly, 2008-2022S1) was replaced by the EMCR (yearly, from 2021). Half-years are split evenly into quarters, years into four."},
     "persons_per_migrant_household": {"value": A("persons_per_migrant_household"), "why": "Same conversion of persons into households as the t0 pack."},
     "natural_growth": {"value": "EPA household growth less foreign migration", "why": "Households formed less dissolved, as a share of all households: change of the EPA count over the four quarters around each one (removes the seasonal pattern and half of the sampling noise) less the migration of the path. One national rate for every province. The EPA counts households that live on their own, so in the bust, when fewer young people left home, the growth of potential households is understated."},
+    "foreclosures_lag": {"value": 4, "why": "Quarters from the court filing to the home being empty. Spanish foreclosures took one to three years in the crisis; the shortest is used so that the path can start in 2008 with the filings of 2007."},
+    "foreclosures_home_share": {"value": "INE / CGPJ by year, 2014 before 2014", "why": "Court filings (CGPJ) count every mortgage foreclosure; the INE counts, from 2014, those started on the main home of a person (43 % that year). Years before 2014 take the share of 2014. How many end in repossession is not data: params.forcedShare."},
     "labour_share_of_cost": {"value": 0.4, "why": "Weight of labour in the residential construction cost index; the rest is materials. The ministry's own index (ICCE) could not be found on its CDN; 0.35-0.45 is the usual range for building work. B5 tests the sensitivity."},
     "materials_proxy": {"value": "IPRI intermediate goods", "why": "Industrial producer prices of intermediate goods (INE) stand in for building materials: they include cement, ceramics, steel and timber, but also chemicals and paper."},
     "labour_cost_smoothing": {"value": "centred 2x4 moving average", "why": "Labour cost per hour has a strong quarterly pattern (extra pay months); the moving average removes it. The two quarters at each end take the nearest average."},
@@ -248,6 +250,100 @@ def natural_growth(households: dict, intl: dict, qs: list) -> dict:
     return out
 
 
+COURT_MAX_UNPACKED = 60 * 1024 * 1024  # the real file unpacks to 12 MB
+COURT_MAX_FILINGS = 1e6  # per cell; the worst year of the whole country had 94,000
+
+
+def court_quarters(rows: list[list], geo: Geo) -> dict[str, dict[tuple[int, int], float]]:
+    """Foreclosures filed per province and quarter from the first block of the CGPJ sheet (names in the second column,
+    '07-T1' headers, a TOTAL row). The block must be complete and add up to its TOTAL row and to its 'Total 2008' columns, so
+    that a header shifted against the data is refused. Ceuta and Melilla have no row in the source: they get zero."""
+    head = next((i for i, r in enumerate(rows) if any(re.fullmatch(r"\d\d-T[1-4]", str(x).strip()) for x in r)), None)
+    if head is None:
+        raise BuildError("foreclosures: header with quarters not found")
+    cols: dict[int, tuple[int, int]] = {}
+    for j, x in enumerate(rows[head]):
+        if m := re.fullmatch(r"(\d\d)-T([1-4])", str(x).strip()):
+            cols[j] = (2000 + int(m[1]), int(m[2]))
+    if len(set(cols.values())) != len(cols):
+        raise BuildError("foreclosures: a quarter appears twice in the header")
+    years = {int(m[1]): j for j, x in enumerate(rows[head]) if (m := re.fullmatch(r"Total\s+(20\d\d)", str(x).strip()))}
+    by_year = {y: [q for q in cols.values() if q[0] == y] for y in {q[0] for q in cols.values()}}
+    if unchecked := [y for y, qs in by_year.items() if len(qs) == 4 and y not in years]:
+        raise BuildError(f"foreclosures: no yearly total for {sorted(unchecked)}")
+
+    def counts(row: list, name: str) -> dict[tuple[int, int], float]:
+        def number(j: int, what: str) -> float:
+            v = row[j] if j < len(row) else None
+            if isinstance(v, bool) or not isinstance(v, numbers.Real) or not 0 <= v <= COURT_MAX_FILINGS:  # NaN fails too
+                raise BuildError(f"foreclosures: {name} {what} is {str(v)[:40]!r}")
+            return float(v)
+
+        out = {q: number(j, qlabel(q)) for j, q in cols.items()}
+        for y, j in years.items():
+            if y in by_year and abs(sum(out[q] for q in by_year[y]) - number(j, f"total {y}")) > 0.5:
+                raise BuildError(f"foreclosures: the quarters of {y} do not add up to the yearly total in {name}")
+        return out
+
+    out: dict[str, dict[tuple[int, int], float]] = {}
+    for row in rows[head + 1:]:
+        name = row[1] if len(row) > 1 else None
+        if not isinstance(name, str):
+            raise BuildError("foreclosures: the table ends before its TOTAL row")
+        if name.strip().upper() == "TOTAL":
+            total = counts(row, "TOTAL")
+            break
+        code = geo.province(name)
+        if code is None or code in out:
+            raise BuildError(f"foreclosures: province {name!r} unknown or repeated")
+        out[code] = counts(row, name)
+    else:
+        raise BuildError("foreclosures: TOTAL row not found")
+    missing = {p.code for p in geo.provinces} - set(out)
+    if missing != {"51", "52"}:
+        raise BuildError(f"foreclosures: provinces missing: {sorted(missing)}")
+    for q, t in total.items():
+        if abs(sum(d[q] for d in out.values()) - t) > 0.5:
+            raise BuildError(f"foreclosures: {qlabel(q)} does not add up to its total")
+    return out | {c: dict.fromkeys(total, 0.0) for c in missing}
+
+
+def court_sheet(path: Path) -> list[list]:
+    import zipfile
+
+    import openpyxl
+    with zipfile.ZipFile(path) as z:
+        if (size := sum(i.file_size for i in z.infolist())) > COURT_MAX_UNPACKED:
+            raise BuildError(f"foreclosures: the spreadsheet would unpack to {size} bytes")
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    try:
+        names = [n for n in wb.sheetnames if n.strip() == "Ej.Hipot por provincias"]
+        if len(names) != 1:
+            raise BuildError("foreclosures: sheet 'Ej.Hipot por provincias' not found")
+        return [list(r) for r in wb[names[0]].iter_rows(max_row=200, max_col=300, values_only=True)]
+    finally:
+        wb.close()
+
+
+def forced_path(filings: dict[str, dict], home: dict, qs: list, lag: int) -> dict[str, dict]:
+    """Foreclosures on main homes per zone, `lag` quarters after the filing: filings times the share that the INE counts
+    on the main home of a person in the year of the filing (the first full year for the years before it)."""
+    filed = {(y, q): ((4 * y + q - 1 - lag) // 4, (q - 1 - lag) % 4 + 1) for y, q in qs}
+    total: dict[int, float] = {}
+    for d in filings.values():
+        need(d, sorted(set(filed.values())), "foreclosures")
+        for (y, _), v in d.items():
+            total[y] = total.get(y, 0.0) + v
+    full = [y for y in sorted({y for y, _ in home}) if all((y, k) in home for k in (1, 2, 3, 4))]
+    if not full:
+        raise BuildError("foreclosures: no full year of foreclosures on main homes")
+    share = {y: sum(home[(y, k)] for k in (1, 2, 3, 4)) / total[y] for y in full if total.get(y)}
+    need(share, sorted({max(y, full[0]) for y, _ in filed.values()}), "share of main homes")
+    if any(not 0 < v < 1 for v in share.values()):
+        raise BuildError("foreclosures: more on main homes than filed in court")
+    return {c: {q: d[f] * share[max(f[0], full[0])] for q, f in filed.items()} for c, d in filings.items()}
+
+
 def cost_index(labour: dict, materials: dict, w_labour: float, qs: list) -> dict:
     need(labour, qs, "labour cost")
     need(materials, qs, "materials prices")
@@ -255,7 +351,8 @@ def cost_index(labour: dict, materials: dict, w_labour: float, qs: list) -> dict
     return {q: w_labour * labour[q] / l0 + (1 - w_labour) * materials[q] / m0 for q in qs}
 
 
-def build_shocks(raw: Path = RAW) -> dict:
+def build_shocks(raw: Path = RAW, geo: Geo | None = None) -> dict:
+    geo = geo or Geo()
     qs = quarter_range(FIRST, LAST)
     i = mortgage_rate(raw, qs)
     years = mortgage_term(raw, qs)
@@ -278,15 +375,19 @@ def build_shocks(raw: Path = RAW) -> dict:
     count = {q: 1000 * v for q, v in epa.items()}  # published in thousands
     check_households(count)
     natural = natural_growth(count, {q: persons[q] / hh for q in qs}, qs)
+    home = values(one_series(_tempus(raw, "hist_foreclosures_home"), r"^Total Nacional\. N.mero\. Vivienda principal\."), "Q")
+    forced = forced_path(court_quarters(court_sheet(raw / "hist_foreclosures_court.xlsx"), geo), home, qs,
+                         HIST_ASSUMPTIONS["foreclosures_lag"]["value"])
     quarters = [{"i": round(i[q], 5), "gY": round(gY[q], 6), "intl": round(persons[q] / hh), "cc": round(cc[q], 5),
                   "natural": round(natural[q], 6),
-                  "years": round(years[q], 2)} for q in qs]
+                  "years": round(years[q], 2),
+                  "forced": [round(forced[p.code][q], 1) for p in geo.provinces]} for q in qs]
     return {
         "start": qlabel(FIRST),
         "quarters": quarters,
         "meta": {
             "end": qlabel(LAST),
-            "sources": "INE: Estadistica de Hipotecas (tables 24457, 24460; term 24458, 24461), ECV (49146), Estadistica de Migraciones (24403), EMCR (69764), ETCL (6062), IPRI (76655), EPA (65269).",
+            "sources": "INE: Estadistica de Hipotecas (tables 24457, 24460; term 24458, 24461), ECV (49146), Estadistica de Migraciones (24403), EMCR (69764), ETCL (6062), IPRI (76655), EPA (65269), EH (24468). CGPJ: Efecto de la crisis en los organos judiciales (foreclosures filed).",
             "income_last_published_year": inc_last,
             "migration_splice_check_2021": {"em": em_2021, "emcr": emcr.get(2021, math.nan)},
             "assumptions": HIST_ASSUMPTIONS,
@@ -560,6 +661,7 @@ def summary(shocks: dict, targets: dict) -> str:
         "  gY  " + yr("gY", lambda v: f"{100 * ((1 + v) ** 4 - 1):+.1f}%/y"),
         "  intl" + yr("intl", lambda v: f"{v:+,}"),
         "  cc  " + yr("cc", lambda v: f"{v:.3f}"),
+        "  forced " + yr("forced", lambda v: f"{sum(v):,.0f}"),
         f"  migration splice 2021: {shocks['meta']['migration_splice_check_2021']}",
     ]
     for name, df in targets.items():
@@ -593,6 +695,8 @@ def main() -> int:
     rows = [{"series": "shock_" + k, "zone": "es", "period": qlabel(qq), "value": s[k], "unit": u}
             for qq, s in zip(quarter_range(FIRST, LAST), shocks["quarters"])
             for k, u in (("i", "annual rate"), ("gY", "quarterly growth"), ("intl", "households per quarter"), ("cc", "index 2008Q1=1"), ("natural", "share of households per quarter"), ("years", "years"))]
+    rows += [{"series": "shock_forced", "zone": "es", "period": qlabel(qq), "value": sum(s["forced"]), "unit": "main homes per quarter"}
+             for qq, s in zip(quarter_range(FIRST, LAST), shocks["quarters"])]
     write_csv(pd.DataFrame(rows, columns=["series", "zone", "period", "value", "unit"]), TARGETS_OUT / "shocks.csv")
     LOG.info("wrote %s and %s", SHOCKS_OUT.relative_to(ROOT), TARGETS_OUT.relative_to(ROOT))
     return 0

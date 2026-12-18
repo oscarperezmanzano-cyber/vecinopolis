@@ -34,11 +34,14 @@ ROOT = Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "data" / "catalog" / "es.json"
 RAW = ROOT / "data" / "raw" / "es"
 
-# Official publishers only: INE (Tempus API and jaxi CSV exports) and the housing ministry CDNs (MIVAU).
-ALLOWED_HOSTS = frozenset({"servicios.ine.es", "www.ine.es", "cdn.mivau.gob.es", "cdn.transportes.gob.es"})
+# Official publishers only: INE (Tempus API and jaxi CSV exports), the housing ministry CDNs (MIVAU) and the
+# judiciary's council (CGPJ).
+ALLOWED_HOSTS = frozenset({"servicios.ine.es", "www.ine.es", "cdn.mivau.gob.es", "cdn.transportes.gob.es",
+                           "www.poderjudicial.es"})
 INE_TABLE_URL = "https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/{table}"
 MAX_BYTES = 60 * 1024 * 1024
 HARD_MAX_MB = 120
+MAX_UNPACKED = 600 * 1024 * 1024  # of a spreadsheet; the largest source (SERPAVI) unpacks to 332 MB
 FILE_FORMATS = ("csv", "xls", "xlsx")
 OLE_MAGIC = bytes.fromhex("D0CF11E0A1B11AE1")
 TIMEOUT_S = 60
@@ -166,10 +169,13 @@ def validate_file(data: bytes, fmt: str) -> int:
         try:
             with zipfile.ZipFile(io.BytesIO(data)) as z:  # reads the central directory only, no decompression
                 names = set(z.namelist())
+                unpacked = sum(i.file_size for i in z.infolist())  # zipfile never reads a part beyond its declared size
         except (zipfile.BadZipFile, ValueError, OSError) as e:
             raise FetchError(f"XLSX: not a ZIP archive: {e}") from e
         if not {"[Content_Types].xml", "xl/workbook.xml"} <= names:
             raise FetchError("XLSX: ZIP without a workbook part")
+        if unpacked > MAX_UNPACKED:
+            raise FetchError(f"XLSX: would unpack to {unpacked} bytes")
         return 0
     raise FetchError(f"unsupported format {fmt!r}")
 
