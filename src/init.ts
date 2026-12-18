@@ -80,6 +80,9 @@ export function validatePack(pack: Pack): string[] {
   if (pack.dist.length !== pack.zones.length) err.push('dist must be zones x zones');
   const r = pack.params.rhoYS;
   if (!(typeof r === 'number' && r >= 0 && r <= 0.95)) err.push(`params.rhoYS ${r} outside [0, 0.95]`);
+  const { priceDown, startsTheta } = pack.params;
+  if (!(priceDown >= 0 && priceDown <= 1)) err.push(`params.priceDown ${priceDown} outside [0, 1]`);
+  if (!(startsTheta >= 0 && startsTheta <= 3)) err.push(`params.startsTheta ${startsTheta} outside [0, 3]`);
   return err;
 }
 

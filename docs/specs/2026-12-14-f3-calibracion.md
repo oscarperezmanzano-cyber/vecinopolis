@@ -115,10 +115,17 @@ El detalle está en el informe de revisión, §3.
 - **Hallazgo:** el modelo no genera la V del precio. El ajuste apaga la dinámica de precio (`kappaP`, `omega` en sus
   límites) y las iniciadas no caen lo bastante. Cuatro parámetros en sus límites: falta estructura.
 
-**B3c, siguiente: cambios de estructura, cada uno contrastado con el ajuste.**
-- Ajuste de precio asimétrico (más lento a la baja).
-- Iniciadas que respondan a las viviendas nuevas sin vender.
-- Si hace falta, racionamiento del crédito por cantidad en 2009–2013.
+**B3c, hecho (2026-12-18): cambios de estructura, cada uno contrastado con el ajuste.** Resultado en
+`docs/review/2026-12-18-estructura-b3c.md`.
+- **Hallazgo:** faltaban hogares. El modelo perdía 0,7 millones entre 2008 y 2017; la EPA cuenta 1,4 más. El crecimiento
+  de los hogares entra ahora como dato (`natural`), y sin eso ninguna pieza hacía la V.
+- Precio asimétrico (`priceDown`), iniciadas según la velocidad de venta (`startsTheta`) y crédito racionado (`loans`),
+  apagados por defecto. Con los tres, 7 de las 10 comprobaciones de §3 (la base, 3).
+- El racionamiento es provisional: dos de sus tres parámetros acaban en su límite.
+
+**B3d, siguiente: que el precio caiga antes y más** (hoy −16 % hasta 2013 y valle en 2021; el dato, −30 % y 2014).
+- Ventas forzosas: las ejecuciones hipotecarias añaden oferta en la crisis.
+- Expectativas en la demanda: quien prevé bajadas espera para comprar.
 
 
 - Parámetros libres: los del §6.6 sin dato (`κ`, `λ`, `ω`, `θL`, `βc`, `γ_k`, `μ_k`, `rhoYS`, escala del ahorro, `ε` por

@@ -12,6 +12,6 @@ export const DEFAULT_PARAMS: Params = {
   LTV: 0.8, mortgageYears: 25, dstiMax: 0.35, costMax: 0.65, incomeSd: 0.4, savingsSd: 1.1, rhoYS: 0,
   itp: 0.08, ibiRate: 0.006, maintRate: 0.008, socRentShare: 0.25, socApply: 0.05, socHomelessPriority: 0.2,
   alpha: 0.5, mu: { rent: 0.9, temp: 1, own: 0.6 }, forSaleShare: 0.5, homelessShare: 0.03, homelessExit: 0.2,
-  kappaR: 0.06, kappaT: 0.08, kappaP: 0.04, omega: 0.5, lambda: 0.3, maxStep: 0.06,
+  kappaR: 0.06, kappaT: 0.08, kappaP: 0.04, omega: 0.5, lambda: 0.3, maxStep: 0.06, priceDown: 1, startsTheta: 0,
   starts0: 0.0009, eps: 1, L: 10, Ls: 12, ruin: 0.002, socUnitCost: 160_000,
 };

@@ -76,6 +76,10 @@ export interface Params {
   alpha: number; mu: Record<Market, number>; forSaleShare: number; homelessShare: number;
   homelessExit: number;
   kappaR: number; kappaT: number; kappaP: number; omega: number; lambda: number; maxStep: number;
+  /** Share of each fall that reaches the price, 1 = symmetric (sellers resist losses: Genesove and Mayer 2001). */
+  priceDown: number;
+  /** Elasticity of starts to the speed of sales (buyers per dwelling for sale over t0), 0 = price only. */
+  startsTheta: number;
   /** Defaults for zones that do not carry their own supply (ZoneInit.starts0, ZoneInit.eps). */
   starts0: number; eps: number; L: number; Ls: number; ruin: number; socUnitCost: number;
 }
@@ -99,10 +103,15 @@ export interface Shock {
   str: number[]; // annual gross STR revenue per dwelling, per zone
   intl: number; // net international household arrivals per quarter (whole country); negative = net departures
   cc: number; // construction cost index (1 = base)
+  /** Net growth of households without foreign migration (formation less dissolution), per quarter, as a share of the
+   *  households that live on their own (what a household count measures); the growth adds potential households.
+   *  Left out, formation is params.formation. Formation cannot be negative: the most a zone loses is what dissolves. */
+  natural?: number;
   // Credit conditions of the quarter; each one left out takes the parameter (LTV, dstiMax, mortgageYears).
   dsti?: number; // most of income the instalment may take
   ltv?: number; // loan-to-value at origination
   years?: number; // mortgage term
+  loans?: number; // share of the households that meet the conditions and get the loan (default 1); cash buyers not told apart
 }
 
 export interface Pack {

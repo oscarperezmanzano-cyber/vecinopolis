@@ -1,0 +1,309 @@
+{
+  "variant": "asym",
+  "theta": {
+    "dsti0": 0.638638,
+    "dstiYears": 3.624453,
+    "dstiEnd": 0.25,
+    "kappaP": 0.037713,
+    "kappaR": 0.299162,
+    "lambda": 0.835268,
+    "omega": 0.0,
+    "eps": 3.0,
+    "thetaL": 200.0,
+    "priceDown": 0.14713
+  },
+  "free": [
+    {
+      "name": "dsti0",
+      "start": 0.55,
+      "lo": 0.35,
+      "hi": 0.7,
+      "why": "Payment cap in 2008Q1. 0.55 calibrates all 52 provinces (spec F3, B3a)."
+    },
+    {
+      "name": "dstiYears",
+      "start": 4.0,
+      "lo": 0.5,
+      "hi": 10.0,
+      "why": "Years for the cap to fall linearly to its later value. Bank of Spain Circular 5/2012 (responsible lending) is the usual marker of the change."
+    },
+    {
+      "name": "dstiEnd",
+      "start": 0.35,
+      "lo": 0.25,
+      "hi": 0.5,
+      "why": "Payment cap after the fall. 0.35 is the engine's default, which calibrates the 2024 pack."
+    },
+    {
+      "name": "kappaP",
+      "start": 0.04,
+      "lo": 0.005,
+      "hi": 0.2,
+      "why": "Response of prices to buyers' tightness, per quarter."
+    },
+    {
+      "name": "kappaR",
+      "start": 0.06,
+      "lo": 0.01,
+      "hi": 0.3,
+      "why": "Response of rents to tenants' tightness, per quarter."
+    },
+    {
+      "name": "lambda",
+      "start": 0.3,
+      "lo": 0.05,
+      "hi": 0.9,
+      "why": "Speed of adaptive price expectations."
+    },
+    {
+      "name": "omega",
+      "start": 0.5,
+      "lo": 0.0,
+      "hi": 1.0,
+      "why": "Weight of expected growth in the price step (momentum)."
+    },
+    {
+      "name": "eps",
+      "start": 1.0,
+      "lo": 0.3,
+      "hi": 3.0,
+      "why": "Supply elasticity, one value for Spain. Prior 0.3-3 (Saiz form, design spec 6.6)."
+    },
+    {
+      "name": "thetaL",
+      "start": 60.0,
+      "lo": 10.0,
+      "hi": 200.0,
+      "why": "Owners' sensitivity to the yield of each use of a dwelling."
+    },
+    {
+      "name": "priceDown",
+      "start": 0.6,
+      "lo": 0.0,
+      "hi": 1.0,
+      "why": "Share of each fall that reaches the price, 1 = symmetric. Sellers resist losses (Genesove and Mayer 2001)."
+    }
+  ],
+  "near_bound": [
+    "dstiEnd",
+    "kappaR",
+    "omega",
+    "eps",
+    "thetaL"
+  ],
+  "cost_fit": 3.477833498598543,
+  "stats_fit": {
+    "price": {
+      "n": 3675,
+      "sse_log": 142.46018554173986,
+      "rmse_log": 0.19688747125677752,
+      "mape": 0.18190813553334895,
+      "scale": 0.15928783597342708,
+      "weighted_sse": 1.527815592239517
+    },
+    "sales": {
+      "n": 3536,
+      "sse_log": 1025.8700953294297,
+      "rmse_log": 0.5386294025529259,
+      "mape": 0.6083689284507161,
+      "scale": 0.38863302561833546,
+      "weighted_sse": 1.9208820857789193
+    },
+    "rent": {
+      "n": 626,
+      "sse_log": 16.287761839096877,
+      "rmse_log": 0.16130340628872797,
+      "mape": 0.10910745046662369,
+      "scale": 0.10587829716977602,
+      "weighted_sse": 2.320989529520779
+    },
+    "completions": {
+      "n": 935,
+      "sse_log": 899.0834710183569,
+      "rmse_log": 0.980605221289196,
+      "mape": 1.6864549246984246,
+      "scale": 0.900441612877062,
+      "weighted_sse": 1.1859797896578703
+    }
+  },
+  "tolerance": {
+    "price_mape": {
+      "ok": false,
+      "model": 0.1312,
+      "limit": "<= 0.10"
+    },
+    "price_peak": {
+      "ok": true,
+      "model": "2008Q1",
+      "limit": "2008Q1 +- 4 quarters"
+    },
+    "price_trough": {
+      "ok": false,
+      "model": "2021Q4",
+      "limit": "2014Q3 +- 4 quarters"
+    },
+    "price_fall_2008_2013": {
+      "ok": false,
+      "model": -0.0962,
+      "limit": "-0.45 to -0.25"
+    },
+    "price_province_median": {
+      "ok": false,
+      "model": 0.1702,
+      "limit": "<= 0.15"
+    },
+    "price_province_worst": {
+      "ok": false,
+      "model": 0.3445,
+      "limit": "<= 0.30"
+    },
+    "rent_mape": {
+      "ok": false,
+      "model": 0.1197,
+      "limit": "<= 0.10"
+    },
+    "rent_province_median": {
+      "ok": true,
+      "model": 0.1026,
+      "limit": "<= 0.15"
+    },
+    "sales_mape": {
+      "ok": false,
+      "model": 0.2514,
+      "limit": "<= 0.25"
+    },
+    "sales_cycle": {
+      "ok": true,
+      "model": "-0.57 to 2013, +2.89 after",
+      "limit": "-0.43, +1.28: same signs"
+    }
+  },
+  "starts": [
+    {
+      "start": {
+        "dsti0": 0.55,
+        "dstiYears": 4.0,
+        "dstiEnd": 0.35,
+        "kappaP": 0.04,
+        "kappaR": 0.06,
+        "lambda": 0.3,
+        "omega": 0.5,
+        "eps": 1.0,
+        "thetaL": 60.0,
+        "priceDown": 0.6
+      },
+      "cost_start": 6.518832573134852,
+      "cost_end": 3.478239751350138,
+      "theta_end": {
+        "dsti0": 0.619448,
+        "dstiYears": 3.681687,
+        "dstiEnd": 0.25,
+        "kappaP": 0.03915,
+        "kappaR": 0.298711,
+        "lambda": 0.780353,
+        "omega": 9.5e-05,
+        "eps": 3.0,
+        "thetaL": 200.0,
+        "priceDown": 0.141994
+      },
+      "status": 3,
+      "message": "`xtol` termination condition is satisfied.",
+      "nfev": 19
+    },
+    {
+      "start": {
+        "dsti0": 0.635644,
+        "dstiYears": 6.663235,
+        "dstiEnd": 0.444366,
+        "kappaP": 0.026745,
+        "kappaR": 0.098085,
+        "lambda": 0.658258,
+        "omega": 0.594023,
+        "eps": 2.594715,
+        "thetaL": 38.455155,
+        "priceDown": 0.571486
+      },
+      "cost_start": 4.740570219744804,
+      "cost_end": 3.4794603392266423,
+      "theta_end": {
+        "dsti0": 0.698536,
+        "dstiYears": 3.342274,
+        "dstiEnd": 0.25,
+        "kappaP": 0.038252,
+        "kappaR": 0.295468,
+        "lambda": 0.871998,
+        "omega": 0.000552,
+        "eps": 3.0,
+        "thetaL": 199.999981,
+        "priceDown": 0.14852
+      },
+      "status": 3,
+      "message": "`xtol` termination condition is satisfied.",
+      "nfev": 24
+    },
+    {
+      "start": {
+        "dsti0": 0.597391,
+        "dstiYears": 8.456126,
+        "dstiEnd": 0.382799,
+        "kappaP": 0.088442,
+        "kappaR": 0.05113,
+        "lambda": 0.69752,
+        "omega": 0.463346,
+        "eps": 0.676328,
+        "thetaL": 94.032921,
+        "priceDown": 0.719269
+      },
+      "cost_start": 7.649404008084896,
+      "cost_end": 3.478268905072828,
+      "theta_end": {
+        "dsti0": 0.628165,
+        "dstiYears": 3.623861,
+        "dstiEnd": 0.25,
+        "kappaP": 0.037708,
+        "kappaR": 0.299162,
+        "lambda": 0.835221,
+        "omega": 0.0,
+        "eps": 3.0,
+        "thetaL": 200.0,
+        "priceDown": 0.147172
+      },
+      "status": 3,
+      "message": "`xtol` termination condition is satisfied.",
+      "nfev": 26
+    },
+    {
+      "start": {
+        "dsti0": 0.386317,
+        "dstiYears": 5.733751,
+        "dstiEnd": 0.472977,
+        "kappaP": 0.099939,
+        "kappaR": 0.061367,
+        "lambda": 0.633755,
+        "omega": 0.272138,
+        "eps": 0.771489,
+        "thetaL": 85.665964,
+        "priceDown": 0.718442
+      },
+      "cost_start": 7.104870677228565,
+      "cost_end": 3.479645322774301,
+      "theta_end": {
+        "dsti0": 0.634907,
+        "dstiYears": 3.60094,
+        "dstiEnd": 0.25,
+        "kappaP": 0.034854,
+        "kappaR": 0.281009,
+        "lambda": 0.819856,
+        "omega": 0.0,
+        "eps": 3.0,
+        "thetaL": 200.0,
+        "priceDown": 0.155305
+      },
+      "status": 3,
+      "message": "`xtol` termination condition is satisfied.",
+      "nfev": 23
+    }
+  ],
+  "runs": 612,
+  "seconds": 457
+}

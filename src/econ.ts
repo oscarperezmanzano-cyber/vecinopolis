@@ -63,7 +63,7 @@ export function tenureOptions(z: ZoneState, zi: number, c: number, p: Params, po
   const down = (1 - ltv) * z.P * (1 + p.itp);
   const instalment = annuity(ltv * z.P, sh.i, sh.years ?? p.mortgageYears);
   cost[T.own] = instalment + ((p.ibiRate + p.maintRate) * z.P) / 12;
-  const ownShare = ableToBuy(down, z.S[c] ?? 0, instalment / (sh.dsti ?? p.dstiMax), Y, p);
+  const ownShare = (sh.loans ?? 1) * ableToBuy(down, z.S[c] ?? 0, instalment / (sh.dsti ?? p.dstiMax), Y, p);
   u[T.own] = ownShare > 0 ? util(T.own, cost[T.own]! / Y) : -Infinity;
 
   const posted = postedRent(z, pol.rentCap[zi] ?? null);

@@ -1,0 +1,7 @@
+variant,parameters,cost,rmse_price,rmse_sales,rmse_rent,rmse_completions,checks_passed,checks,near_bound
+base,9,3.517,0.1983,0.5365,0.1638,0.9797,3,10,dstiEnd kappaP omega eps thetaL
+asym,10,3.4778,0.1969,0.5386,0.1613,0.9806,3,10,dstiEnd kappaR omega eps thetaL
+starts,10,2.7072,0.186,0.5727,0.1218,0.6718,4,10,dstiEnd lambda omega eps thetaL
+loans,12,3.3211,0.1922,0.507,0.162,0.9629,3,10,dstiEnd kappaP kappaR lambda omega eps thetaL
+asym-starts,11,2.6399,0.1814,0.5661,0.1211,0.6696,5,10,dstiEnd lambda omega eps thetaL
+all,14,2.228,0.1663,0.5273,0.109,0.6149,7,10,dsti0 dstiYears dstiEnd lambda omega loansTrough loansBack

@@ -44,8 +44,8 @@ describe('parseShocks', () => {
   });
 
   it('reads credit conditions per quarter and leaves them out when not given', () => {
-    const sh = parseShocks({ quarters: [{ dsti: 0.45, ltv: 0.9, years: 27 }, {}] }, lab);
-    expect(sh.path[0]).toMatchObject({ dsti: 0.45, ltv: 0.9, years: 27 });
+    const sh = parseShocks({ quarters: [{ dsti: 0.45, ltv: 0.9, years: 27, loans: 0.7, natural: -0.002 }, {}] }, lab);
+    expect(sh.path[0]).toMatchObject({ dsti: 0.45, ltv: 0.9, years: 27, loans: 0.7, natural: -0.002 });
     expect('dsti' in sh.path[1]!).toBe(false);
   });
 
@@ -53,6 +53,10 @@ describe('parseShocks', () => {
     [{ quarters: [{ dsti: 0 }] }, 'quarters[0].dsti'],
     [{ quarters: [{ dsti: 1.5 }] }, 'quarters[0].dsti'],
     [{ quarters: [{ ltv: 1.2 }] }, 'quarters[0].ltv'],
+    [{ quarters: [{ natural: 0.06 }] }, 'quarters[0].natural'],
+    [{ quarters: [{ natural: -0.06 }] }, 'quarters[0].natural'],
+    [{ quarters: [{ loans: -0.1 }] }, 'quarters[0].loans'],
+    [{ quarters: [{ loans: 1.1 }] }, 'quarters[0].loans'],
     [{ quarters: [{ years: 0 }] }, 'quarters[0].years'],
     [{ quarters: [{ years: 60 }] }, 'quarters[0].years'],
     [{ quarters: [] }, 'quarters'],

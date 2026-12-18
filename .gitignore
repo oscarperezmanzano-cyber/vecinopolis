@@ -3,5 +3,8 @@ web/dist/
 *.log
 scratch/
 data/raw/
+# One file per fitted variant, rebuilt by scripts/fit_es.py --apply; the repository keeps the series of the best one, data/fit/es/model_fit.csv.
+data/fit/es/*/evals.jsonl
+data/fit/es/*/model_fit.csv
 __pycache__/
 .venv/

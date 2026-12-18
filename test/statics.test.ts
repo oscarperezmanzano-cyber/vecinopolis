@@ -88,4 +88,44 @@ describe('comparative statics (Capital, 5 years)', () => {
     expect(owners({ years: 35 })).toBeGreaterThan(base);
     expect(owners({ ltv: 0.95, dsti: 0.6 })).not.toBe(base);
   });
+
+  // Structure added for the 2008-2025 backtest (spec F3, B3c). Every piece is off by default.
+  const bust = (params: Partial<typeof lab.params>, sh: Partial<Shock> = { i: lab.baseShock.i + 0.03 }) =>
+    simulate({ ...lab, params: { ...lab.params, ...params } }, { quarters: 12, shocks: () => ({ ...lab.baseShock, ...sh }) }).series;
+
+  it('sellers who resist losses slow the fall of prices, not their rise', () => {
+    const price = (s: ReturnType<typeof bust>) => s.at(-1)!.zones[0]!.price;
+    const p0 = bust({})[0]!.zones[0]!.price;
+    expect(price(bust({}))).toBeLessThan(0.95 * p0); // the bust bites
+    expect(price(bust({ priceDown: 0.3 }))).toBeGreaterThan(price(bust({})));
+    const boom = { i: lab.baseShock.i - 0.02 };
+    // Until the first fall the two runs are the same: rises are not slowed.
+    expect(bust({ priceDown: 0.3 }, boom)[4]!.zones[0]!.price).toBeCloseTo(bust({}, boom)[4]!.zones[0]!.price, 6);
+  });
+
+  it('slow sales cut starts beyond the price effect', () => {
+    const L = lab.params.L;
+    const done = (params: Partial<typeof lab.params>) =>
+      simulate({ ...lab, params: { ...lab.params, ...params } }, { quarters: L + 8, shocks: () => ({ ...lab.baseShock, i: lab.baseShock.i + 0.03 }) })
+        .series.slice(L + 1).reduce((a, s) => a + s.zones[0]!.completions, 0);
+    expect(done({ startsTheta: 1 })).toBeLessThan(0.9 * done({}));
+  });
+
+  it('rationed loans cut sales and prices', () => {
+    const flat = bust({}, {}), dry = bust({}, { loans: 0.5 });
+    const sales = (s: ReturnType<typeof bust>) => s.slice(1).reduce((a, x) => a + x.zones[0]!.transactions, 0);
+    expect(sales(dry)).toBeLessThan(0.9 * sales(flat));
+    expect(dry.at(-1)!.zones[0]!.price).toBeLessThan(flat.at(-1)!.zones[0]!.price);
+    expect(bust({}, { loans: 1 }).at(-1)).toEqual(flat.at(-1));
+  });
+
+  it('a quarter can carry the natural growth of households, net of dissolution', () => {
+    const run = (sh: Partial<Shock>) =>
+      simulate(lab, { quarters: 8, shocks: () => ({ ...lab.baseShock, intl: 0, ...sh }) });
+    const last = (r: ReturnType<typeof run>) => r.final.zones.reduce((a, z) => a + z.homeless + z.H.flat().reduce((s, x) => s + x, 0), 0);
+    const none = last(run({ natural: 0 })), some = last(run({ natural: 0.005 }));
+    expect(some / none).toBeGreaterThan(1.02);
+    expect(some / none).toBeLessThan(1.005 ** 8);
+    expect(last(run({ natural: -0.005 }))).toBeLessThan(none);
+  });
 });
