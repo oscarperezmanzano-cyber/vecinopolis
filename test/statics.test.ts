@@ -128,4 +128,41 @@ describe('comparative statics (Capital, 5 years)', () => {
     expect(some / none).toBeLessThan(1.005 ** 8);
     expect(last(run({ natural: -0.005 }))).toBeLessThan(none);
   });
+
+  it('buyers who expect falls wait, and buyers who expect rises hurry', () => {
+    const boom = { i: lab.baseShock.i - 0.02 };
+    const price = (s: ReturnType<typeof bust>) => s.at(-1)!.zones[0]!.price;
+    const sales = (s: ReturnType<typeof bust>) => s.slice(1).reduce((a, x) => a + x.zones[0]!.transactions, 0);
+    expect(price(bust({ expGain: 0.5 }))).toBeLessThan(0.99 * price(bust({})));
+    expect(sales(bust({ expGain: 0.5 }))).toBeLessThan(sales(bust({})));
+    expect(price(bust({ expGain: 0.5 }, boom))).toBeGreaterThan(1.01 * price(bust({}, boom)));
+  });
+
+  it('repossessed homes add supply and push prices down', () => {
+    const forced = lab.zones.map((z) => 0.002 * z.D.ownocc);
+    const none = bust({}, {}), off = bust({}, { forced }), on = bust({ forcedShare: 1 }, { forced });
+    expect(off.at(-1)).toEqual(none.at(-1)); // forcedShare 0: the data alone do nothing
+    expect(on.at(-1)!.zones[0]!.price).toBeLessThan(0.995 * none.at(-1)!.zones[0]!.price);
+    expect(on[4]!.zones[0]!.stockOwn).toBeLessThan(none[4]!.zones[0]!.stockOwn);
+  });
+
+  it('the price closes its gap to what income and the mortgage rate support', () => {
+    // Tightness and momentum off, so only the anchor moves the price.
+    const alone = { kappaP: 0, omega: 0, anchor: 0.1, anchorStock: 0 };
+    const logs = (over: object, shock: object) => {
+      const r = bust({ ...alone, ...over }, { gY: 0, i: lab.baseShock.i, ...shock });
+      return r.map((s) => Math.log(s.zones[0]!.price / r[0]!.zones[0]!.price));
+    };
+    const fall = logs({ overvalued: 0.3 }, {});
+    expect(fall[1]).toBeCloseTo(-0.03, 3);
+    expect(fall[2]).toBeCloseTo(-0.057, 3);
+    expect(logs({}, {}).at(-1)).toBeCloseTo(0, 6);
+    expect(logs({}, { i: lab.baseShock.i + 0.02 })[1]).toBeCloseTo(-0.1 * 4.5 * 0.02, 3);
+    // More building means more dwellings per household, and a lower level, only through anchorStock.
+    const built = (anchorStock: number, startsMultiplier: number) =>
+      simulate({ ...lab, params: { ...lab.params, ...alone, anchorStock } }, { quarters: 40, policy: { startsMultiplier }, shocks: () => lab.baseShock }).series.at(-1)!.zones[0]!.price;
+    expect(built(0, 4)).toBeCloseTo(built(0, 1), 6);
+    expect(built(2, 4)).toBeLessThan(0.98 * built(2, 1));
+    expect(logs({}, { gY: 0.01 })[2]).toBeCloseTo(0.1 * Math.log(1.01), 3); // the income of the quarter before
+  });
 });

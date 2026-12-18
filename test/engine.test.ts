@@ -32,10 +32,10 @@ describe('engine invariants', () => {
         fc.double({ min: 0, max: 0.08, noNaN: true }),
         fc.integer({ min: -15_000, max: 15_000 }), // net emigration too (Spain 2010-2015)
         fc.double({ min: 0.7, max: 1.5, noNaN: true }),
-        fc.record({ loans: fc.double({ min: 0, max: 1, noNaN: true }), priceDown: fc.double({ min: 0, max: 1, noNaN: true }), startsTheta: fc.double({ min: 0, max: 3, noNaN: true }) }),
-        (policy, gY, i, intl, cc, { loans, priceDown, startsTheta }) => {
-          const pack = { ...lab, params: { ...lab.params, priceDown, startsTheta } };
-          const res = simulate(pack, { quarters: 24, policy, shocks: (_t, b) => ({ ...b, gY, i, intl, cc, loans }) });
+        fc.record({ loans: fc.double({ min: 0, max: 1, noNaN: true }), priceDown: fc.double({ min: 0, max: 1, noNaN: true }), startsTheta: fc.double({ min: 0, max: 3, noNaN: true }), expGain: fc.double({ min: 0, max: 1, noNaN: true }), forcedShare: fc.double({ min: 0, max: 1, noNaN: true }), anchor: fc.double({ min: 0, max: 0.5, noNaN: true }), overvalued: fc.double({ min: 0, max: 1, noNaN: true }), homes: fc.double({ min: 0, max: 1e6, noNaN: true }) }),
+        (policy, gY, i, intl, cc, { loans, priceDown, startsTheta, expGain, forcedShare, anchor, overvalued, homes }) => {
+          const pack = { ...lab, params: { ...lab.params, priceDown, startsTheta, expGain, forcedShare, anchor, overvalued } };
+          const res = simulate(pack, { quarters: 24, policy, shocks: (_t, b) => ({ ...b, gY, i, intl, cc, loans, forced: lab.zones.map(() => homes) }) });
           return res.violations.length === 0;
         },
       ),
@@ -61,6 +61,8 @@ describe('engine invariants', () => {
     const withParams = (o: Partial<typeof lab.params>) => validatePack({ ...lab, params: { ...lab.params, ...o } }).join();
     expect(withParams({ priceDown: 0, startsTheta: 3 })).toBe('');
     for (const bad of [{ priceDown: -0.1 }, { priceDown: 1.1 }]) expect(withParams(bad)).toMatch(/priceDown/);
+    for (const k of ['anchor', 'overvalued', 'anchorRate', 'anchorStock']) for (const v of [-0.1, 21]) expect(withParams({ [k]: v })).toMatch(new RegExp(k));
+    for (const k of ['expGain', 'forcedShare']) for (const v of [-0.1, 1.1]) expect(withParams({ [k]: v })).toMatch(new RegExp(k));
     for (const bad of [{ startsTheta: -1 }, { startsTheta: 3.1 }]) expect(withParams(bad)).toMatch(/startsTheta/);
   });
 
@@ -73,6 +75,19 @@ describe('engine invariants', () => {
     };
     expect(started(2, 1e-4) / started(0, 1e-4)).toBeCloseTo(9, 6); // speed capped at 3
     expect(started(1, 1e6) / started(0, 1e6)).toBeCloseTo(0.01, 8); // and floored at 0.01
+  });
+
+  it('a repossession moves the household in with others and its home to the empty stock, under 65 only', () => {
+    const pol = basePolicy(lab);
+    const w = initWorld(lab, pol);
+    const run = (forcedShare: number) =>
+      step(w, { ...lab, params: { ...lab.params, forcedShare, sigma: 0, reallocShare: 0 } }, pol, { ...lab.baseShock, forced: lab.zones.map(() => 1000) }, { dryRun: true }).state.zones[0]!;
+    const owners = (z: ReturnType<typeof run>, senior: boolean) =>
+      z.H.reduce((a, h, c) => a + (Math.floor(c % 4) === 3 === senior ? h[0]! : 0), 0);
+    const none = run(0), half = run(0.5);
+    expect(half.D.ownocc).toBeLessThan(none.D.ownocc - 400);
+    const seniorShare = Math.abs(owners(half, true) - owners(none, true));
+    expect(seniorShare).toBeLessThan(25); // seniors move only through the market, which is a little looser
   });
 
   it('natural growth is a share of the households that live on their own, and formation is never negative', () => {

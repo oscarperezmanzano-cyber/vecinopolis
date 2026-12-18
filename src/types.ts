@@ -42,6 +42,9 @@ export interface ZoneCalib {
   ascZone: number; // migration attractiveness constant
   thetaStar: Record<Market, number>; // baseline tightness per market
   Pref: number;
+  Yref: number; // income of the first cohort at t0 (the income of every cohort grows alike)
+  iref: number; // mortgage rate at t0
+  homesRef: number; // dwellings per household, formed or not, at t0
 }
 
 export type LandlordUse = 'rent' | 'temp' | 'str' | 'vacant';
@@ -80,6 +83,21 @@ export interface Params {
   priceDown: number;
   /** Elasticity of starts to the speed of sales (buyers per dwelling for sale over t0), 0 = price only. */
   startsTheta: number;
+  /** Weight of the expected price change in the monthly cost of owning that buyers compare, 0 = ignored, 1 = in full. */
+  expGain: number;
+  /** Share of the foreclosures of the path (Shock.forced) that end with the household out and the home for sale. */
+  forcedShare: number;
+  /** Share of the gap between the price and the level that income and the mortgage rate support that closes each
+   *  quarter, 0 = no anchor. For Spain 1978-2002 the gap closed by 19 % to 49 % a year (Martinez Pages and Maza 2003,
+   *  Banco de Espana WP 0307, table 3). */
+  anchor: number;
+  /** How far the price of t0 stands above that level, as a log gap. */
+  overvalued: number;
+  /** Fall of the supported level, in logs, per unit of the annual mortgage rate (same paper: 4.5). Income: elasticity 1. */
+  anchorRate: number;
+  /** Fall of the supported level, in logs, per log point of dwellings per household over t0. DiPasquale and Wheaton
+   *  (1996, eq. 10.4 with the values of their example) give 2.3; annual data for Spain do not identify it. */
+  anchorStock: number;
   /** Defaults for zones that do not carry their own supply (ZoneInit.starts0, ZoneInit.eps). */
   starts0: number; eps: number; L: number; Ls: number; ruin: number; socUnitCost: number;
 }
@@ -107,6 +125,7 @@ export interface Shock {
    *  households that live on their own (what a household count measures); the growth adds potential households.
    *  Left out, formation is params.formation. Formation cannot be negative: the most a zone loses is what dissolves. */
   natural?: number;
+  forced?: number[]; // foreclosures on main homes that come to an end this quarter, per zone (default none)
   // Credit conditions of the quarter; each one left out takes the parameter (LTV, dstiMax, mortgageYears).
   dsti?: number; // most of income the instalment may take
   ltv?: number; // loan-to-value at origination

@@ -122,6 +122,36 @@ class Shocks(unittest.TestCase):
         with self.assertRaises(b.BuildError):
             h.natural_growth(hh, {q: 0.0 for q in qs}, qs)
 
+    def court_rows(self) -> list[list]:
+        geo = b.Geo()
+        names = [p for p in geo.provinces if p.code not in ("51", "52")]
+        rows = [[None, None, "07-T1", "07-T2", "Evolución 07-T2", "Total \n2007"]]
+        rows += [[None, p.name.upper(), 10, 20, 0.5, 30] for p in names]
+        return [[None] * 6, *rows, [None, "TOTAL", 500, 1000, 1.0, 1500], [None] * 6, [None, names[0].name.upper(), 0.3, 0.1, 0, 0]]
+
+    def test_court_table_gives_every_province_and_quarter(self):
+        out = h.court_quarters(self.court_rows(), b.Geo())
+        self.assertEqual(len(out), 52)
+        self.assertEqual(out["28"], {(2007, 1): 10.0, (2007, 2): 20.0})
+        self.assertEqual(out["51"], {(2007, 1): 0.0, (2007, 2): 0.0})  # Ceuta reports with Cadiz
+
+    def test_court_table_refuses_what_does_not_add_up(self):
+        for i, j, v in ((-4, 2, 501), (5, 2, None), (5, 2, "n.d."), (5, 2, -10), (5, 1, "ATLANTIS"), (1, 3, "07-T1")):
+            rows = self.court_rows()
+            rows[i if i > 0 else len(rows) - 4 + 1][j] = v
+            with self.assertRaises(b.BuildError, msg=(i, j, v)):
+                h.court_quarters(rows, b.Geo())
+
+    def test_forced_path_lags_the_filings_and_takes_the_share_of_homes(self):
+        filings = {"28": {q: 100.0 for q in h.quarter_range((2007, 1), (2015, 4))}}
+        home = {q: 40.0 if q[0] == 2014 else 20.0 for q in h.quarter_range((2014, 1), (2015, 4))}
+        qs = h.quarter_range((2008, 1), (2016, 4))
+        out = h.forced_path(filings, home, qs, 4)["28"]
+        self.assertEqual(out[(2008, 1)], 40.0)  # filed in 2007Q1; before 2014 the share of 2014
+        self.assertEqual((out[(2015, 4)], out[(2016, 1)]), (40.0, 20.0))
+        with self.assertRaises(b.BuildError):
+            h.forced_path(filings, home, h.quarter_range((2007, 4), (2008, 4)), 4)
+
     def test_household_counts_must_be_plausible(self):
         qs = h.quarter_range((2007, 3), (2009, 2))
         good = {q: 17.0e6 + 5e4 * k for k, q in enumerate(qs)}
@@ -235,6 +265,14 @@ class FullHistory(unittest.TestCase):
         self.assertGreater(q[-1]["cc"], 1.2)
         self.assertEqual(q[0]["years"], 27)  # INE 24461: mean term of 2008
         self.assertTrue(all(20 <= s["years"] <= 30 for s in q))
+
+    def test_forced_path_covers_the_pack_in_its_order(self):
+        q = self.shocks["quarters"]
+        codes = [z["code"] for z in b.build_pack(inputs=h.load_inputs_2008(shocks=self.shocks))["zones"]]
+        self.assertTrue(all(len(s["forced"]) == len(codes) for s in q))
+        self.assertAlmostEqual(sum(sum(s["forced"]) for s in q[4:8]), 0.432 * 58686, delta=300)  # filed in 2008
+        madrid = codes.index("28")
+        self.assertAlmostEqual(q[4]["forced"][madrid], 0.432 * 1247, delta=2)
 
     def test_household_growth_of_the_path_matches_the_epa(self):
         hh = 17.0e6

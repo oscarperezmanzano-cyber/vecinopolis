@@ -34,8 +34,10 @@ ROOT = Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "data" / "catalog" / "es.json"
 RAW = ROOT / "data" / "raw" / "es"
 
-# Official publishers only: INE (Tempus API and jaxi CSV exports) and the housing ministry CDNs (MIVAU).
-ALLOWED_HOSTS = frozenset({"servicios.ine.es", "www.ine.es", "cdn.mivau.gob.es", "cdn.transportes.gob.es"})
+# Official publishers only: INE (Tempus API and jaxi CSV exports), the housing ministry CDNs (MIVAU) and the
+# judiciary's council (CGPJ).
+ALLOWED_HOSTS = frozenset({"servicios.ine.es", "www.ine.es", "cdn.mivau.gob.es", "cdn.transportes.gob.es",
+                           "www.poderjudicial.es"})
 INE_TABLE_URL = "https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/{table}"
 MAX_BYTES = 60 * 1024 * 1024
 HARD_MAX_MB = 120

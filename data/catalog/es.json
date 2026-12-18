@@ -221,6 +221,23 @@
       "use": "History (F3 B3c): number of households of Spain, quarterly since 2002: growth of households without foreign migration, shock natural."
     },
     {
+      "key": "hist_foreclosures_court",
+      "publisher": "CGPJ",
+      "operation": "Efecto de la crisis en los órganos judiciales, series por provincias",
+      "kind": "file",
+      "format": "xlsx",
+      "url": "https://www.poderjudicial.es/stfls/ESTADISTICA/FICHEROS/Crisis/Series%20-%20Efecto%20de%20la%20crisis%20en%20los%20organos%20judiciales%20por%20provincias%203T-2026.xlsx",
+      "use": "History (F3 B3d): mortgage foreclosures filed in court by province, quarterly since 2007: shock forced. The file name carries the quarter and changes with each release."
+    },
+    {
+      "key": "hist_foreclosures_home",
+      "publisher": "INE",
+      "operation": "Estadística sobre Ejecuciones Hipotecarias (EH)",
+      "table": 24468,
+      "nult": 80,
+      "use": "History (F3 B3d): foreclosures started on the main home of a person, quarterly since 2014: share of the court filings that reach a household."
+    },
+    {
       "key": "hist_mortgage_term",
       "publisher": "INE",
       "operation": "Estadística de Hipotecas (H)",

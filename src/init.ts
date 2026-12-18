@@ -56,6 +56,9 @@ function buildZone(zi: ZoneInit, pack: Pack): ZoneState {
       ascZone: 0,
       thetaStar: { rent: 1, temp: 1, own: 1 },
       Pref: zi.P,
+      Yref: Y[0]!,
+      iref: pack.baseShock.i,
+      homesRef: stock / sum(totals),
     },
   };
 }
@@ -83,6 +86,14 @@ export function validatePack(pack: Pack): string[] {
   const { priceDown, startsTheta } = pack.params;
   if (!(priceDown >= 0 && priceDown <= 1)) err.push(`params.priceDown ${priceDown} outside [0, 1]`);
   if (!(startsTheta >= 0 && startsTheta <= 3)) err.push(`params.startsTheta ${startsTheta} outside [0, 3]`);
+  for (const k of ['expGain', 'forcedShare', 'anchor', 'overvalued'] as const) {
+    const v = pack.params[k];
+    if (!(v >= 0 && v <= 1)) err.push(`params.${k} ${v} outside [0, 1]`);
+  }
+  for (const k of ['anchorRate', 'anchorStock'] as const) {
+    const v = pack.params[k];
+    if (!(v >= 0 && v <= 20)) err.push(`params.${k} ${v} outside [0, 20]`);
+  }
   return err;
 }
 

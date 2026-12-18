@@ -85,6 +85,7 @@ function shock(v: unknown, where: string, n: number): Shock {
   const s = obj(v, where);
   // Plausibility bounds: an annual rate above 100 % or income moving by half in a quarter is a unit error.
   const out: Shock = { gY: num(s.gY, `${where}.gY`, -0.5, 0.5), i: num(s.i, `${where}.i`, 0, 1), str: nums(s.str, `${where}.str`, n, 0), intl: num(s.intl, `${where}.intl`), cc: num(s.cc, `${where}.cc`, 0) };
+  if (s.forced !== undefined) out.forced = nums(s.forced, `${where}.forced`, n, 0);
   // Optional demography and credit conditions; a payment cap or loan-to-value of zero would make buying impossible by a unit error.
   for (const [k, lo, hi] of [['natural', -0.05, 0.05], ['dsti', 0.01, 1], ['ltv', 0.01, 1], ['years', 1, 50], ['loans', 0, 1]] as const) {
     if (s[k] !== undefined) out[k] = num(s[k], `${where}.${k}`, lo, hi);
@@ -94,7 +95,7 @@ function shock(v: unknown, where: string, n: number): Shock {
 
 export interface ShockPath { start?: string; path: Shock[] }
 
-const SHOCK_KEYS = ['gY', 'i', 'str', 'intl', 'cc', 'natural', 'dsti', 'ltv', 'years', 'loans'];
+const SHOCK_KEYS = ['gY', 'i', 'str', 'intl', 'cc', 'natural', 'forced', 'dsti', 'ltv', 'years', 'loans'];
 
 /**
  * A quarterly shock path: `{start?: "2008Q1", quarters: [{gY?, i?, intl?, cc?, str?}, ...]}`. Quarter t drives step t.

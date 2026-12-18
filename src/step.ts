@@ -1,7 +1,7 @@
 // One quarter of the simulation. Spec section 6.4. Every phase keeps invariants I1-I5.
 import { attractiveness, bonoFor, landlordWeights, landlordYields, postedRent, tenureOptions, tenureShares } from './econ';
 import { clamp, match, softmax, sum, tightness } from './math';
-import { LANDLORD_USES, N_A, N_C, N_Q, T, cix, cq, type LandlordUse, type Market, type Pack, type Policy, type Shock, type WorldState, type ZoneState } from './types';
+import { LANDLORD_USES, N_A, N_C, N_Q, T, cix, cq, type LandlordUse, type Market, type Pack, type Params, type Policy, type Shock, type WorldState, type ZoneState } from './types';
 
 export interface Ledger {
   formed: number; dissolved: number; intl: number; completions: number; ruin: number;
@@ -43,6 +43,9 @@ const cloneZone = (z: ZoneState): ZoneState => ({
     ascZone: z.calib.ascZone,
     thetaStar: { ...z.calib.thetaStar },
     Pref: z.calib.Pref,
+    Yref: z.calib.Yref,
+    iref: z.calib.iref,
+    homesRef: z.calib.homesRef,
   },
 });
 export const cloneWorld = (w: WorldState): WorldState => ({ t: w.t, zones: w.zones.map(cloneZone), fiscal: w.fiscal });
@@ -64,6 +67,7 @@ export function step(prev: WorldState, pack: Pack, pol: Policy, sh: Shock, opts:
   const led: Ledger = { formed: 0, dissolved: 0, intl: 0, completions: 0, ruin: 0 };
 
   w.zones.forEach((z) => demography(z, pack, sh, led));
+  if (sh.forced && pack.params.forcedShare > 0) w.zones.forEach((z, zi) => repossess(z, pack.params.forcedShare * sh.forced![zi]!));
   const seekers = w.zones.map((z) => leaveForSearch(z, pack));
   migrate(w, pack, pol, seekers, sh, led);
   w.zones.forEach((z, zi) => landlords(z, zi, pack, pol, sh));
@@ -71,7 +75,7 @@ export function step(prev: WorldState, pack: Pack, pol: Policy, sh: Shock, opts:
   if (opts.dryRun) return { state: w, ledger: led, stats };
 
   w.zones.forEach((z, zi) => {
-    prices(z, stats[zi]!, pack);
+    prices(z, stats[zi]!, pack, sh);
     stats[zi]!.completions = construction(w, z, zi, pack, pol, sh, led, stats[zi]!.theta.own);
     fiscal(w, z, zi, pack, pol);
     for (let c = 0; c < N_C; c++) {
@@ -122,6 +126,23 @@ function demography(z: ZoneState, pack: Pack, sh: Shock, led: Ledger): void {
     z.H[cix(q, 0)]![T.nohh]! += inflow * share;
   }
   led.formed += inflow;
+}
+
+/**
+ * Foreclosed owners under 65 lose the home: the household moves in with others (and may search again from there) and
+ * the dwelling joins the empty stock, part of which is for sale. Seniors are left out: few still owe a mortgage.
+ */
+function repossess(z: ZoneState, homes: number): void {
+  const young = Array.from({ length: N_C }, (_, c) => c).filter((c) => c % N_A !== N_A - 1);
+  const owners = sum(young.map((c) => z.H[c]![T.own]!));
+  const share = owners > 0 ? Math.min(1, homes / owners) : 0;
+  for (const c of young) {
+    const out = share * z.H[c]![T.own]!;
+    z.H[c]![T.own]! -= out;
+    z.H[c]![T.nohh]! += out;
+    z.D.ownocc -= out;
+    z.D.vacant += out;
+  }
 }
 
 /** Contract ends, owner moves and young people trying to leave home join the search. */
@@ -359,14 +380,25 @@ function allocateSocial(z: ZoneState, p: Pack['params'], stats: ZoneStats): void
   stats.matches.soc = M + fromStreet;
 }
 
-/** Prices move with tightness relative to the calibrated baseline; sale prices also carry expectations. */
-function prices(z: ZoneState, st: ZoneStats, pack: Pack): void {
+/** Log gap between the price and the level that income, the mortgage rate and the dwellings per household support. */
+function priceGap(z: ZoneState, p: Params, sh: Shock): number {
+  const { Pref, Yref, iref, homesRef } = z.calib;
+  const homes = sum(Object.values(z.D)) / sum(z.H.map((h) => sum(h)));
+  const level = Math.log(z.Y[0]! / Yref) - p.anchorRate * (sh.i - iref) - p.anchorStock * Math.log(homes / homesRef);
+  return Math.log(z.P / Pref) + p.overvalued - level;
+}
+
+/** Prices move with tightness relative to the calibrated baseline; sale prices also carry expectations
+ * and an anchor. */
+function prices(z: ZoneState, st: ZoneStats, pack: Pack, sh: Shock): void {
   const p = pack.params;
   const ts = z.calib.thetaStar;
   const g = (k: number, m: Market) => clamp(k * Math.log(st.theta[m] / ts[m]), -p.maxStep, p.maxStep);
   z.R *= Math.exp(clamp(p.kappaR * Math.log(st.thetaRentShadow / ts.rent), -p.maxStep, p.maxStep));
   z.RT *= Math.exp(g(p.kappaT, 'temp'));
-  const raw = clamp(p.kappaP * Math.log(st.theta.own / ts.own) + p.omega * z.Eg, -p.maxStep, p.maxStep);
+  // Pull towards the level that the fundamentals support (error correction); t0 starts `overvalued` above it.
+  const pull = p.anchor > 0 ? -p.anchor * priceGap(z, p, sh) : 0;
+  const raw = clamp(p.kappaP * Math.log(st.theta.own / ts.own) + p.omega * z.Eg + pull, -p.maxStep, p.maxStep);
   const gP = raw < 0 ? p.priceDown * raw : raw;
   z.P *= Math.exp(gP);
   z.Eg += p.lambda * (gP - z.Eg);
