@@ -1,17 +1,24 @@
-"""F3 B3: fit the free parameters of the 2008 pack to the 2008-2025 targets (mode by weighted least squares).
+"""F3 B3: fit the 2008 pack to the 2008-2025 targets (mode by weighted least squares) and compare structures.
 
 The engine runs through the CLI (`src/cli.ts`): one run is the es-2008 pack through the 2008-2025 shock path with the
 parameters and the credit path of a trial point. The residuals compare model and data in logs:
 
 - price (appraisal), sales and rent: each against its own start, because the model's levels are not the data's
-  (a dwelling price, not EUR/m2; only the purchases that change tenure, not every sale);
+  (a dwelling price, not EUR/m2; only the purchases that change tenure, not every sale). The base of sales is the
+  mean of their first year: one quarter carries seasonal noise;
+- rent is compared as rent in force (SERPAVI is the median of the contracts in force, the engine gives new lets):
+  the new rent enters the stock at the engine's own turnover rate;
 - completions: in levels, because the pack is built to the observed building rate.
 
 Each series weighs the same: its squared residuals are divided by its number of observations and by the variance
 of the data it is fitted to (spec F3, B3).
 
-Dry run by default: one run at the starting point and its fit, nothing written. --apply runs the optimiser and
-writes data/fit/es/ (mode.json, evals.jsonl, model_fit.csv).
+A variant is the base set of free parameters plus one piece of structure (B3c): asymmetric prices, starts that look
+at sales, rationed loans, the first two, or all three. Every variant is fitted from the same number of starting points and judged
+by its cost and by the tolerance approved in the spec (section 3).
+
+Dry run by default: one run per variant at its starting point, nothing written. --apply runs the optimiser and
+writes data/fit/es/<variant>/ (mode.json, evals.jsonl, model_fit.csv) and data/fit/es/comparison.csv.
 """
 from __future__ import annotations
 
@@ -39,6 +46,7 @@ SHOCKS = ROOT / "packs" / "es-shocks-2008.json"
 TARGETS = ROOT / "data" / "backtest" / "es"
 OUT = ROOT / "data" / "fit" / "es"
 TSX = ROOT / "node_modules" / "tsx" / "dist" / "cli.mjs"
+RENT_TURNOVER = 1 / 20  # src/params.ts hR: share of the rental contracts that end each quarter
 BASE_DSTI = 0.35  # src/params.ts dstiMax: the cap the credit path falls back to
 FIELDS = "price,rent,transactions,completions"
 LOG = logging.getLogger("fit_es")
@@ -64,15 +72,37 @@ THETA = [
     Free("omega", 0.5, 0.0, 1.0, "params", "Weight of expected growth in the price step (momentum)."),
     Free("eps", 1.0, 0.3, 3.0, "params", "Supply elasticity, one value for Spain. Prior 0.3-3 (Saiz form, design spec 6.6)."),
     Free("thetaL", 60.0, 10.0, 200.0, "params", "Owners' sensitivity to the yield of each use of a dwelling."),
+    Free("priceDown", 0.6, 0.0, 1.0, "params", "Share of each fall that reaches the price, 1 = symmetric. Sellers resist losses (Genesove and Mayer 2001)."),
+    Free("startsTheta", 0.5, 0.0, 3.0, "params", "Elasticity of starts to the speed of sales, 0 = price only."),
+    Free("loansDepth", 0.4, 0.0, 0.95, "credit", "Share of otherwise eligible buyers refused a loan at the worst of the crunch."),
+    Free("loansTrough", 4.0, 0.5, 7.0, "credit", "Years from 2008Q1 to the worst of the crunch."),
+    Free("loansBack", 5.0, 0.5, 12.0, "credit", "Years from the worst of the crunch back to normal lending."),
 ]
+
+# Structure each variant adds to the base. What it leaves out stays at the engine's default, which switches it off.
+EXTRA = {"asym": ["priceDown"], "starts": ["startsTheta"], "loans": ["loansDepth", "loansTrough", "loansBack"]}
+VARIANTS: dict[str, list[str]] = {"base": [], **EXTRA, "asym-starts": EXTRA["asym"] + EXTRA["starts"], "all": [n for names in EXTRA.values() for n in names]}
+
+
+def variant(name: str) -> list[Free]:
+    """Free parameters of a variant: the base set plus its own."""
+    off = set(VARIANTS["all"]) - set(VARIANTS[name])
+    return [t for t in THETA if t.name not in off]
+
+
+def starting_points(free: list[Free], n: int, seed: int = 2008) -> list[np.ndarray]:
+    """The documented start and n - 1 random ones, the same on every run, away from the bounds."""
+    rng = np.random.default_rng(seed)
+    return [np.array([t.x0 for t in free])] + [
+        np.array([t.lo + (0.1 + 0.8 * u) * (t.hi - t.lo) for t, u in zip(free, rng.random(len(free)))]) for _ in range(n - 1)]
 
 
 # ---------- trial point -> engine inputs ----------
 
-def split(x) -> tuple[dict, dict]:
+def split(x, free: list[Free] = THETA) -> tuple[dict, dict]:
     """Engine parameter overrides and credit-path settings of a trial point."""
     params, credit = {}, {}
-    for t, v in zip(THETA, x):
+    for t, v in zip(free, x):
         (params if t.group == "params" else credit)[t.name] = float(v)
     return params, credit
 
@@ -85,12 +115,28 @@ def dsti_path(n: int, dsti0: float, years: float, base: float = BASE_DSTI) -> li
     return [dsti0 + (base - dsti0) * min(1.0, t / span) for t in range(n)]
 
 
-def with_credit(shocks: dict, path: list[float]) -> dict:
-    """A copy of the shock file whose quarters carry the payment cap of `path`."""
+def loans_path(n: int, depth: float, trough: float, back: float) -> list[float]:
+    """Share of eligible buyers who get the loan: 1 at the start, down to 1 - depth after `trough` years, then back
+    to 1 in `back` years."""
+    if not (trough > 0 and back > 0):
+        raise ValueError("loansTrough and loansBack must be positive")
+    return [1 - depth * max(0.0, min(t / (4 * trough), 1 - (t - 4 * trough) / (4 * back))) for t in range(n)]
+
+
+def with_credit(shocks: dict, paths: dict[str, list[float]]) -> dict:
+    """A copy of the shock file whose quarters carry the credit paths (dsti, loans)."""
     out = copy.deepcopy(shocks)
-    for q, d in zip(out["quarters"], path):
-        q["dsti"] = round(d, 6)
+    for field, path in paths.items():
+        for q, v in zip(out["quarters"], path):
+            q[field] = round(v, 6)
     return out
+
+
+def credit_paths(n: int, credit: dict) -> dict[str, list[float]]:
+    paths = {"dsti": dsti_path(n, credit["dsti0"], credit["dstiYears"], credit["dstiEnd"])}
+    if "loansDepth" in credit:
+        paths["loans"] = loans_path(n, credit["loansDepth"], credit["loansTrough"], credit["loansBack"])
+    return paths
 
 
 # ---------- engine output -> tidy frame ----------
@@ -120,12 +166,21 @@ def model_frame(out: dict, codes: dict[str, str]) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["series", "zone", "period", "value"])
 
 
+def rent_in_force(m: pd.DataFrame, turnover: float = RENT_TURNOVER) -> pd.DataFrame:
+    """Rent of new lets to rent in force: each quarter the share `turnover` of the contracts takes the new rent. The
+    first quarter counts as in force, because the pack starts from the SERPAVI rent."""
+    rent = m[m.series == "rent"].sort_values(["zone", "period"]).copy()
+    rent["value"] = rent.groupby("zone")["value"].transform(lambda v: v.ewm(alpha=turnover, adjust=False).mean())
+    return pd.concat([m[m.series != "rent"], rent], ignore_index=True)
+
+
 # ---------- residuals ----------
 
-# model series, target file, target series, how: "index" (log change from the first common period) or "level"
+# model series, target file, target series, how: "index" (log change from the first common period), "index_year"
+# (from the mean of the first common year) or "level"
 PAIRS = [
     ("price", "price_appraisal", "price_appraisal", "quarter", "index"),
-    ("transactions", "sales", "sales", "quarter", "index"),
+    ("transactions", "sales", "sales", "quarter", "index_year"),
     ("rent", "rent_serpavi", "rent_serpavi", "year", "index"),
     ("completions", "completions", "completions", "year", "level"),
 ]
@@ -155,10 +210,10 @@ def residuals(model: pd.DataFrame, targets: dict[str, pd.DataFrame]) -> tuple[np
         # large residual with a floor of one unit, so the residual vector keeps its length.
         both = both[both.value_d > 0].sort_values(["zone", "period"])
         lm, ld = np.log(np.maximum(both.value_m.to_numpy(), 1.0)), np.log(both.value_d.to_numpy())
-        if how == "index":
-            first = ~both.zone.duplicated().to_numpy()
-            base_m = pd.Series(lm).groupby(both.zone.to_numpy()).transform("first").to_numpy()
-            base_d = pd.Series(ld).groupby(both.zone.to_numpy()).transform("first").to_numpy()
+        if how != "level":
+            zone, year = both.zone.to_numpy(), both.period.str[:4]
+            first = (year == year.groupby(zone).transform("first")).to_numpy() if how == "index_year" else ~both.zone.duplicated().to_numpy()
+            base_m, base_d = (pd.Series(np.where(first, v, np.nan)).groupby(zone).transform("mean").to_numpy() for v in (lm, ld))
             xm, xd = (lm - base_m)[~first], (ld - base_d)[~first]
             spread = xd
         else:
@@ -176,17 +231,89 @@ def residuals(model: pd.DataFrame, targets: dict[str, pd.DataFrame]) -> tuple[np
     return np.concatenate(parts), stats
 
 
+# ---------- tolerance (spec F3, section 3) ----------
+
+def _national(m: pd.DataFrame, weights: dict[str, float]) -> pd.Series:
+    """Weighted mean over the zones present in every period."""
+    t = m.pivot(index="period", columns="zone", values="value").dropna(axis=1)
+    w = np.array([weights[z] for z in t.columns])
+    return (t * w).sum(axis=1) / w.sum()
+
+
+def _mape(m: pd.Series, d: pd.Series, base: slice = slice(0, 1)) -> float:
+    """Mean absolute error of two indices, each against the mean of its base periods, which are left out."""
+    both = pd.concat([m, d], axis=1, keys=["m", "d"]).dropna().sort_index()
+    idx = both / both.iloc[base].mean()
+    rest = idx.drop(idx.index[base])
+    return float((rest.m / rest.d - 1).abs().mean())
+
+
+def _q(period: str) -> int:
+    return 4 * int(period[:4]) + int(period[-1]) - 1
+
+
+def tolerance(model: pd.DataFrame, targets: dict[str, pd.DataFrame], stock: dict[str, float], let: dict[str, float]) -> dict:
+    """The approved tolerance, check by check. `stock` and `let` weigh the provinces in the national price and rent."""
+    out: dict[str, dict] = {}
+
+    def check(name: str, ok: bool, value, limit) -> None:
+        out[name] = {"ok": bool(ok), "model": value if isinstance(value, str) else round(float(value), 4), "limit": limit}
+
+    def pick(df: pd.DataFrame, ser: str) -> pd.DataFrame:
+        return df[df.series == ser][["zone", "period", "value"]]
+
+    def by_zone(m: pd.DataFrame, d: pd.DataFrame) -> pd.Series:
+        zones = sorted(set(m.zone) & set(d.zone[d.groupby("zone").period.transform("count") > 1]))
+        return pd.Series({z: _mape(*(x[x.zone == z].set_index("period").value for x in (m, d))) for z in zones})
+
+    mp, dp = pick(model, "price"), pick(targets["price_appraisal"], "price_appraisal")
+    nat, dat = _national(mp, stock), dp[dp.zone == "es"].set_index("period").value.sort_index()
+    check("price_mape", _mape(nat, dat) <= 0.10, _mape(nat, dat), "<= 0.10")
+    until_2013 = [p for p in nat.index if p < "2014"]
+    for name, mod, ref in (("price_peak", nat[until_2013].idxmax(), dat[until_2013].idxmax()),
+                           ("price_trough", nat.idxmin(), dat.idxmin())):
+        check(name, abs(_q(mod) - _q(ref)) <= 4, mod, f"{ref} +- 4 quarters")
+    fall = nat["2013Q4"] / nat["2008Q1"] - 1
+    check("price_fall_2008_2013", -0.45 <= fall <= -0.25, fall, "-0.45 to -0.25")
+    zp = by_zone(mp, dp)
+    check("price_province_median", zp.median() <= 0.15, zp.median(), "<= 0.15")
+    check("price_province_worst", zp.max() <= 0.30, zp.max(), "<= 0.30")
+
+    mr, dr = _yearly(pick(model, "rent"), "mean"), pick(targets["rent_serpavi"], "rent_serpavi")
+    whole = dr.groupby("zone").period.transform("count") == dr.period.nunique()
+    nr = _mape(_national(mr[mr.zone.isin(set(dr[whole].zone))], let), _national(dr[whole & dr.zone.isin(set(mr.zone))], let))
+    check("rent_mape", nr <= 0.10, nr, "<= 0.10")
+    zr = by_zone(mr, dr)
+    check("rent_province_median", zr.median() <= 0.15, zr.median(), "<= 0.15")
+
+    ms = pick(model, "transactions").groupby("period").value.sum()
+    ds = pick(targets["sales"], "sales")
+    ds = ds[ds.zone == "es"].set_index("period").value.sort_index()
+    check("sales_mape", _mape(ms, ds, slice(0, 4)) <= 0.25, _mape(ms, ds, slice(0, 4)), "<= 0.25")
+
+    def cycle(s: pd.Series) -> tuple[float, float]:
+        y = s.groupby(s.index.str[:4]).mean()
+        return y["2013"] / y["2008"] - 1, y["2025"] / y["2013"] - 1
+
+    (down, up), (dd, du) = cycle(ms), cycle(ds)
+    check("sales_cycle", down * dd > 0 and up * du > 0, f"{down:+.2f} to 2013, {up:+.2f} after", f"{dd:+.2f}, {du:+.2f}: same signs")
+    return out
+
+
 # ---------- running the engine ----------
 
 class Model:
     """Runs the CLI for trial points, remembers what it ran, and logs every evaluation."""
 
-    def __init__(self, workers: int = 8, log_path: Path | None = None):
+    def __init__(self, workers: int = 8, log_path: Path | None = None, free: list[Free] = THETA):
+        self.free = free
         self.pack = json.loads(PACK.read_text(encoding="utf-8"))
         self.codes = {z["id"]: z["code"] for z in self.pack["zones"]}
         self.shocks = json.loads(SHOCKS.read_text(encoding="utf-8"))
         self.targets = {f: pd.read_csv(TARGETS / f"{f}.csv", dtype={"zone": str, "period": str})
                         for f in {p[1] for p in PAIRS}}
+        self.stock = {z["code"]: float(sum(z["D"].values())) for z in self.pack["zones"]}
+        self.let = {z["code"]: float(z["D"]["rent"]) for z in self.pack["zones"]}
         self.workers = workers
         self.log_path = log_path
         self.cache: dict[tuple, tuple[np.ndarray, dict]] = {}
@@ -194,17 +321,17 @@ class Model:
         self.lock = threading.Lock()  # the jacobian evaluates in threads; the log and the cache are shared
 
     def frame(self, x) -> pd.DataFrame:
-        params, credit = split(x)
-        path = dsti_path(len(self.shocks["quarters"]), credit["dsti0"], credit["dstiYears"], credit["dstiEnd"])
+        params, credit = split(x, self.free)
+        paths = credit_paths(len(self.shocks["quarters"]), credit)
         with tempfile.TemporaryDirectory() as tmp:
             sh = Path(tmp) / "shocks.json"
-            sh.write_text(json.dumps(with_credit(self.shocks, path)), encoding="utf-8")
+            sh.write_text(json.dumps(with_credit(self.shocks, paths)), encoding="utf-8")
             cmd = ["node", str(TSX), "src/cli.ts", "--pack", str(PACK), "--shocks", str(sh),
                    "--params", json.dumps(params), "--fields", FIELDS, "--json"]
             res = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=600)
         if res.returncode != 0:
             raise RuntimeError(res.stderr.strip().splitlines()[-1] if res.stderr.strip() else f"exit {res.returncode}")
-        return model_frame(json.loads(res.stdout), self.codes)
+        return rent_in_force(model_frame(json.loads(res.stdout), self.codes))
 
     def evaluate(self, x) -> tuple[np.ndarray, dict]:
         key = tuple(round(float(v), 9) for v in x)
@@ -222,14 +349,14 @@ class Model:
                 break
             except (RuntimeError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as e:
                 # A point where the engine fails (an invariant breaks) is a very bad fit, not a crash of the fit.
-                LOG.warning("run failed (attempt %d) at %s: %s", attempt, dict(zip((t.name for t in THETA), key)), e)
+                LOG.warning("run failed (attempt %d) at %s: %s", attempt, dict(zip((t.name for t in self.free), key)), e)
                 if self.size is None and attempt == 2:
                     raise
                 r, stats = (np.full(self.size, 10.0) if self.size else np.array([])), {"failed": str(e)}
         with self.lock:
             if self.log_path:
                 with open(self.log_path, "a", encoding="utf-8", newline="\n") as f:
-                    f.write(json.dumps({"x": dict(zip((t.name for t in THETA), key)), "cost": float(r @ r) / 2,
+                    f.write(json.dumps({"x": dict(zip((t.name for t in self.free), key)), "cost": float(r @ r) / 2,
                                         "seconds": round(time.time() - t0, 2), "stats": stats}) + "\n")
             self.cache[key] = (r, stats)
         return r, stats
@@ -242,7 +369,7 @@ class Model:
         engine's calibration converges to a tolerance, so smaller steps would difference its noise)."""
         f0 = self.fun(x)
         pts = []
-        for k, t in enumerate(THETA):
+        for k, t in enumerate(self.free):
             h = 0.03 * (t.hi - t.lo)
             if x[k] + h > t.hi:
                 h = -h
@@ -256,9 +383,9 @@ class Model:
 
 # ---------- optimiser helpers ----------
 
-def near_bound(x) -> list[str]:
+def near_bound(x, free: list[Free]) -> list[str]:
     """Free parameters within 1 % of their range from a bound: a sign of missing structure or a narrow range."""
-    return [t.name for t, v in zip(THETA, x) if min(v - t.lo, t.hi - v) <= 0.01 * (t.hi - t.lo)]
+    return [t.name for t, v in zip(free, x) if min(v - t.lo, t.hi - v) <= 0.01 * (t.hi - t.lo)]
 
 
 def best_point(cache: dict) -> tuple:
@@ -273,51 +400,91 @@ def summary(stats: dict) -> str:
     return " | ".join(f"{k}: n={s['n']} rmse_log={s['rmse_log']:.3f} mape={s['mape']:.1%}" for k, s in stats.items())
 
 
+def failed_checks(tol: dict) -> list[str]:
+    return [k for k, c in tol.items() if not c["ok"]]
+
+
+def fit(name: str, starts: int, max_evals: int, workers: int) -> dict:
+    """Fits one variant from several starting points, writes its files and returns its mode."""
+    from scipy.optimize import least_squares
+
+    free = variant(name)
+    out = OUT / name
+    out.mkdir(parents=True, exist_ok=True)
+    evals = out / "evals.jsonl"
+    evals.unlink(missing_ok=True)
+    model = Model(workers, evals, free)
+    lo, hi = np.array([t.lo for t in free]), np.array([t.hi for t in free])
+    t0 = time.time()
+    ends = []
+    for k, x0 in enumerate(starting_points(free, starts)):
+        r0, _ = model.evaluate(x0)
+        res = least_squares(model.fun, x0, jac=model.jac, bounds=(lo, hi), x_scale=hi - lo, max_nfev=max_evals,
+                            method="trf")
+        ends.append({"start": {t.name: round(float(v), 6) for t, v in zip(free, x0)}, "cost_start": float(r0 @ r0) / 2,
+                     "cost_end": float(res.cost), "theta_end": {t.name: round(float(v), 6) for t, v in zip(free, res.x)},
+                     "status": int(res.status), "message": res.message, "nfev": int(res.nfev)})
+        LOG.info("%s start %d: cost %.4f -> %.4f (%s)", name, k, ends[-1]["cost_start"], ends[-1]["cost_end"], res.message)
+    best = np.array(best_point(model.cache))
+    r1, s1 = model.evaluate(best)
+    frame = model.frame(best)
+    frame.to_csv(out / "model_fit.csv", index=False, lineterminator="\n")
+    tol = tolerance(frame, model.targets, model.stock, model.let)
+    mode = {
+        "variant": name,
+        "theta": {t.name: round(float(v), 6) for t, v in zip(free, best)},
+        "free": [{"name": t.name, "start": t.x0, "lo": t.lo, "hi": t.hi, "why": t.why} for t in free],
+        "near_bound": near_bound(best, free),
+        "cost_fit": float(r1 @ r1) / 2, "stats_fit": s1, "tolerance": tol, "starts": ends,
+        "runs": len(model.cache), "seconds": round(time.time() - t0),
+    }
+    (out / "mode.json").write_text(json.dumps(mode, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    LOG.info("%s fit: cost %.4f | %s", name, mode["cost_fit"], summary(s1))
+    LOG.info("%s theta %s; near a bound: %s; fails: %s", name, mode["theta"], mode["near_bound"] or "none", failed_checks(tol) or "none")
+    return mode
+
+
+def comparison() -> pd.DataFrame:
+    """One row per fitted variant, read from their mode.json."""
+    rows = []
+    for name in VARIANTS:
+        f = OUT / name / "mode.json"
+        if not f.exists():
+            continue
+        m = json.loads(f.read_text(encoding="utf-8"))
+        rows.append({"variant": name, "parameters": len(m["theta"]), "cost": round(m["cost_fit"], 4),
+                     **{f"rmse_{k}": round(s["rmse_log"], 4) for k, s in m["stats_fit"].items()},
+                     "checks_passed": sum(c["ok"] for c in m["tolerance"].values()), "checks": len(m["tolerance"]),
+                     "near_bound": " ".join(m["near_bound"])})
+    return pd.DataFrame(rows)
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--apply", action="store_true", help="run the optimiser and write data/fit/es/ (default: one run, nothing written)")
-    ap.add_argument("--max-evals", type=int, default=40, help="most optimiser iterations (each costs one run per parameter)")
+    ap.add_argument("--apply", action="store_true", help="run the optimiser and write data/fit/es/ (default: one run per variant, nothing written)")
+    ap.add_argument("--variant", choices=list(VARIANTS), action="append", help="variant to fit, repeatable (default: all of them)")
+    ap.add_argument("--starts", type=int, default=3, help="starting points per variant")
+    ap.add_argument("--max-evals", type=int, default=40, help="most optimiser iterations per start (each costs one run per parameter)")
     ap.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 1))
     args = ap.parse_args()
+    if args.starts < 1:
+        ap.error("--starts must be at least 1")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
-    x0 = np.array([t.x0 for t in THETA])
+    names = args.variant or list(VARIANTS)
     if not args.apply:
-        r, stats = Model(args.workers).evaluate(x0)
-        LOG.info("DRY RUN: one run at the starting point, nothing written")
-        LOG.info("cost %.4f | %s", float(r @ r) / 2, summary(stats))
+        LOG.info("DRY RUN: one run per variant at its starting point, nothing written")
+        for name in names:
+            model = Model(args.workers, free=variant(name))
+            r, stats = model.evaluate([t.x0 for t in model.free])
+            LOG.info("%s: cost %.4f | %s", name, float(r @ r) / 2, summary(stats))
         return 0
-
-    from scipy.optimize import least_squares
-
-    OUT.mkdir(parents=True, exist_ok=True)
-    evals = OUT / "evals.jsonl"
-    evals.unlink(missing_ok=True)
-    model = Model(args.workers, evals)
-    t0 = time.time()
-    r0, s0 = model.evaluate(x0)
-    lo, hi = np.array([t.lo for t in THETA]), np.array([t.hi for t in THETA])
-    res = least_squares(model.fun, x0, jac=model.jac, bounds=(lo, hi), x_scale=hi - lo, max_nfev=args.max_evals,
-                        method="trf")
-    best = np.array(best_point(model.cache))
-    r1, s1 = model.evaluate(best)
-    model.frame(best).to_csv(OUT / "model_fit.csv", index=False, lineterminator="\n")
-    mode = {
-        "theta": {t.name: round(float(v), 6) for t, v in zip(THETA, best)},
-        "free": [{"name": t.name, "start": t.x0, "lo": t.lo, "hi": t.hi, "why": t.why} for t in THETA],
-        "near_bound": near_bound(best),
-        "theta_optimiser": {t.name: round(float(v), 6) for t, v in zip(THETA, res.x)},
-        "cost_start": float(r0 @ r0) / 2, "cost_fit": float(r1 @ r1) / 2,
-        "stats_start": s0, "stats_fit": s1,
-        "optimiser": {"method": "scipy least_squares trf", "status": int(res.status), "message": res.message,
-                      "nfev": int(res.nfev), "njev": int(res.njev or 0), "runs": len(model.cache),
-                      "seconds": round(time.time() - t0)},
-    }
-    (OUT / "mode.json").write_text(json.dumps(mode, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
-    LOG.info("start: cost %.4f | %s", mode["cost_start"], summary(s0))
-    LOG.info("fit:   cost %.4f | %s", mode["cost_fit"], summary(s1))
-    LOG.info("theta %s; near a bound: %s", mode["theta"], mode["near_bound"] or "none")
+    for name in names:
+        fit(name, args.starts, args.max_evals, args.workers)
+    table = comparison()
+    table.to_csv(OUT / "comparison.csv", index=False, lineterminator="\n")
+    LOG.info("comparison:\n%s", table.to_string(index=False))
     return 0
 
 
