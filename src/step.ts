@@ -113,7 +113,8 @@ function demography(z: ZoneState, pack: Pack, sh: Shock, led: Ledger): void {
   }
   led.dissolved += gone;
   const total = sum(z.H.map((h) => sum(h)));
-  const inflow = sh.natural === undefined ? p.formation * total : Math.max(0, sh.natural * total + gone);
+  const housed = total - sum(z.H.map((h) => h[T.nohh]!));
+  const inflow = sh.natural === undefined ? p.formation * total : Math.max(0, sh.natural * housed + gone);
   const young = Array.from({ length: N_Q }, (_, q) => sum(z.H[cix(q, 0)]!));
   const ys = sum(young);
   for (let q = 0; q < N_Q; q++) {

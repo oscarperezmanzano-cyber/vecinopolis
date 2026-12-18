@@ -226,6 +226,17 @@ def migration_quarters(em: dict, emcr: dict, qs: list, em_last_year: int) -> dic
     return out
 
 
+def check_households(hh: dict) -> None:
+    """Unit and typing errors in the household count: Spain has 10 to 30 million, moving less than 3 % in a quarter."""
+    qs = sorted(hh)
+    for q in qs:
+        if not 10e6 < hh[q] < 30e6:
+            raise BuildError(f"households: {hh[q]:,.0f} in {qlabel(q)} is not a count for Spain")
+    for a, b in zip(qs, qs[1:]):
+        if abs(hh[b] / hh[a] - 1) > 0.03:
+            raise BuildError(f"households: jump of {hh[b] / hh[a] - 1:+.1%} from {qlabel(a)} to {qlabel(b)}")
+
+
 def natural_growth(households: dict, intl: dict, qs: list) -> dict:
     """Quarterly growth of households without foreign migration: centred change over four quarters, less `intl`
     (households), as a share of the households of the quarter."""
@@ -264,7 +275,9 @@ def build_shocks(raw: Path = RAW) -> dict:
 
     hh = HIST_ASSUMPTIONS["persons_per_migrant_household"]["value"]
     epa = values(one_series(_tempus(raw, "hist_households"), r"^Hogares\. Total Nacional\. Ambos sexos\. Total\. Total\.\s*$"), "Q")
-    natural = natural_growth({q: 1000 * v for q, v in epa.items()}, {q: persons[q] / hh for q in qs}, qs)
+    count = {q: 1000 * v for q, v in epa.items()}  # published in thousands
+    check_households(count)
+    natural = natural_growth(count, {q: persons[q] / hh for q in qs}, qs)
     quarters = [{"i": round(i[q], 5), "gY": round(gY[q], 6), "intl": round(persons[q] / hh), "cc": round(cc[q], 5),
                   "natural": round(natural[q], 6),
                   "years": round(years[q], 2)} for q in qs]
@@ -534,7 +547,8 @@ def write_csv(df: pd.DataFrame, path: Path) -> None:
         w = csv.writer(f, lineterminator="\n")
         w.writerow(df.columns)
         for r in df.itertuples(index=False):
-            w.writerow([r.series, r.zone, r.period, repr(round(float(r.value), 4)), r.unit])
+            digits = 6 if r.unit.startswith("share") else 4  # quarterly rates of a few per thousand
+            w.writerow([r.series, r.zone, r.period, repr(round(float(r.value), digits)), r.unit])
 
 
 def summary(shocks: dict, targets: dict) -> str:

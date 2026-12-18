@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -120,6 +121,24 @@ class Shocks(unittest.TestCase):
         hh = {q: 1000.0 for q in h.quarter_range((2007, 4), (2009, 2))}  # 2007Q3 is missing
         with self.assertRaises(b.BuildError):
             h.natural_growth(hh, {q: 0.0 for q in qs}, qs)
+
+    def test_household_counts_must_be_plausible(self):
+        qs = h.quarter_range((2007, 3), (2009, 2))
+        good = {q: 17.0e6 + 5e4 * k for k, q in enumerate(qs)}
+        h.check_households(good)
+        for bad in ({q: 1000 * v for q, v in good.items()}, {**good, qs[3]: 1.1 * good[qs[3]]}, {**good, qs[3]: -1.0}):
+            with self.assertRaises(b.BuildError):
+                h.check_households(bad)
+
+    def test_rates_keep_six_decimals_in_the_csv(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "x.csv"
+            h.write_csv(pd.DataFrame([["shock_natural", "es", "2008Q1", 0.003859, "share of households per quarter"],
+                                      ["shock_i", "es", "2008Q1", 0.051234, "annual rate"]],
+                                     columns=["series", "zone", "period", "value", "unit"]), p)
+            text = p.read_text(encoding="utf-8")
+        self.assertIn("0.003859", text)
+        self.assertIn("0.0512,", text)
 
     def test_cost_index_is_one_at_the_base_and_weights_its_parts(self):
         qs = h.quarter_range((2008, 1), (2008, 2))

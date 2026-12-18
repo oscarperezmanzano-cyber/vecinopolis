@@ -124,7 +124,8 @@ describe('comparative statics (Capital, 5 years)', () => {
       simulate(lab, { quarters: 8, shocks: () => ({ ...lab.baseShock, intl: 0, ...sh }) });
     const last = (r: ReturnType<typeof run>) => r.final.zones.reduce((a, z) => a + z.homeless + z.H.flat().reduce((s, x) => s + x, 0), 0);
     const none = last(run({ natural: 0 })), some = last(run({ natural: 0.005 }));
-    expect(some / none).toBeCloseTo(1.005 ** 8, 2);
+    expect(some / none).toBeGreaterThan(1.02);
+    expect(some / none).toBeLessThan(1.005 ** 8);
     expect(last(run({ natural: -0.005 }))).toBeLessThan(none);
   });
 });

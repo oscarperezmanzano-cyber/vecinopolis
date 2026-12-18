@@ -32,7 +32,7 @@ describe('engine invariants', () => {
         fc.double({ min: 0, max: 0.08, noNaN: true }),
         fc.integer({ min: -15_000, max: 15_000 }), // net emigration too (Spain 2010-2015)
         fc.double({ min: 0.7, max: 1.5, noNaN: true }),
-        fc.record({ loans: fc.double({ min: 0, max: 1, noNaN: true }), priceDown: fc.double({ min: 0, max: 1, noNaN: true }), startsTheta: fc.double({ min: 0, max: 5, noNaN: true }) }),
+        fc.record({ loans: fc.double({ min: 0, max: 1, noNaN: true }), priceDown: fc.double({ min: 0, max: 1, noNaN: true }), startsTheta: fc.double({ min: 0, max: 3, noNaN: true }) }),
         (policy, gY, i, intl, cc, { loans, priceDown, startsTheta }) => {
           const pack = { ...lab, params: { ...lab.params, priceDown, startsTheta } };
           const res = simulate(pack, { quarters: 24, policy, shocks: (_t, b) => ({ ...b, gY, i, intl, cc, loans }) });
@@ -59,9 +59,31 @@ describe('engine invariants', () => {
 
   it('refuses price and starts parameters outside their meaning', () => {
     const withParams = (o: Partial<typeof lab.params>) => validatePack({ ...lab, params: { ...lab.params, ...o } }).join();
-    expect(withParams({ priceDown: 0, startsTheta: 5 })).toBe('');
+    expect(withParams({ priceDown: 0, startsTheta: 3 })).toBe('');
     for (const bad of [{ priceDown: -0.1 }, { priceDown: 1.1 }]) expect(withParams(bad)).toMatch(/priceDown/);
-    for (const bad of [{ startsTheta: -1 }, { startsTheta: 6 }]) expect(withParams(bad)).toMatch(/startsTheta/);
+    for (const bad of [{ startsTheta: -1 }, { startsTheta: 3.1 }]) expect(withParams(bad)).toMatch(/startsTheta/);
+  });
+
+  it('a market with almost nothing for sale does not build without limit', () => {
+    const pol = basePolicy(lab);
+    const started = (startsTheta: number, scale: number) => {
+      const w = initWorld(lab, pol);
+      for (const z of w.zones) z.calib.thetaStar.own *= scale;
+      return step(w, { ...lab, params: { ...lab.params, startsTheta } }, pol, lab.baseShock).state.zones[0]!.pipe.at(-1)!;
+    };
+    expect(started(2, 1e-4) / started(0, 1e-4)).toBeCloseTo(9, 6); // speed capped at 3
+    expect(started(1, 1e6) / started(0, 1e6)).toBeCloseTo(0.01, 8); // and floored at 0.01
+  });
+
+  it('natural growth is a share of the households that live on their own, and formation is never negative', () => {
+    const pol = basePolicy(lab);
+    const w = initWorld(lab, pol);
+    const housed = w.zones.reduce((a, z) => a + z.H.reduce((s, h) => s + h.slice(0, 4).reduce((x, y) => x + y, 0), 0), 0);
+    const all = w.zones.reduce((a, z) => a + z.H.flat().reduce((x, y) => x + y, 0), 0);
+    expect(housed / all).toBeLessThan(0.97); // otherwise this test could not tell the two bases apart
+    const led = step(w, lab, pol, { ...lab.baseShock, natural: 0.01 }).ledger;
+    expect((led.formed - led.dissolved) / (0.01 * housed)).toBeCloseTo(1, 1.5);
+    expect(step(w, lab, pol, { ...lab.baseShock, natural: -0.05 }).ledger.formed).toBe(0);
   });
 
   it('is deterministic', () => {

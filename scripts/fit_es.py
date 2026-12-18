@@ -18,7 +18,8 @@ at sales, rationed loans, the first two, or all three. Every variant is fitted f
 by its cost and by the tolerance approved in the spec (section 3).
 
 Dry run by default: one run per variant at its starting point, nothing written. --apply runs the optimiser and
-writes data/fit/es/<variant>/ (mode.json, evals.jsonl, model_fit.csv) and data/fit/es/comparison.csv.
+writes data/fit/es/<variant>/ (mode.json, evals.jsonl, model_fit.csv), data/fit/es/comparison.csv and
+data/fit/es/model_fit.csv, the series of the cheapest variant.
 """
 from __future__ import annotations
 
@@ -28,6 +29,7 @@ import json
 import logging
 import math
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -91,10 +93,12 @@ def variant(name: str) -> list[Free]:
 
 
 def starting_points(free: list[Free], n: int, seed: int = 2008) -> list[np.ndarray]:
-    """The documented start and n - 1 random ones, the same on every run, away from the bounds."""
+    """The documented start and n - 1 random ones, the same on every run, away from the bounds. The draw covers every
+    parameter, so two variants start from the same values of the parameters they share."""
     rng = np.random.default_rng(seed)
+    draws = [dict(zip((t.name for t in THETA), rng.random(len(THETA)))) for _ in range(n - 1)]
     return [np.array([t.x0 for t in free])] + [
-        np.array([t.lo + (0.1 + 0.8 * u) * (t.hi - t.lo) for t, u in zip(free, rng.random(len(free)))]) for _ in range(n - 1)]
+        np.array([t.lo + (0.1 + 0.8 * u[t.name]) * (t.hi - t.lo) for t in free]) for u in draws]
 
 
 # ---------- trial point -> engine inputs ----------
@@ -257,7 +261,9 @@ def tolerance(model: pd.DataFrame, targets: dict[str, pd.DataFrame], stock: dict
     out: dict[str, dict] = {}
 
     def check(name: str, ok: bool, value, limit) -> None:
-        out[name] = {"ok": bool(ok), "model": value if isinstance(value, str) else round(float(value), 4), "limit": limit}
+        if not isinstance(value, str):
+            value = round(float(value), 4) if math.isfinite(value) else None  # NaN is not JSON; it never passes
+        out[name] = {"ok": bool(ok) and value is not None, "model": value, "limit": limit}
 
     def pick(df: pd.DataFrame, ser: str) -> pd.DataFrame:
         return df[df.series == ser][["zone", "period", "value"]]
@@ -267,6 +273,9 @@ def tolerance(model: pd.DataFrame, targets: dict[str, pd.DataFrame], stock: dict
         return pd.Series({z: _mape(*(x[x.zone == z].set_index("period").value for x in (m, d))) for z in zones})
 
     mp, dp = pick(model, "price"), pick(targets["price_appraisal"], "price_appraisal")
+    lost = sorted(set(stock) - set(mp.zone))
+    if lost:
+        raise ValueError(f"model output lacks the zones {', '.join(lost)}")
     nat, dat = _national(mp, stock), dp[dp.zone == "es"].set_index("period").value.sort_index()
     check("price_mape", _mape(nat, dat) <= 0.10, _mape(nat, dat), "<= 0.10")
     until_2013 = [p for p in nat.index if p < "2014"]
@@ -438,10 +447,21 @@ def fit(name: str, starts: int, max_evals: int, workers: int) -> dict:
         "cost_fit": float(r1 @ r1) / 2, "stats_fit": s1, "tolerance": tol, "starts": ends,
         "runs": len(model.cache), "seconds": round(time.time() - t0),
     }
-    (out / "mode.json").write_text(json.dumps(mode, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    (out / "mode.json").write_text(json.dumps(mode, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
     LOG.info("%s fit: cost %.4f | %s", name, mode["cost_fit"], summary(s1))
     LOG.info("%s theta %s; near a bound: %s; fails: %s", name, mode["theta"], mode["near_bound"] or "none", failed_checks(tol) or "none")
     return mode
+
+
+def fit_all(names: list[str], starts: int, max_evals: int, workers: int) -> dict[str, dict]:
+    """Fits the variants one after another; one that cannot run is logged and left out."""
+    done = {}
+    for name in names:
+        try:
+            done[name] = fit(name, starts, max_evals, workers)
+        except (RuntimeError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as e:
+            LOG.error("%s could not be fitted: %s", name, e)
+    return done
 
 
 def comparison() -> pd.DataFrame:
@@ -480,12 +500,15 @@ def main() -> int:
             r, stats = model.evaluate([t.x0 for t in model.free])
             LOG.info("%s: cost %.4f | %s", name, float(r @ r) / 2, summary(stats))
         return 0
-    for name in names:
-        fit(name, args.starts, args.max_evals, args.workers)
+    done = fit_all(names, args.starts, args.max_evals, args.workers)
     table = comparison()
+    if table.empty:
+        return 1
     table.to_csv(OUT / "comparison.csv", index=False, lineterminator="\n")
-    LOG.info("comparison:\n%s", table.to_string(index=False))
-    return 0
+    best = table.loc[table.cost.idxmin(), "variant"]
+    shutil.copyfile(OUT / best / "model_fit.csv", OUT / "model_fit.csv")
+    LOG.info("comparison:\n%s\nmodel_fit.csv: series of %s", table.to_string(index=False), best)
+    return 0 if len(done) == len(names) else 1
 
 
 if __name__ == "__main__":

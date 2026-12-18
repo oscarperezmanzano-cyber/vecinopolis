@@ -43,6 +43,10 @@ class CreditPath(unittest.TestCase):
         self.assertEqual((p[0], p[8], p[16], p[23]), (1.0, 0.5, 1.0, 1.0))
         self.assertAlmostEqual(p[4], 0.75)
         self.assertEqual(f.loans_path(3, 0.0, 2.0, 2.0), [1.0, 1.0, 1.0])
+        q = f.loans_path(24, depth=0.6, trough=1.0, back=3.0)  # down in one year, back in three
+        self.assertAlmostEqual(q[4], 0.4)
+        self.assertAlmostEqual(q[10], 0.7)
+        self.assertEqual(q[16], 1.0)
 
 
 class RentInForce(unittest.TestCase):
@@ -167,6 +171,48 @@ class Tolerance(unittest.TestCase):
         self.assertFalse(t["price_trough"]["ok"])
         self.assertFalse(t["price_fall_2008_2013"]["ok"])
 
+    def off(self, series: str, by: float, after: str) -> dict:
+        m = self.frame(self.v)
+        m.loc[(m.series == series) & (m.period >= after), "value"] *= by
+        return f.tolerance(m, self.targets, {"01": 1.0}, {"01": 1.0})
+
+    def test_each_limit_sits_where_the_spec_puts_it(self):
+        for check, series, limit, after in (
+                ("price_mape", "price", 0.10, "2008Q2"), ("price_province_median", "price", 0.15, "2008Q2"),
+                ("price_province_worst", "price", 0.30, "2008Q2"), ("rent_mape", "rent", 0.10, "2012"),
+                ("rent_province_median", "rent", 0.15, "2012"), ("sales_mape", "transactions", 0.25, "2009")):
+            self.assertTrue(self.off(series, 1 + limit - 0.005, after)[check]["ok"], check)
+            self.assertFalse(self.off(series, 1 + limit + 0.005, after)[check]["ok"], check)
+
+    def test_the_sales_cycle_needs_both_turns(self):
+        self.assertFalse(self.off("transactions", 0.5, "2014")["sales_cycle"]["ok"])  # falls, then falls again
+        self.assertFalse(self.off("transactions", 2.0, "2013")["sales_cycle"]["ok"])  # rises from the start
+
+    def test_sales_start_from_the_mean_of_their_first_year(self):
+        m = self.frame(self.v)
+        year = m[(m.series == "transactions") & (m.period < "2009")].index
+        m.loc[year, "value"] = m.loc[year, "value"].sum() * np.array([0.4, 0.2, 0.2, 0.2])
+        self.assertAlmostEqual(f.tolerance(m, self.targets, {"01": 1.0}, {"01": 1.0})["sales_mape"]["model"], 0.0, places=4)
+
+    def test_the_peak_is_the_one_before_the_bust(self):
+        last = [*self.v[:-1], 300.0]  # a later maximum is not the peak of 2008
+        self.assertEqual(f.tolerance(self.frame(last), self.targets, {"01": 1.0}, {"01": 1.0})["price_peak"]["model"], "2008Q1")
+
+    def test_prices_weigh_by_stock_and_rents_by_let_dwellings(self):
+        one = self.frame(self.v)
+        two = one.assign(zone="02")
+        two.loc[two.series == "price", "value"] = 100.0  # flat price
+        two.loc[(two.series == "rent") & (two.period >= "2012"), "value"] *= 2
+        t = dict(self.targets)
+        t["rent_serpavi"] = pd.concat([t["rent_serpavi"], t["rent_serpavi"].assign(zone="02")])
+        out = f.tolerance(pd.concat([one, two]), t, {"01": 1.0, "02": 0.0}, {"01": 0.0, "02": 1.0})
+        self.assertAlmostEqual(out["price_mape"]["model"], 0.0, places=4)
+        self.assertGreater(out["rent_mape"]["model"], 0.5)
+
+    def test_a_missing_province_is_an_error(self):
+        with self.assertRaises(ValueError):
+            f.tolerance(self.frame(self.v), self.targets, {"01": 1.0, "02": 1.0}, {"01": 1.0, "02": 1.0})
+
 
 class Variants(unittest.TestCase):
     def test_base_keeps_the_new_structure_off(self):
@@ -191,8 +237,45 @@ class Variants(unittest.TestCase):
         for x in a:
             self.assertTrue(all(t.lo <= v <= t.hi for t, v in zip(free, x)))
 
+    def test_variants_start_from_the_same_values_of_what_they_share(self):
+        every = [dict(zip((t.name for t in f.THETA), x)) for x in f.starting_points(f.variant("all"), 4)]
+        for v in f.VARIANTS:
+            free = f.variant(v)
+            for x, full in zip(f.starting_points(free, 4), every):
+                self.assertEqual([full[t.name] for t in free], list(x), v)
+
 
 class Optimiser(unittest.TestCase):
+    def test_the_jacobian_never_leaves_the_bounds(self):
+        seen = []
+
+        class Fake(f.Model):
+            def __init__(self):
+                self.free, self.workers = f.variant("base"), 2
+
+            def fun(self, x):
+                seen.append(np.array(x))
+                return np.array([float(np.sum(x))])
+
+        m = Fake()
+        jac = m.jac(np.array([t.hi for t in m.free]))
+        np.testing.assert_allclose(jac, np.ones((1, len(m.free))), rtol=1e-6)
+        self.assertTrue(all(t.lo <= v <= t.hi for x in seen for t, v in zip(m.free, x)))
+
+    def test_one_failed_variant_does_not_stop_the_rest(self):
+        def fake(name, *_):
+            if name == "asym":
+                raise RuntimeError("engine failed")
+            return {"cost_fit": 1.0}
+
+        orig, f.fit = f.fit, fake
+        try:
+            with self.assertLogs("fit_es", "ERROR"):
+                done = f.fit_all(["base", "asym", "starts"], 1, 1, 1)
+        finally:
+            f.fit = orig
+        self.assertEqual(sorted(done), ["base", "starts"])
+
     def test_near_bound_means_within_one_percent_of_the_range(self):
         free = f.variant("base")
         x = [t.x0 for t in free]
