@@ -83,9 +83,9 @@ THETA = [
     Free("loansBack", 5.0, 0.5, 12.0, "credit", "Years from the worst of the crunch back to normal lending."),
     Free("expGain", 0.1, 0.0, 1.0, "params", "Weight of the expected price change in the cost of owning that buyers compare."),
     Free("forcedShare", 0.5, 0.0, 1.0, "params", "Share of the foreclosures on main homes that end with the home empty and for sale."),
-    Free("anchor", 0.06, 0.0, 0.3, "params", "Share of the gap to the supported price closed each quarter. Spain 1978-2002: 0.19 to 0.49 a year (Banco de Espana WP 0307, table 3), 0.05 to 0.15 a quarter."),
+    Free("anchor", 0.06, 0.0, 0.3, "params", "Share of the gap to the supported price closed each quarter. Spain 1978-2002 (Banco de Espana WP 0307, table 3): 0.19 a year, 0.05 a quarter, with the rate in the equation; up to 0.49 and 0.15 without it."),
     Free("overvalued", 0.3, 0.0, 0.6, "params", "Log gap of the 2008 price over the supported level. Same paper: 8 % to 17 % in 2002, before the last five years of the boom."),
-    Free("anchorStock", 2.3, 0.0, 5.0, "params", "Fall of the supported price per log point of dwellings per household. 2.3 from DiPasquale and Wheaton (1996, eq. 10.4); fixed there except in anchor-free."),
+    Free("anchorStock", 2.3, 0.0, 5.0, "params", "Fall of the supported price per log point of dwellings per household. 2.3 from DiPasquale and Wheaton (1996, eq. 10.4); fixed there except in anchor-free and all."),
 ]
 
 # Structure each variant adds to the base. What it leaves out stays at the engine's default, which switches it off.
@@ -98,11 +98,11 @@ VARIANTS: dict[str, list[str]] = {
     "b3c-forced": B3C + ["forcedShare"],
     "anchor": ANCHOR,
     "anchor-starts": ANCHOR + ["startsTheta"],
-    "anchor-loans": ANCHOR + B3C[1:],
+    "anchor-starts-loans": ANCHOR + B3C[1:],
     "anchor-free": ANCHOR + B3C[1:] + ["anchorStock"],
     "all": B3C + ["expGain", "forcedShare"] + ANCHOR + ["anchorStock"],
 }
-REFERENCE = "anchor-loans"
+REFERENCE = "anchor-starts-loans"
 
 
 def variant(name: str) -> list[Free]:
@@ -506,6 +506,9 @@ def comparison() -> pd.DataFrame:
         if not f.exists():
             continue
         m = json.loads(f.read_text(encoding="utf-8"))
+        if "build_more" not in m:
+            LOG.warning("%s: fitted by an older version of this script, left out", name)
+            continue
         rows.append({"variant": name, "parameters": len(m["theta"]), "cost": round(m["cost_fit"], 4),
                      **{f"rmse_{k}": round(s["rmse_log"], 4) for k, s in m["stats_fit"].items()},
                      "checks_passed": sum(c["ok"] for c in m["tolerance"].values()), "checks": len(m["tolerance"]), "price_if_building_50pct_more": m["build_more"]["price_2025Q4"],

@@ -158,6 +158,8 @@ describe('comparative statics (Capital, 5 years)', () => {
     expect(fall[2]).toBeCloseTo(-0.057, 3);
     expect(logs({}, {}).at(-1)).toBeCloseTo(0, 6);
     expect(logs({}, { i: lab.baseShock.i + 0.02 })[1]).toBeCloseTo(-0.1 * 4.5 * 0.02, 3);
+    // With no gap at t0 the first quarter is at rest, also with the dwellings per household in the level.
+    expect(logs({ anchorStock: 2.3 }, {})[1]).toBeCloseTo(0, 6);
     // More building means more dwellings per household, and a lower level, only through anchorStock.
     const built = (anchorStock: number, startsMultiplier: number) =>
       simulate({ ...lab, params: { ...lab.params, ...alone, anchorStock } }, { quarters: 40, policy: { startsMultiplier }, shocks: () => lab.baseShock }).series.at(-1)!.zones[0]!.price;

@@ -1,6 +1,7 @@
 """Tests of the F3 B3 fit: credit path, model output to tidy frame, residuals against the backtest targets."""
 import math
 import sys
+import json
 import unittest
 from pathlib import Path
 
@@ -245,6 +246,23 @@ class Variants(unittest.TestCase):
                 self.assertEqual(full[t.name], list(x), t.name)
         finally:
             f.THETA = orig
+
+    def test_comparison_leaves_out_fits_made_by_an_older_script(self):
+        import tempfile
+        from pathlib import Path
+        new = {"theta": {"a": 1}, "cost_fit": 1.0, "stats_fit": {}, "tolerance": {}, "near_bound": [], "build_more": {"price_2025Q4": -0.1}}
+        orig = f.OUT
+        with tempfile.TemporaryDirectory() as tmp:
+            f.OUT = Path(tmp)
+            try:
+                for name, m in (("base", {k: v for k, v in new.items() if k != "build_more"}), ("anchor", new)):
+                    (f.OUT / name).mkdir()
+                    (f.OUT / name / "mode.json").write_text(json.dumps(m), encoding="utf-8")
+                with self.assertLogs("fit_es", "WARNING"):
+                    table = f.comparison()
+            finally:
+                f.OUT = orig
+        self.assertEqual(list(table.variant), ["anchor"])
 
     def test_building_more_is_measured_against_the_same_world(self):
         class Fake(f.Model):

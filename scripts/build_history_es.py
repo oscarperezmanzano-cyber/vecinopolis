@@ -250,10 +250,14 @@ def natural_growth(households: dict, intl: dict, qs: list) -> dict:
     return out
 
 
+COURT_MAX_UNPACKED = 60 * 1024 * 1024  # the real file unpacks to 12 MB
+COURT_MAX_FILINGS = 1e6  # per cell; the worst year of the whole country had 94,000
+
+
 def court_quarters(rows: list[list], geo: Geo) -> dict[str, dict[tuple[int, int], float]]:
     """Foreclosures filed per province and quarter from the first block of the CGPJ sheet (names in the second column,
-    '07-T1' headers, a TOTAL row). The block must be complete and add up to its total. Ceuta and Melilla, which the
-    source counts within Cadiz and Malaga, get zero."""
+    '07-T1' headers, a TOTAL row). The block must be complete and add up to its TOTAL row and to its 'Total 2008' columns, so
+    that a header shifted against the data is refused. Ceuta and Melilla have no row in the source: they get zero."""
     head = next((i for i, r in enumerate(rows) if any(re.fullmatch(r"\d\d-T[1-4]", str(x).strip()) for x in r)), None)
     if head is None:
         raise BuildError("foreclosures: header with quarters not found")
@@ -263,14 +267,22 @@ def court_quarters(rows: list[list], geo: Geo) -> dict[str, dict[tuple[int, int]
             cols[j] = (2000 + int(m[1]), int(m[2]))
     if len(set(cols.values())) != len(cols):
         raise BuildError("foreclosures: a quarter appears twice in the header")
+    years = {int(m[1]): j for j, x in enumerate(rows[head]) if (m := re.fullmatch(r"Total\s+(20\d\d)", str(x).strip()))}
+    by_year = {y: [q for q in cols.values() if q[0] == y] for y in {q[0] for q in cols.values()}}
+    if unchecked := [y for y, qs in by_year.items() if len(qs) == 4 and y not in years]:
+        raise BuildError(f"foreclosures: no yearly total for {sorted(unchecked)}")
 
     def counts(row: list, name: str) -> dict[tuple[int, int], float]:
-        out = {}
-        for j, q in cols.items():
+        def number(j: int, what: str) -> float:
             v = row[j] if j < len(row) else None
-            if isinstance(v, bool) or not isinstance(v, numbers.Real) or not math.isfinite(v) or v < 0:
-                raise BuildError(f"foreclosures: {name} {qlabel(q)} is {v!r}")
-            out[q] = float(v)
+            if isinstance(v, bool) or not isinstance(v, numbers.Real) or not 0 <= v <= COURT_MAX_FILINGS:  # NaN fails too
+                raise BuildError(f"foreclosures: {name} {what} is {str(v)[:40]!r}")
+            return float(v)
+
+        out = {q: number(j, qlabel(q)) for j, q in cols.items()}
+        for y, j in years.items():
+            if y in by_year and abs(sum(out[q] for q in by_year[y]) - number(j, f"total {y}")) > 0.5:
+                raise BuildError(f"foreclosures: the quarters of {y} do not add up to the yearly total in {name}")
         return out
 
     out: dict[str, dict[tuple[int, int], float]] = {}
@@ -297,7 +309,12 @@ def court_quarters(rows: list[list], geo: Geo) -> dict[str, dict[tuple[int, int]
 
 
 def court_sheet(path: Path) -> list[list]:
+    import zipfile
+
     import openpyxl
+    with zipfile.ZipFile(path) as z:
+        if (size := sum(i.file_size for i in z.infolist())) > COURT_MAX_UNPACKED:
+            raise BuildError(f"foreclosures: the spreadsheet would unpack to {size} bytes")
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     try:
         names = [n for n in wb.sheetnames if n.strip() == "Ej.Hipot por provincias"]

@@ -44,7 +44,7 @@ export interface ZoneCalib {
   Pref: number;
   Yref: number; // income of the first cohort at t0 (the income of every cohort grows alike)
   iref: number; // mortgage rate at t0
-  homesRef: number; // dwellings per household, formed or not, at t0
+  homesRef: number; // dwellings per household, formed or not, in the first quarter
 }
 
 export type LandlordUse = 'rent' | 'temp' | 'str' | 'vacant';
@@ -87,16 +87,18 @@ export interface Params {
   expGain: number;
   /** Share of the foreclosures of the path (Shock.forced) that end with the household out and the home for sale. */
   forcedShare: number;
-  /** Share of the gap between the price and the level that income and the mortgage rate support that closes each
-   *  quarter, 0 = no anchor. For Spain 1978-2002 the gap closed by 19 % to 49 % a year (Martinez Pages and Maza 2003,
-   *  Banco de Espana WP 0307, table 3). */
+  /** Share of the gap between the price and the level that income, the mortgage rate and the dwellings per household
+   *  support that closes each quarter, 0 = no anchor. For Spain 1978-2002 (Martinez Pages and Maza 2003, Banco de Espana
+   *  WP 0307, table 3) the gap closed by 19 % a year in the equation that gives anchorRate (column 6), and by up to 49 %
+   *  in those without a rate. priceDown also slows the pull when it is downwards. */
   anchor: number;
   /** How far the price of t0 stands above that level, as a log gap. */
   overvalued: number;
-  /** Fall of the supported level, in logs, per unit of the annual mortgage rate (same paper: 4.5). Income: elasticity 1. */
+  /** Fall of the supported level, in logs, per unit of the annual mortgage rate (same column: 4.5). Income: elasticity 1. */
   anchorRate: number;
   /** Fall of the supported level, in logs, per log point of dwellings per household over t0. DiPasquale and Wheaton
-   *  (1996, eq. 10.4 with the values of their example) give 2.3; annual data for Spain do not identify it. */
+   *  (1996, eq. 10.4 with the values of their example, a market of homes for owners) give 2.3. A prior, not an estimate:
+   *  annual data for Spain do not identify it. */
   anchorStock: number;
   /** Defaults for zones that do not carry their own supply (ZoneInit.starts0, ZoneInit.eps). */
   starts0: number; eps: number; L: number; Ls: number; ruin: number; socUnitCost: number;

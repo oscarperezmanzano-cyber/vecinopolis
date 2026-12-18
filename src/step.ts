@@ -380,11 +380,13 @@ function allocateSocial(z: ZoneState, p: Pack['params'], stats: ZoneStats): void
   stats.matches.soc = M + fromStreet;
 }
 
+/** Dwellings per household, formed or not: those living with others count as demand for a home. */
+export const homesPerHousehold = (z: ZoneState): number => sum(Object.values(z.D)) / sum(z.H.map((h) => sum(h)));
+
 /** Log gap between the price and the level that income, the mortgage rate and the dwellings per household support. */
 function priceGap(z: ZoneState, p: Params, sh: Shock): number {
   const { Pref, Yref, iref, homesRef } = z.calib;
-  const homes = sum(Object.values(z.D)) / sum(z.H.map((h) => sum(h)));
-  const level = Math.log(z.Y[0]! / Yref) - p.anchorRate * (sh.i - iref) - p.anchorStock * Math.log(homes / homesRef);
+  const level = Math.log(z.Y[0]! / Yref) - p.anchorRate * (sh.i - iref) - p.anchorStock * Math.log(homesPerHousehold(z) / homesRef);
   return Math.log(z.P / Pref) + p.overvalued - level;
 }
 

@@ -65,7 +65,7 @@ describe('Spain pack (packs/es.json)', () => {
     expect(() => initWorld(es)).not.toThrow();
     const res = simulate(es, { quarters: 32 });
     expect(res.violations).toEqual([]);
-  });
+  }, 30_000); // three seconds on an idle machine, over five on a busy one
 
   it('baseline stays close to the observed state (calibration holds)', () => {
     const res = simulate(es, { quarters: 32 });

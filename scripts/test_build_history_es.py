@@ -136,11 +136,33 @@ class Shocks(unittest.TestCase):
         self.assertEqual(out["51"], {(2007, 1): 0.0, (2007, 2): 0.0})  # Ceuta reports with Cadiz
 
     def test_court_table_refuses_what_does_not_add_up(self):
-        for i, j, v in ((-4, 2, 501), (5, 2, None), (5, 2, "n.d."), (5, 2, -10), (5, 1, "ATLANTIS"), (1, 3, "07-T1")):
+        for i, j, v in ((-4, 2, 501), (5, 2, None), (5, 2, "n.d."), (5, 2, -10), (5, 2, 10**400), (5, 5, 31), (5, 1, "ATLANTIS"), (1, 3, "07-T1")):
             rows = self.court_rows()
             rows[i if i > 0 else len(rows) - 4 + 1][j] = v
             with self.assertRaises(b.BuildError, msg=(i, j, v)):
                 h.court_quarters(rows, b.Geo())
+
+    def test_court_table_refuses_quarters_shifted_against_the_yearly_totals(self):
+        names = [p.name.upper() for p in b.Geo().provinces if p.code not in ("51", "52")]
+        q = [10, 20, 30, 40, 50, 60, 70, 80]
+        head = [f"{y}-T{k}" for y in ("07", "08") for k in (1, 2, 3, 4)]
+        body = [[None, n, *q, 90, 100, 260] for n in names] + [[None, "TOTAL", *(50 * v for v in (*q, 90, 100, 260))]]
+        good = [[None, None, *head, "09-T1", "Total  2007", "Total \n2008"], *body]
+        self.assertEqual(h.court_quarters(good, b.Geo())["28"][(2008, 4)], 80.0)
+        with self.assertRaises(b.BuildError):
+            h.court_quarters([[None, None, "06-T4", *head, "Total  2007", "Total \n2008"], *body], b.Geo())
+        with self.assertRaises(b.BuildError):  # four quarters of a year and no yearly total to check them against
+            h.court_quarters([[None, None, *head, "09-T1", "Total  2007", None], *body], b.Geo())
+
+    def test_court_sheet_refuses_a_file_that_unpacks_huge(self):
+        import tempfile, zipfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bomb.xlsx"
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("xl/worksheets/sheet1.xml", b" " * (h.COURT_MAX_UNPACKED + 1))
+            with self.assertRaisesRegex(b.BuildError, "unpack"):
+                h.court_sheet(path)
 
     def test_forced_path_lags_the_filings_and_takes_the_share_of_homes(self):
         filings = {"28": {q: 100.0 for q in h.quarter_range((2007, 1), (2015, 4))}}
@@ -271,6 +293,7 @@ class FullHistory(unittest.TestCase):
         codes = [z["code"] for z in b.build_pack(inputs=h.load_inputs_2008(shocks=self.shocks))["zones"]]
         self.assertTrue(all(len(s["forced"]) == len(codes) for s in q))
         self.assertAlmostEqual(sum(sum(s["forced"]) for s in q[4:8]), 0.432 * 58686, delta=300)  # filed in 2008
+        self.assertEqual(codes, [p.code for p in b.Geo().provinces])
         madrid = codes.index("28")
         self.assertAlmostEqual(q[4]["forced"][madrid], 0.432 * 1247, delta=2)
 

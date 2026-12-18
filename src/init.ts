@@ -1,7 +1,7 @@
 // Builds the t0 world from a pack and fits the constants that make the observed state the baseline.
 import { attractiveness, landlordWeights, landlordYields } from './econ';
 import { clamp, sum } from './math';
-import { step } from './step';
+import { homesPerHousehold, step } from './step';
 import { LANDLORD_USES, N_A, N_C, N_Q, TENURES, T, ca, cq, type Pack, type Policy, type WorldState, type ZoneInit, type ZoneState } from './types';
 
 export function basePolicy(pack: Pack): Policy {
@@ -58,7 +58,7 @@ function buildZone(zi: ZoneInit, pack: Pack): ZoneState {
       Pref: zi.P,
       Yref: Y[0]!,
       iref: pack.baseShock.i,
-      homesRef: stock / sum(totals),
+      homesRef: 1, // set by initWorld
     },
   };
 }
@@ -148,7 +148,10 @@ export function calibrate(pack: Pack, pol: Policy = basePolicy(pack)): { world: 
 
   const report = calibrateTenure(w, pack, pol);
   const dry = step(w, pack, pol, pack.baseShock, { dryRun: true });
-  w.zones.forEach((z, zi) => (z.calib.thetaStar = { ...dry.stats[zi]!.theta }));
+  w.zones.forEach((z, zi) => {
+    z.calib.thetaStar = { ...dry.stats[zi]!.theta };
+    z.calib.homesRef = homesPerHousehold(dry.state.zones[zi]!); // after the moves of the first quarter, as prices() sees it
+  });
   return { world: w, report };
 }
 
