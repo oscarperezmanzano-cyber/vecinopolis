@@ -63,7 +63,7 @@ export function step(prev: WorldState, pack: Pack, pol: Policy, sh: Shock, opts:
   const w = cloneWorld(prev);
   const led: Ledger = { formed: 0, dissolved: 0, intl: 0, completions: 0, ruin: 0 };
 
-  w.zones.forEach((z) => demography(z, pack, led));
+  w.zones.forEach((z) => demography(z, pack, sh, led));
   const seekers = w.zones.map((z) => leaveForSearch(z, pack));
   migrate(w, pack, pol, seekers, sh, led);
   w.zones.forEach((z, zi) => landlords(z, zi, pack, pol, sh));
@@ -84,8 +84,9 @@ export function step(prev: WorldState, pack: Pack, pol: Policy, sh: Shock, opts:
 }
 
 /** Ageing, dissolution of 65+ households and arrival of new potential households. */
-function demography(z: ZoneState, pack: Pack, led: Ledger): void {
+function demography(z: ZoneState, pack: Pack, sh: Shock, led: Ledger): void {
   const p = pack.params;
+  let gone = 0;
   for (let a = N_A - 2; a >= 0; a--) {
     const rate = p.ageRate[a] ?? 0;
     for (let q = 0; q < N_Q; q++) {
@@ -103,15 +104,16 @@ function demography(z: ZoneState, pack: Pack, led: Ledger): void {
     for (let k = 0; k < h.length; k++) {
       const out = p.dissolution * h[k]!;
       h[k]! -= out;
-      led.dissolved += out;
+      gone += out;
       if (k === T.own) {
         z.D.ownocc -= out;
         z.D.vacant += out;
       }
     }
   }
+  led.dissolved += gone;
   const total = sum(z.H.map((h) => sum(h)));
-  const inflow = p.formation * total;
+  const inflow = sh.natural === undefined ? p.formation * total : Math.max(0, sh.natural * total + gone);
   const young = Array.from({ length: N_Q }, (_, q) => sum(z.H[cix(q, 0)]!));
   const ys = sum(young);
   for (let q = 0; q < N_Q; q++) {

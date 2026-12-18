@@ -108,6 +108,19 @@ class Shocks(unittest.TestCase):
         with self.assertRaises(b.BuildError):
             h.migration_quarters({(2008, 1): 1.0}, {}, h.quarter_range((2008, 1), (2008, 4)), em_last_year=2008)
 
+    def test_natural_growth_is_household_growth_without_migration(self):
+        qs = h.quarter_range((2008, 1), (2008, 4))
+        hh = {q: 1000.0 + 10 * k + (3 if k % 4 == 0 else -1) for k, q in enumerate(h.quarter_range((2007, 3), (2009, 2)))}
+        out = h.natural_growth(hh, {q: 4.0 for q in qs}, qs)
+        for k, q in enumerate(qs):  # 10 a quarter, seasonal noise removed, less 4 of migration
+            self.assertAlmostEqual(out[q], 6 / hh[q])
+
+    def test_natural_growth_refuses_a_gap(self):
+        qs = h.quarter_range((2008, 1), (2008, 4))
+        hh = {q: 1000.0 for q in h.quarter_range((2007, 4), (2009, 2))}  # 2007Q3 is missing
+        with self.assertRaises(b.BuildError):
+            h.natural_growth(hh, {q: 0.0 for q in qs}, qs)
+
     def test_cost_index_is_one_at_the_base_and_weights_its_parts(self):
         qs = h.quarter_range((2008, 1), (2008, 2))
         labour = {qs[0]: 10.0, qs[1]: 12.0}
@@ -203,6 +216,14 @@ class FullHistory(unittest.TestCase):
         self.assertGreater(q[-1]["cc"], 1.2)
         self.assertEqual(q[0]["years"], 27)  # INE 24461: mean term of 2008
         self.assertTrue(all(20 <= s["years"] <= 30 for s in q))
+
+    def test_household_growth_of_the_path_matches_the_epa(self):
+        hh = 17.0e6
+        for s in self.shocks["quarters"]:
+            hh += s["natural"] * hh + s["intl"]
+        self.assertGreater(hh, 19.2e6)  # EPA: 17.1 million in 2008Q3, 19.8 in 2025Q3
+        self.assertLess(hh, 20.4e6)
+        self.assertTrue(all(abs(s["natural"]) < 0.01 for s in self.shocks["quarters"]))
 
     def test_targets_have_every_province(self):
         for name in ("price_appraisal", "sales", "completions"):

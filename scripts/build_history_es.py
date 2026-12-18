@@ -40,6 +40,7 @@ HIST_ASSUMPTIONS: dict[str, dict] = {
     "income_growth_tail": {"value": "repeat last", "why": "Years whose income is not yet published (2025) repeat the last published yearly growth."},
     "migration_splice": {"value": "EM to 2021, EMCR from 2022", "why": "The Estadistica de Migraciones (half-yearly, 2008-2022S1) was replaced by the EMCR (yearly, from 2021). Half-years are split evenly into quarters, years into four."},
     "persons_per_migrant_household": {"value": A("persons_per_migrant_household"), "why": "Same conversion of persons into households as the t0 pack."},
+    "natural_growth": {"value": "EPA household growth less foreign migration", "why": "Households formed less dissolved, as a share of all households: change of the EPA count over the four quarters around each one (removes the seasonal pattern and half of the sampling noise) less the migration of the path. One national rate for every province. The EPA counts households that live on their own, so in the bust, when fewer young people left home, the growth of potential households is understated."},
     "labour_share_of_cost": {"value": 0.4, "why": "Weight of labour in the residential construction cost index; the rest is materials. The ministry's own index (ICCE) could not be found on its CDN; 0.35-0.45 is the usual range for building work. B5 tests the sensitivity."},
     "materials_proxy": {"value": "IPRI intermediate goods", "why": "Industrial producer prices of intermediate goods (INE) stand in for building materials: they include cement, ceramics, steel and timber, but also chemicals and paper."},
     "labour_cost_smoothing": {"value": "centred 2x4 moving average", "why": "Labour cost per hour has a strong quarterly pattern (extra pay months); the moving average removes it. The two quarters at each end take the nearest average."},
@@ -225,6 +226,17 @@ def migration_quarters(em: dict, emcr: dict, qs: list, em_last_year: int) -> dic
     return out
 
 
+def natural_growth(households: dict, intl: dict, qs: list) -> dict:
+    """Quarterly growth of households without foreign migration: centred change over four quarters, less `intl`
+    (households), as a share of the households of the quarter."""
+    out = {}
+    for y, q in qs:
+        around = {k: ((4 * y + q - 1 + k) // 4, (q - 1 + k) % 4 + 1) for k in (-2, 0, 2)}
+        need(households, list(around.values()), "households")
+        out[(y, q)] = ((households[around[2]] - households[around[-2]]) / 4 - intl[(y, q)]) / households[(y, q)]
+    return out
+
+
 def cost_index(labour: dict, materials: dict, w_labour: float, qs: list) -> dict:
     need(labour, qs, "labour cost")
     need(materials, qs, "materials prices")
@@ -251,14 +263,17 @@ def build_shocks(raw: Path = RAW) -> dict:
     cc = cost_index(labour, materials, HIST_ASSUMPTIONS["labour_share_of_cost"]["value"], qs)
 
     hh = HIST_ASSUMPTIONS["persons_per_migrant_household"]["value"]
+    epa = values(one_series(_tempus(raw, "hist_households"), r"^Hogares\. Total Nacional\. Ambos sexos\. Total\. Total\.\s*$"), "Q")
+    natural = natural_growth({q: 1000 * v for q, v in epa.items()}, {q: persons[q] / hh for q in qs}, qs)
     quarters = [{"i": round(i[q], 5), "gY": round(gY[q], 6), "intl": round(persons[q] / hh), "cc": round(cc[q], 5),
+                  "natural": round(natural[q], 6),
                   "years": round(years[q], 2)} for q in qs]
     return {
         "start": qlabel(FIRST),
         "quarters": quarters,
         "meta": {
             "end": qlabel(LAST),
-            "sources": "INE: Estadistica de Hipotecas (tables 24457, 24460; term 24458, 24461), ECV (49146), Estadistica de Migraciones (24403), EMCR (69764), ETCL (6062), IPRI (76655).",
+            "sources": "INE: Estadistica de Hipotecas (tables 24457, 24460; term 24458, 24461), ECV (49146), Estadistica de Migraciones (24403), EMCR (69764), ETCL (6062), IPRI (76655), EPA (65269).",
             "income_last_published_year": inc_last,
             "migration_splice_check_2021": {"em": em_2021, "emcr": emcr.get(2021, math.nan)},
             "assumptions": HIST_ASSUMPTIONS,
@@ -563,7 +578,7 @@ def main() -> int:
         write_csv(df, TARGETS_OUT / f"{name}.csv")
     rows = [{"series": "shock_" + k, "zone": "es", "period": qlabel(qq), "value": s[k], "unit": u}
             for qq, s in zip(quarter_range(FIRST, LAST), shocks["quarters"])
-            for k, u in (("i", "annual rate"), ("gY", "quarterly growth"), ("intl", "households per quarter"), ("cc", "index 2008Q1=1"), ("years", "years"))]
+            for k, u in (("i", "annual rate"), ("gY", "quarterly growth"), ("intl", "households per quarter"), ("cc", "index 2008Q1=1"), ("natural", "share of households per quarter"), ("years", "years"))]
     write_csv(pd.DataFrame(rows, columns=["series", "zone", "period", "value", "unit"]), TARGETS_OUT / "shocks.csv")
     LOG.info("wrote %s and %s", SHOCKS_OUT.relative_to(ROOT), TARGETS_OUT.relative_to(ROOT))
     return 0

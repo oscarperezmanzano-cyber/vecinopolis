@@ -103,6 +103,9 @@ export interface Shock {
   str: number[]; // annual gross STR revenue per dwelling, per zone
   intl: number; // net international household arrivals per quarter (whole country); negative = net departures
   cc: number; // construction cost index (1 = base)
+  /** Net growth of potential households without foreign migration, share per quarter (formation less dissolution).
+   *  Left out, formation is params.formation. Formation cannot be negative: the most a zone loses is what dissolves. */
+  natural?: number;
   // Credit conditions of the quarter; each one left out takes the parameter (LTV, dstiMax, mortgageYears).
   dsti?: number; // most of income the instalment may take
   ltv?: number; // loan-to-value at origination

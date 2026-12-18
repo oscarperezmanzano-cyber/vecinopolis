@@ -213,6 +213,14 @@
       "use": "History (F3 B2): the same rate, yearly since 2003: shock i for 2008, before the monthly series starts."
     },
     {
+      "key": "hist_households",
+      "publisher": "INE",
+      "operation": "EPA",
+      "table": 65269,
+      "nult": 80,
+      "use": "History (F3 B3c): number of households of Spain, quarterly since 2002: growth of households without foreign migration, shock natural."
+    },
+    {
       "key": "hist_mortgage_term",
       "publisher": "INE",
       "operation": "Estadística de Hipotecas (H)",

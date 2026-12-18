@@ -35,6 +35,7 @@ serie para leerla en una hoja de cálculo.
 | `shock_gY` | Crecimiento trimestral de la renta neta media por hogar | INE, ECV, tabla 49146 | La encuesta del año y recoge la renta de y−1. Crecimiento anual repartido en cuatro trimestres iguales. 2025 repite el crecimiento de 2024 (la ECV de 2026 aún no ha salido) |
 | `shock_intl` | Saldo migratorio con el extranjero, en hogares por trimestre | INE: EM, tabla 24403 (semestral, 2008–2021) y EMCR, tabla 69764 (anual, desde 2022) | Personas / 2,5 personas por hogar, igual que el pack de t0. Es negativo de 2010 a 2015 |
 | `shock_years` | Plazo medio de las hipotecas sobre viviendas al constituirse, en años | INE, Estadística de Hipotecas, tablas 24458 (mensual, desde 2009) y 24461 (anual) | Igual que `shock_i`: media trimestral y, en 2008, la media anual (27 años). El motor lo usa como plazo del préstamo |
+| `shock_natural` | Crecimiento trimestral de los hogares sin la migración exterior (formación menos disolución), sobre el total de hogares | INE, EPA, tabla 65269 (hogares, total nacional, trimestral) | Variación centrada de cuatro trimestres menos `shock_intl`. Una sola tasa para todas las provincias (supuesto `natural_growth`) |
 | `shock_cc` | Índice de coste de construcción (2008Q1 = 1) | INE: ETCL, tabla 6062 (coste laboral por hora en construcción) e IPRI, tabla 76655 (bienes intermedios) | 0,4 × mano de obra (media móvil centrada 2×4, que quita la estacionalidad) + 0,6 × materiales |
 
 ## Series objetivo
