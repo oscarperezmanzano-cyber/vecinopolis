@@ -40,7 +40,8 @@ uv venv .venv; uv pip install --python .venv/Scripts/python.exe -r scripts/requi
 Backtest 2008–2025 (spec F3): `scripts/build_history_es.py --apply` writes the 2008 pack (`packs/es-2008.json`), the
 shock path (`packs/es-shocks-2008.json`) and the observed targets (`data/backtest/es/`, with a data dictionary).
 `scripts/fit_es.py --apply` fits the free parameters to those targets through the CLI and writes `data/fit/es/`
-(read `docs/review/2026-12-17-ajuste-b3.md` first: the model does not yet reproduce the bust).
+(read `docs/review/2026-12-18-estructura-b3c.md` first: 7 of the 10 tolerance checks pass, and the model still falls too
+little and too late in the bust).
 
 | What | Source |
 |---|---|
