@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vecinópolis: el modelo contra los datos</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="bt">
+  <header class="top">
+    <div>
+      <h1>El modelo contra los datos <span>España, 2008–2025</span></h1>
+      <p class="lede">El modelo arranca en 2008 con los tipos de interés, la renta, el total de hogares y el coste de construir de cada año. Aquí se compara lo que da con lo que pasó.</p>
+    </div>
+    <a href="index.html">Volver al simulador</a>
+  </header>
+
+  <main class="bt-main">
+    <section>
+      <h2>Para qué sirve y para qué no</h2>
+      <ul id="verdicts" class="verdicts"></ul>
+    </section>
+
+    <section>
+      <h2>Míralo tú</h2>
+      <div class="bt-filter">
+        <label>Territorio <select id="zone"></select></label>
+        <ul class="keys" aria-label="Leyenda"><li><i class="k-data"></i>Dato oficial</li><li><i class="k-model"></i>Modelo</li></ul>
+      </div>
+      <div id="charts" class="charts"></div>
+      <p id="zone-note" class="hint"></p>
+      <details class="map-table"><summary>Errores de este territorio como tabla</summary><div class="scroll"><table id="errors"></table></div></details>
+      <details class="map-table"><summary>Series de este territorio, año a año</summary><div class="scroll"><table id="values"></table></div></details>
+    </section>
+
+    <section class="bt-two">
+      <div>
+        <h2>Provincia a provincia, no acierta</h2>
+        <p id="apart-text"></p>
+        <div id="dots"></div>
+      </div>
+      <div>
+        <h2>Dónde se equivoca más</h2>
+        <div class="map-controls"><label>Error medio en <select id="map-series"></select></label></div>
+        <div id="map"></div>
+        <ul id="map-legend" class="map-legend"></ul>
+        <details class="map-table"><summary>Ver como tabla</summary><div class="scroll"><table id="map-table"></table></div></details>
+      </div>
+    </section>
+
+    <section>
+      <h2>¿Y si se construye más?</h2>
+      <p>Si desde 2008 se hubiera iniciado un 50 % más de viviendas, el modelo da un precio y un alquiler más bajos en 2025. Cuánto baja el precio depende de un coeficiente que estos datos no permiten medir: lo tomamos de un libro. Por eso damos el rango entero.</p>
+      <div class="scroll"><table id="build" class="plain"></table></div>
+    </section>
+
+    <section>
+      <h2>Las diez comprobaciones</h2>
+      <p>Los límites se aprobaron antes de ajustar el modelo.</p>
+      <div class="scroll"><table id="checks" class="plain"></table></div>
+    </section>
+
+    <section>
+      <h2>Lo que no reproduce</h2>
+      <ul id="misses"></ul>
+      <p class="hint">El modelo se ajustó con estos mismos años, así que acertar aquí no prueba que sepa predecir. Datos: INE, Ministerio de Vivienda y CGPJ. Código, series y errores, en el repositorio.</p>
+    </section>
+  </main>
+  <div id="tip" class="tip" role="status" hidden></div>
+  <script src="dist/backtest.js"></script>
+</body>
+</html>

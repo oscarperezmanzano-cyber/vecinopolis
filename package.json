@@ -11,7 +11,8 @@
     "sim": "tsx src/cli.ts",
     "bench": "tsx scripts/bench.ts",
     "golden": "tsx scripts/golden.ts",
-    "build:web": "esbuild web/main.ts --bundle --format=iife --outfile=web/dist/app.js"
+    "figures": "tsx scripts/figures.ts",
+    "build:web": "esbuild app=web/main.ts backtest=web/backtest.ts --bundle --format=iife --outdir=web/dist"
   },
   "devDependencies": {
     "@types/node": "22.20.6",

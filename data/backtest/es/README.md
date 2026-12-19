@@ -49,6 +49,17 @@ serie para leerla en una hoja de cálculo.
 | `completions.csv` | `completions`: viviendas al año | 52 | 2008–2025, anual | MIVAU: libres terminadas (32201) más protegidas con calificación definitiva (31306) | Terminaciones, libres más protegidas |
 | `rent_serpavi.csv` | `rent_serpavi`: EUR/mes | 50 | 2011–2024, anual | MIVAU, SERPAVI (IRPF) | Mediana del alquiler de los contratos vigentes que se declaran a Hacienda |
 | `rent_cpi.csv` | `rent_cpi`, base 2021 = 100 | `es` | 2008Q1–2025Q4, trimestral | INE, IPC, alquiler de vivienda (24079) | Alquileres en vigor, no contratos nuevos |
+| `population.csv` | `population`: personas a 1 de enero | 52 | 2008–2021, anual | INE, Cifras oficiales de población (2852) | No se ajusta a ella: sirve para ver si los hogares del modelo van donde fue la gente (B4) |
+
+## Informe: `report/`
+
+Lo escribe `scripts/report_es.py --apply` con el ajuste de referencia. Lectura en `docs/review/2026-12-19-backtest-b4.md`.
+
+| Fichero | Qué tiene |
+|---|---|
+| `errors.csv` | Una fila por serie, zona y tramo de años (`all`, `bust` 2008–2013, `recovery` 2014–2019, `last` 2020–2025): número de datos, error medio absoluto (`mape`), sesgo (`bias`) y el error de dos reglas sin modelo: todo sigue como al principio (`mape_flat`) y la provincia hace lo que el país (`mape_nation`) |
+| `provinces.csv` | Cambio de cada provincia entre dos años, modelo y dato. En `people`, hogares del modelo frente a población |
+| `report.json` | Lo mismo y las series, para la página `web/backtest.html` |
 
 ## Lo que hay que saber antes de comparar
 

@@ -150,6 +150,13 @@ El detalle está en el informe de revisión, §3.
 
 ### B4. Informe de backtest
 
+**Hecho (2026-12-19).** Lectura en `docs/review/2026-12-19-backtest-b4.md`, página en `web/backtest.html`, datos en
+`data/backtest/es/report/`.
+- **Hallazgo:** el país sale bien (precio, 3,4 % de error) y las provincias no. Desde 2013 la correlación entre el cambio real del
+  precio y el del modelo es de −0,33, y «la provincia hace lo mismo que el país» gana al modelo en 40 de 52.
+- Los hogares del modelo no siguen a la población de cada provincia (correlación 0,06), y en los datos el precio sí (0,73).
+- **B3e, propuesto, antes que B5:** crecimiento de los hogares por provincia como dato, en vez de una tasa única.
+
 Error por zona y periodo (MAPE) para cada serie, gráfico observado frente a modelo, y la lista de lo que no se
 reproduce. Se publica con el paquete.
 

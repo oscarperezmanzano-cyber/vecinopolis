@@ -349,14 +349,14 @@ class Model:
         self.size: int | None = None
         self.lock = threading.Lock()  # the jacobian evaluates in threads; the log and the cache are shared
 
-    def frame(self, x, policy: dict | None = None) -> pd.DataFrame:
+    def frame(self, x, policy: dict | None = None, fields: str = FIELDS) -> pd.DataFrame:
         params, credit = split(x, self.free)
         paths = credit_paths(len(self.shocks["quarters"]), credit)
         with tempfile.TemporaryDirectory() as tmp:
             sh = Path(tmp) / "shocks.json"
             sh.write_text(json.dumps(with_credit(self.shocks, paths)), encoding="utf-8")
             cmd = ["node", str(TSX), "src/cli.ts", "--pack", str(PACK), "--shocks", str(sh),
-                   "--params", json.dumps(params), "--fields", FIELDS, "--json"]
+                   "--params", json.dumps(params), "--fields", fields, "--json"]
             if policy:
                 cmd += ["--policy", json.dumps(policy)]
             res = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=600)
