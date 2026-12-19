@@ -251,6 +251,7 @@ def natural_growth(households: dict, intl: dict, qs: list) -> dict:
     return out
 
 
+HOUSEHOLD_JUMP = 0.03  # most a province's count may move in a quarter; the largest of 2021-2026 is 0.9 % (Almeria)
 HOUSEHOLD_SPLICE = 0.05  # median gap allowed between the households of 2021 rolled forward and counted
 
 
@@ -277,6 +278,10 @@ def household_shares(main: dict, pop: dict, counts: dict, qs: list) -> dict[str,
                     size[c][(y, q)] = per_head * p[2021] * n[(y, q)] / n[start]
         except KeyError as e:
             raise BuildError(f"households of province {c}: no data for {e}") from e
+        counted = sorted(q for q in n if q >= start)
+        for a, z in zip(counted, counted[1:]):
+            if not (n[a] > 0 and n[z] > 0 and abs(n[z] / n[a] - 1) <= HOUSEHOLD_JUMP):
+                raise BuildError(f"households of province {c}: {n[a]:,.0f} in {qlabel(a)} and {n[z]:,.0f} in {qlabel(z)}")
     ratio = pd.Series({c: main[c] / census_population(pop[c]) * pop[c][2021] / counts[c][start] for c in main})
     gap = (ratio / ratio.median() - 1).abs()
     if gap.median() > HOUSEHOLD_SPLICE or gap.max() > 3 * HOUSEHOLD_SPLICE:

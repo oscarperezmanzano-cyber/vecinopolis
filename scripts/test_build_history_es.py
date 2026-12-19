@@ -154,6 +154,13 @@ class Shocks(unittest.TestCase):
         with self.assertRaisesRegex(b.BuildError, "02"):
             h.household_shares(main, {"01": pop["01"]}, counts, span)
 
+    def test_household_shares_refuse_a_count_that_jumps_in_one_quarter(self):
+        for bad in (0.0, -5.0, float("nan"), 1.3, 1000.0):  # times the real count, in a quarter the splice does not look at
+            main, pop, counts, span = self.household_inputs()
+            counts["01"][(2022, 3)] *= bad
+            with self.subTest(bad=bad), self.assertRaisesRegex(b.BuildError, "province 01.*2022Q3"):
+                h.household_shares(main, pop, counts, span)
+
     def test_arrivals_add_up_to_the_foreign_balance(self):
         span = h.quarter_range((2019, 1), (2021, 4))
         qs = span[2:-2]

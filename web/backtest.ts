@@ -13,10 +13,10 @@ const LABELLED = ['29', '28', '07', '13', '45'];
 let zone = 'es';
 let mapSeries: SeriesKey = 'price';
 
-/** The share of provinces where the model beats the rule "the province does what the country did". */
+/** Provinces where the rule "the province does what the country did" beats the model. Ties are nobody's. */
 const beatsNation = (key: SeriesKey) => {
   const e = provinces.map((z) => R.errors[z]?.[key]?.all).filter((x) => x !== undefined);
-  return { won: e.filter((x) => x.nation !== null && x.mape < x.nation).length, of: e.length };
+  return { lost: e.filter((x) => x.nation !== null && x.mape > x.nation).length, of: e.length };
 };
 const apart = (series: string, from: string) => R.apart.find((a) => a.series === series && a.from === from)!;
 const corr = (v: number) => v.toFixed(2).replace('.', ',').replace('-', '−');
@@ -160,11 +160,11 @@ const CHECKS: Record<string, [string, string]> = {
 function renderFixed(): void {
   const t = R.tolerance;
   const passed = Object.values(t).filter((c) => c.ok).length;
-  const price = beatsNation('price'), sales = beatsNation('sales');
+  const price = beatsNation('price'), rents = beatsNation('rent'), sales = beatsNation('sales');
   const es = R.errors.es!;
   $('#verdicts').innerHTML = [
     ['ok', `<b>España en conjunto: sí, con reservas.</b> El precio se desvía un ${percent(es.price!.all!.mape)} de media y el alquiler, un ${percent(es.rent!.all!.mape)}. Pasa ${passed} de las ${Object.keys(t).length} comprobaciones.`],
-    ['ko', `<b>Comparar provincias: con mucha cautela.</b> Ordena bastante bien dónde subió más el precio, pero se equivoca en cuánto. Suponer que cada provincia hace lo mismo que el país acierta más en ${price.of - price.won} de ${price.of} en precio, y en ${sales.of - sales.won} de ${sales.of} en compraventas.`],
+    ['ko', `<b>Comparar provincias: con mucha cautela.</b> Desde 2013 ordena bastante bien dónde subió más el precio, pero se equivoca en cuánto. Suponer que cada provincia hace lo mismo que el país acierta más en ${price.lost} de ${price.of} en precio, en ${rents.lost} de ${rents.of} en alquiler y en ${sales.lost} de ${sales.of} en compraventas.`],
     ['ko', '<b>Predecir el futuro: no está probado.</b> El modelo se ajustó con los mismos años que se enseñan aquí.'],
   ].map(([c, s]) => `<li class="${c}"><span aria-hidden="true">${c === 'ok' ? '✓' : '✗'}</span><p>${s}</p></li>`).join('');
 
