@@ -47,6 +47,7 @@ describe('parseShocks', () => {
     const sh = parseShocks({ quarters: [{ dsti: 0.45, ltv: 0.9, years: 27, loans: 0.7, natural: -0.002, forced: lab.zones.map(() => 5) }, {}] }, lab);
     expect(sh.path[0]).toMatchObject({ dsti: 0.45, ltv: 0.9, years: 27, loans: 0.7, natural: -0.002, forced: lab.zones.map(() => 5) });
     expect('dsti' in sh.path[1]!).toBe(false);
+    expect(parseShocks({ quarters: [{ arrivals: [5, -5, 0] }] }, lab).path[0]!.arrivals).toEqual([5, -5, 0]);
   });
 
   it.each([
@@ -54,6 +55,8 @@ describe('parseShocks', () => {
     [{ quarters: [{ dsti: 1.5 }] }, 'quarters[0].dsti'],
     [{ quarters: [{ ltv: 1.2 }] }, 'quarters[0].ltv'],
     [{ quarters: [{ forced: [1] }] }, 'quarters[0].forced: expected'],
+    [{ quarters: [{ arrivals: [1] }] }, 'quarters[0].arrivals: expected'],
+    [{ quarters: [{ arrivals: ['1', 2, 3] }] }, 'quarters[0].arrivals'],
     [{ quarters: [{ natural: 0.06 }] }, 'quarters[0].natural'],
     [{ quarters: [{ natural: -0.06 }] }, 'quarters[0].natural'],
     [{ quarters: [{ loans: -0.1 }] }, 'quarters[0].loans'],

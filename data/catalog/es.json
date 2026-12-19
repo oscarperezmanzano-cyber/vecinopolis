@@ -221,6 +221,14 @@
       "use": "History (F3 B3c): number of households of Spain, quarterly since 2002: growth of households without foreign migration, shock natural."
     },
     {
+      "key": "hist_households_province",
+      "publisher": "INE",
+      "operation": "ECP",
+      "table": 60133,
+      "nult": 40,
+      "use": "History (F3 B3e): households by province, quarterly since 2021: net arrivals per province, shock arrivals. Same table as households_size, with every quarter."
+    },
+    {
       "key": "hist_foreclosures_court",
       "publisher": "CGPJ",
       "operation": "Efecto de la crisis en los órganos judiciales, series por provincias",

@@ -127,6 +127,9 @@ export interface Shock {
    *  households that live on their own (what a household count measures); the growth adds potential households.
    *  Left out, formation is params.formation. Formation cannot be negative: the most a zone loses is what dissolves. */
   natural?: number;
+  /** Net household arrivals per zone, from other zones and from abroad together (negative: departures). Given, they
+   *  replace the migration of the model and `intl`: the path of the past uses them, because where people went is data. */
+  arrivals?: number[];
   forced?: number[]; // foreclosures on main homes that come to an end this quarter, per zone (default none)
   // Credit conditions of the quarter; each one left out takes the parameter (LTV, dstiMax, mortgageYears).
   dsti?: number; // most of income the instalment may take
