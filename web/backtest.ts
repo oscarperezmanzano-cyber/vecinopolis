@@ -13,10 +13,10 @@ const LABELLED = ['29', '28', '07', '13', '45'];
 let zone = 'es';
 let mapSeries: SeriesKey = 'price';
 
-/** The share of provinces where the model beats the rule "the province does what the country did". */
+/** Provinces where the rule "the province does what the country did" beats the model. Ties are nobody's. */
 const beatsNation = (key: SeriesKey) => {
   const e = provinces.map((z) => R.errors[z]?.[key]?.all).filter((x) => x !== undefined);
-  return { won: e.filter((x) => x.nation !== null && x.mape < x.nation).length, of: e.length };
+  return { lost: e.filter((x) => x.nation !== null && x.mape > x.nation).length, of: e.length };
 };
 const apart = (series: string, from: string) => R.apart.find((a) => a.series === series && a.from === from)!;
 const corr = (v: number) => v.toFixed(2).replace('.', ',').replace('-', '−');
@@ -160,16 +160,16 @@ const CHECKS: Record<string, [string, string]> = {
 function renderFixed(): void {
   const t = R.tolerance;
   const passed = Object.values(t).filter((c) => c.ok).length;
-  const price = beatsNation('price');
+  const price = beatsNation('price'), rents = beatsNation('rent'), sales = beatsNation('sales');
   const es = R.errors.es!;
   $('#verdicts').innerHTML = [
     ['ok', `<b>España en conjunto: sí, con reservas.</b> El precio se desvía un ${percent(es.price!.all!.mape)} de media y el alquiler, un ${percent(es.rent!.all!.mape)}. Pasa ${passed} de las ${Object.keys(t).length} comprobaciones.`],
-    ['ko', `<b>Comparar provincias: no.</b> Suponer que cada provincia hace lo mismo que el país acierta más que el modelo en ${price.of - price.won} de ${price.of}.`],
+    ['ko', `<b>Comparar provincias: con mucha cautela.</b> Desde 2013 ordena bastante bien dónde subió más el precio, pero se equivoca en cuánto. Suponer que cada provincia hace lo mismo que el país acierta más en ${price.lost} de ${price.of} en precio, en ${rents.lost} de ${rents.of} en alquiler y en ${sales.lost} de ${sales.of} en compraventas.`],
     ['ko', '<b>Predecir el futuro: no está probado.</b> El modelo se ajustó con los mismos años que se enseñan aquí.'],
   ].map(([c, s]) => `<li class="${c}"><span aria-hidden="true">${c === 'ok' ? '✓' : '✗'}</span><p>${s}</p></li>`).join('');
 
   const a = apart('price', '2013'), p = R.price_follows_people;
-  $('#apart-text').textContent = `Si el modelo acertara, los puntos caerían sobre la línea discontinua. No hay relación útil: la correlación es ${corr(a.r)}. En los datos, el precio sube donde crece la población (${corr(p.data)}); en el modelo, no (${corr(p.model)}), porque reparte mal los hogares entre provincias.`;
+  $('#apart-text').textContent = `Si el modelo acertara, los puntos caerían sobre la línea discontinua. El orden se parece (correlación ${corr(a.r)}), pero las diferencias se quedan cortas: entre provincias, el cambio del precio varía ${percent(a.sd_model, 0).replace(' %', '')} puntos en el modelo y ${percent(a.sd_data, 0).replace(' %', '')} en la realidad. Ese parecido sale sobre todo de que le damos al modelo adónde fue la gente: en los datos, basta con saber cuánto creció la población de cada provincia para acertar igual de bien o mejor (${corr(p.data)}).`;
 
   $('#build').innerHTML = '<tr><th>Cuánto pesa el número de viviendas en el precio</th><th>Precio en 2025</th><th>Alquiler en 2025</th></tr>'
     + R.build.map((b) => {
@@ -188,8 +188,9 @@ function renderFixed(): void {
   const built = es.completions!.last!, sold = es.sales!.last!, rent = es.rent!.last!;
   const ppl = apart('people', '2014');
   $('#misses').innerHTML = [
-    `<b>Las diferencias entre provincias</b>, en precio, alquiler y compraventas.`,
-    `<b>Adónde se mudan los hogares.</b> Entre 2014 y 2021, los hogares del modelo no siguen a la población real (correlación ${corr(ppl.r)}).`,
+    `<b>Cuánto se separan las provincias.</b> En precio, se queda corto. En compraventas ni siquiera acierta el orden (correlación ${corr(apart('sales', '2013').r)}).`,
+    `<b>Hogares que encuentran casa.</b> El modelo recibe los hogares que hubo, pero deja a muchos esperando aunque haya pisos vacíos. Por eso los hogares con casa crecen menos que en la realidad, y en 2014–2021 siguen a la población solo a medias (correlación ${corr(ppl.r)}).`,
+    `<b>El precio reciente.</b> De 2020 a 2025 se pasa un ${percent(es.price!.last!.bias, 0)}.`,
     `<b>La obra reciente.</b> De 2020 a 2025 el modelo termina un ${percent(-built.bias, 0)} menos de viviendas de las que se acabaron.`,
     `<b>El alquiler reciente.</b> De 2020 a 2024 se queda un ${percent(-rent.bias, 0)} por debajo.`,
     `<b>Las compraventas desde 2020</b>, un ${percent(sold.bias, 0)} por encima del dato. El modelo no tiene el confinamiento ni las ventas entre propietarios.`,

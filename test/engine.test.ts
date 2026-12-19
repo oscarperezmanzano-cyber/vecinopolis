@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { lab } from '../packs/lab';
 import { basePolicy, initWorld, validatePack } from '../src/init';
+import { checkInvariants } from '../src/invariants';
 import { simulate } from '../src/simulate';
 import { step } from '../src/step';
 import type { Policy } from '../src/types';
@@ -99,6 +100,25 @@ describe('engine invariants', () => {
     const led = step(w, lab, pol, { ...lab.baseShock, natural: 0.01 }).ledger;
     expect((led.formed - led.dissolved) / (0.01 * housed)).toBeCloseTo(1, 1.5);
     expect(step(w, lab, pol, { ...lab.baseShock, natural: -0.05 }).ledger.formed).toBe(0);
+  });
+
+  it('net arrivals given as data decide where people go: no internal moves, and the sum is the foreign balance', () => {
+    const pol = basePolicy(lab);
+    const w = initWorld(lab, pol);
+    const people = (x: typeof w) => x.zones.map((z) => z.homeless + z.H.flat().reduce((a, b) => a + b, 0));
+    const quiet = { ...lab.baseShock, natural: 0, intl: 12345 };
+    const still = step(w, lab, pol, { ...quiet, arrivals: lab.zones.map(() => 0) });
+    const moved = step(w, lab, pol, { ...quiet, arrivals: [500, -300, 100] });
+    const [a, b] = [people(still.state), people(moved.state)];
+    expect(b[0]! - a[0]!).toBeCloseTo(500, 6);
+    expect(b[1]! - a[1]!).toBeCloseTo(-300, 6);
+    expect(b[2]! - a[2]!).toBeCloseTo(100, 6);
+    expect(moved.ledger.intl).toBeCloseTo(300, 6); // `intl` is not added on top
+    expect(checkInvariants(w, moved.state, moved.ledger, lab)).toEqual([]);
+    // A zone cannot lose more than the households that are searching.
+    const drained = step(w, lab, pol, { ...quiet, arrivals: [-1e9, 0, 0] });
+    expect(checkInvariants(w, drained.state, drained.ledger, lab)).toEqual([]);
+    expect(drained.ledger.intl).toBeGreaterThan(-people(w)[0]!);
   });
 
   it('is deterministic', () => {

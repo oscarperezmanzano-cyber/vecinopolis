@@ -40,11 +40,12 @@ uv venv .venv; uv pip install --python .venv/Scripts/python.exe -r scripts/requi
 Backtest 2008–2025 (spec F3): `scripts/build_history_es.py --apply` writes the 2008 pack (`packs/es-2008.json`), the
 shock path (`packs/es-shocks-2008.json`) and the observed targets (`data/backtest/es/`, with a data dictionary).
 `scripts/fit_es.py --apply` fits the free parameters to those targets through the CLI and writes `data/fit/es/`
-(read `docs/review/2026-12-18-caida-b3d.md` first: 8 of the 10 tolerance checks pass, and how much building more lowers the
+(read `docs/review/2026-12-19-hogares-b3e.md` first: 9 of the 10 tolerance checks pass, and how much building more lowers the
 price depends on an elasticity that is imposed, not measured by these data).
 `scripts/report_es.py --apply` compares the reference fit with the data by province and writes `data/backtest/es/report/`; the
-page `web/backtest.html` shows it. **The country is reproduced, the differences between provinces are not**: read
-`docs/review/2026-12-19-backtest-b4.md` before using any provincial result.
+page `web/backtest.html` shows it. **The country is reproduced; provinces only in rough order**,
+and only because the path tells the model where households went. Going forward it decides that alone, and poorly: read
+`docs/review/2026-12-19-hogares-b3e.md` before using any provincial result.
 
 | What | Source |
 |---|---|

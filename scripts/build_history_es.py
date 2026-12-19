@@ -41,6 +41,7 @@ HIST_ASSUMPTIONS: dict[str, dict] = {
     "migration_splice": {"value": "EM to 2021, EMCR from 2022", "why": "The Estadistica de Migraciones (half-yearly, 2008-2022S1) was replaced by the EMCR (yearly, from 2021). Half-years are split evenly into quarters, years into four."},
     "persons_per_migrant_household": {"value": A("persons_per_migrant_household"), "why": "Same conversion of persons into households as the t0 pack."},
     "natural_growth": {"value": "EPA household growth less foreign migration", "why": "Households formed less dissolved, as a share of all households: change of the EPA count over the four quarters around each one (removes the seasonal pattern and half of the sampling noise) less the migration of the path. One national rate for every province. The EPA counts households that live on their own, so in the bust, when fewer young people left home, the growth of potential households is understated."},
+    "arrivals": {"value": "province growth less the national natural rate", "why": "Households of each province: 2011 census moved with the Padron to 2021 and with the ECP count after. What its growth exceeds the national natural rate counts as net arrivals, so a province that ages shows as departures. Household size is taken to change at the same pace everywhere until 2021; the 2021 count checks it (median gap 2.6 %)."},
     "foreclosures_lag": {"value": 4, "why": "Quarters from the court filing to the home being empty. Spanish foreclosures took one to three years in the crisis; the shortest is used so that the path can start in 2008 with the filings of 2007."},
     "foreclosures_home_share": {"value": "INE / CGPJ by year, 2014 before 2014", "why": "Court filings (CGPJ) count every mortgage foreclosure; the INE counts, from 2014, those started on the main home of a person (43 % that year). Years before 2014 take the share of 2014. How many end in repossession is not data: params.forcedShare."},
     "labour_share_of_cost": {"value": 0.4, "why": "Weight of labour in the residential construction cost index; the rest is materials. The ministry's own index (ICCE) could not be found on its CDN; 0.35-0.45 is the usual range for building work. B5 tests the sensitivity."},
@@ -250,6 +251,56 @@ def natural_growth(households: dict, intl: dict, qs: list) -> dict:
     return out
 
 
+HOUSEHOLD_JUMP = 0.03  # most a province's count may move in a quarter; the largest of 2021-2026 is 0.9 % (Almeria)
+HOUSEHOLD_SPLICE = 0.05  # median gap allowed between the households of 2021 rolled forward and counted
+
+
+def census_population(p: dict[int, float]) -> float:
+    """Residents on 1 November 2011, the date of the census, between the two Januaries."""
+    return p[2011] + 10 / 12 * (p[2012] - p[2011])
+
+
+def household_shares(main: dict, pop: dict, counts: dict, qs: list) -> dict[str, dict]:
+    """Share of the households of the country that live in each province, per quarter. Until 2021 the households of the
+    2011 census move with the population of 1 January (the size of the household is taken to change at the same pace
+    everywhere); from 2021Q1 they grow as the count of the ECP. The two meet in 2021Q1, where the count checks the
+    roll-forward of ten years: it must agree, province by province, once the common level is taken out."""
+    start, size = (2021, 1), {}
+    for c in main:
+        try:
+            p, n = pop[c], counts[c]
+            per_head = main[c] / census_population(p)
+            size[c] = {}
+            for y, q in qs:
+                if (y, q) < start:
+                    size[c][(y, q)] = per_head * (p[y] + (q - 1) / 4 * (p[y + 1] - p[y]))
+                else:
+                    size[c][(y, q)] = per_head * p[2021] * n[(y, q)] / n[start]
+        except KeyError as e:
+            raise BuildError(f"households of province {c}: no data for {e}") from e
+        counted = sorted(q for q in n if q >= start)
+        for a, z in zip(counted, counted[1:]):
+            if not (n[a] > 0 and n[z] > 0 and abs(n[z] / n[a] - 1) <= HOUSEHOLD_JUMP):
+                raise BuildError(f"households of province {c}: {n[a]:,.0f} in {qlabel(a)} and {n[z]:,.0f} in {qlabel(z)}")
+    ratio = pd.Series({c: main[c] / census_population(pop[c]) * pop[c][2021] / counts[c][start] for c in main})
+    gap = (ratio / ratio.median() - 1).abs()
+    if gap.median() > HOUSEHOLD_SPLICE or gap.max() > 3 * HOUSEHOLD_SPLICE:
+        raise BuildError(f"households of 2021: rolled forward and counted differ by {gap.median():.1%} (median), {gap.max():.1%} in {gap.idxmax()}")
+    total = {q: sum(size[c][q] for c in size) for q in qs}
+    return {c: {q: size[c][q] / total[q] for q in qs} for c in size}
+
+
+def net_arrivals(households: dict, shares: dict[str, dict], natural: dict, qs: list) -> dict[str, dict]:
+    """Households each province gains from the others and from abroad: its growth (centred over four quarters, like
+    `natural_growth`) less the national natural rate. They add up to the foreign balance by construction."""
+    out: dict[str, dict] = {c: {} for c in shares}
+    for y, q in qs:
+        lo, hi = (((4 * y + q - 1 + k) // 4, (q - 1 + k) % 4 + 1) for k in (-2, 2))
+        for c, s in shares.items():
+            out[c][(y, q)] = (households[hi] * s[hi] - households[lo] * s[lo]) / 4 - natural[(y, q)] * households[(y, q)] * s[(y, q)]
+    return out
+
+
 COURT_MAX_UNPACKED = 60 * 1024 * 1024  # the real file unpacks to 12 MB
 COURT_MAX_FILINGS = 1e6  # per cell; the worst year of the whole country had 94,000
 
@@ -375,11 +426,17 @@ def build_shocks(raw: Path = RAW, geo: Geo | None = None) -> dict:
     count = {q: 1000 * v for q, v in epa.items()}  # published in thousands
     check_households(count)
     natural = natural_growth(count, {q: persons[q] / hh for q in qs}, qs)
+    pop = annual_by_place(raw, "hist_population", r"^[^.]+\. Total\. Total habitantes\. Personas\.", geo.province)
+    main = {c: v[2011] for c, v in annual_by_place(raw, "hist_census_2011", r"^[^.]+\. Vivienda principal\. Total habitantes\. Vivienda\.", geo.province).items()}
+    counts = {c: values(d, "Q") for c, d in series_by_place(_tempus(raw, "hist_households_province"), r"\. Total\. Hogares en viviendas familiares", geo.province).items()}
+    shares = household_shares({p.code: main[p.code] for p in geo.provinces}, pop, counts, quarter_range((2007, 3), (2026, 2)))
+    arrivals = net_arrivals(count, shares, natural, qs)
     home = values(one_series(_tempus(raw, "hist_foreclosures_home"), r"^Total Nacional\. N.mero\. Vivienda principal\."), "Q")
     forced = forced_path(court_quarters(court_sheet(raw / "hist_foreclosures_court.xlsx"), geo), home, qs,
                          HIST_ASSUMPTIONS["foreclosures_lag"]["value"])
     quarters = [{"i": round(i[q], 5), "gY": round(gY[q], 6), "intl": round(persons[q] / hh), "cc": round(cc[q], 5),
                   "natural": round(natural[q], 6),
+                  "arrivals": [round(arrivals[p.code][q], 1) for p in geo.provinces],
                   "years": round(years[q], 2),
                   "forced": [round(forced[p.code][q], 1) for p in geo.provinces]} for q in qs]
     return {
@@ -387,7 +444,7 @@ def build_shocks(raw: Path = RAW, geo: Geo | None = None) -> dict:
         "quarters": quarters,
         "meta": {
             "end": qlabel(LAST),
-            "sources": "INE: Estadistica de Hipotecas (tables 24457, 24460; term 24458, 24461), ECV (49146), Estadistica de Migraciones (24403), EMCR (69764), ETCL (6062), IPRI (76655), EPA (65269), EH (24468). CGPJ: Efecto de la crisis en los organos judiciales (foreclosures filed).",
+            "sources": "INE: Estadistica de Hipotecas (tables 24457, 24460; term 24458, 24461), ECV (49146), Estadistica de Migraciones (24403), EMCR (69764), ETCL (6062), IPRI (76655), EPA (65269), EH (24468), Padron (2852), Censo 2011 and ECP (60133) for arrivals. CGPJ: Efecto de la crisis en los organos judiciales (foreclosures filed).",
             "income_last_published_year": inc_last,
             "migration_splice_check_2021": {"em": em_2021, "emcr": emcr.get(2021, math.nan)},
             "assumptions": HIST_ASSUMPTIONS,
@@ -590,7 +647,7 @@ def load_inputs_2008(raw: Path = RAW, geo: Geo | None = None, shocks: dict | Non
     for c in codes:
         try:
             p = pop[c]
-            pop_census = p[2011] + 10 / 12 * (p[2012] - p[2011])
+            pop_census = census_population(p)
             done = sum(comp[c][y] for y in (2008, 2009, 2010)) + 10 / 12 * comp[c][2011]
             rows[c] = stock_rollback(census["total"][c][2011], census["main"][c][2011], census["second"][c][2011],
                                      p[2008], pop_census, done, float(latest.tourist[c]) * share)

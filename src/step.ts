@@ -69,7 +69,8 @@ export function step(prev: WorldState, pack: Pack, pol: Policy, sh: Shock, opts:
   w.zones.forEach((z) => demography(z, pack, sh, led));
   if (sh.forced && pack.params.forcedShare > 0) w.zones.forEach((z, zi) => repossess(z, pack.params.forcedShare * sh.forced![zi]!));
   const seekers = w.zones.map((z) => leaveForSearch(z, pack));
-  migrate(w, pack, pol, seekers, sh, led);
+  if (sh.arrivals) arrive(pack, seekers, sh.arrivals, led);
+  else migrate(w, pack, pol, seekers, sh, led);
   w.zones.forEach((z, zi) => landlords(z, zi, pack, pol, sh));
   const stats = w.zones.map((z, zi) => chooseAndMatch(w, z, zi, pack, pol, sh, seekers[zi]!));
   if (opts.dryRun) return { state: w, ledger: led, stats };
@@ -167,6 +168,17 @@ function leaveForSearch(z: ZoneState, pack: Pack): number[] {
   z.homeless -= back;
   s[cix(0, 0)]! += back;
   return s;
+}
+
+/** Net arrivals per zone taken from the path instead of the migration logit. Departures leave from those searching in
+ * the zone, as in `migrate`, never more than there are. */
+function arrive(pack: Pack, seekers: number[][], arrivals: number[], led: Ledger): void {
+  seekers.forEach((s, zi) => {
+    const pool = sum(s);
+    const net = Math.max(arrivals[zi]!, -pool);
+    for (let c = 0; c < N_C; c++) s[c]! += net >= 0 ? net * pack.intlProfile[c]! : (net * s[c]!) / pool;
+    led.intl += net;
+  });
 }
 
 /** Internal moves between zones and international arrivals, by a logit on attractiveness; net departures abroad

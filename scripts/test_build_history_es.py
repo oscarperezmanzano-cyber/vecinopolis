@@ -122,6 +122,58 @@ class Shocks(unittest.TestCase):
         with self.assertRaises(b.BuildError):
             h.natural_growth(hh, {q: 0.0 for q in qs}, qs)
 
+    def household_inputs(self):
+        span = h.quarter_range((2019, 1), (2023, 4))
+        pop = {"01": {y: 1000.0 + 100 * (y - 2011) for y in range(2011, 2022)}, "02": {y: 2000.0 for y in range(2011, 2022)}}
+        main = {"01": 400.0, "02": 800.0}
+        # 2021 from population: 400 x 2000 / 1083.3 = 738.5 and 800; the counts are 2 % higher in both
+        counts = {"01": {q: 753.2 + 5 * k for k, q in enumerate(h.quarter_range((2021, 1), (2023, 4)))},
+                  "02": {q: 816.0 for q in h.quarter_range((2021, 1), (2023, 4))}}
+        return main, pop, counts, span
+
+    def test_household_shares_follow_population_and_then_the_count(self):
+        main, pop, counts, span = self.household_inputs()
+        s = h.household_shares(main, pop, counts, span)
+        for q in span:
+            self.assertAlmostEqual(s["01"][q] + s["02"][q], 1)
+        at = 1000 + 100 * 10 / 12  # 1 November 2011, the census
+        a = 400 * 1800 / at
+        self.assertAlmostEqual(s["01"][(2019, 1)], a / (a + 800))
+        mid = 400 * 1850 / at
+        self.assertAlmostEqual(s["01"][(2019, 3)], mid / (mid + 800))  # half way to 1 January 2020
+        jan21 = 400 * 2000 / at
+        self.assertAlmostEqual(s["01"][(2021, 1)], jan21 / (jan21 + 800))  # the count gives growth, not a jump of level
+        grown = jan21 * counts["01"][(2022, 1)] / counts["01"][(2021, 1)]
+        self.assertAlmostEqual(s["01"][(2022, 1)], grown / (grown + 800))
+
+    def test_household_shares_refuse_a_count_that_contradicts_the_population(self):
+        main, pop, counts, span = self.household_inputs()
+        counts["01"] = {q: 1.3 * v for q, v in counts["01"].items()}
+        with self.assertRaisesRegex(b.BuildError, "households of 2021"):
+            h.household_shares(main, pop, counts, span)
+        with self.assertRaisesRegex(b.BuildError, "02"):
+            h.household_shares(main, {"01": pop["01"]}, counts, span)
+
+    def test_household_shares_refuse_a_count_that_jumps_in_one_quarter(self):
+        for bad in (0.0, -5.0, float("nan"), 1.3, 1000.0):  # times the real count, in a quarter the splice does not look at
+            main, pop, counts, span = self.household_inputs()
+            counts["01"][(2022, 3)] *= bad
+            with self.subTest(bad=bad), self.assertRaisesRegex(b.BuildError, "province 01.*2022Q3"):
+                h.household_shares(main, pop, counts, span)
+
+    def test_arrivals_add_up_to_the_foreign_balance(self):
+        span = h.quarter_range((2019, 1), (2021, 4))
+        qs = span[2:-2]
+        hh = {q: 1000.0 + 4 * k for k, q in enumerate(span)}
+        intl = {q: 1.5 for q in qs}
+        natural = h.natural_growth(hh, intl, qs)
+        shares = {"01": {q: 0.4 + 0.001 * k for k, q in enumerate(span)}, "02": {q: 0.6 - 0.001 * k for k, q in enumerate(span)}}
+        arr = h.net_arrivals(hh, shares, natural, qs)
+        for q in qs:
+            self.assertAlmostEqual(arr["01"][q] + arr["02"][q], 1.5)
+            self.assertGreater(arr["01"][q], 0)
+            self.assertLess(arr["02"][q], 0)
+
     def court_rows(self) -> list[list]:
         geo = b.Geo()
         names = [p for p in geo.provinces if p.code not in ("51", "52")]
@@ -304,6 +356,16 @@ class FullHistory(unittest.TestCase):
         self.assertGreater(hh, 19.2e6)  # EPA: 17.1 million in 2008Q3, 19.8 in 2025Q3
         self.assertLess(hh, 20.4e6)
         self.assertTrue(all(abs(s["natural"]) < 0.01 for s in self.shocks["quarters"]))
+
+    def test_arrivals_go_where_people_went(self):
+        q = self.shocks["quarters"]
+        codes = [p.code for p in b.Geo().provinces]
+        self.assertTrue(all(len(s["arrivals"]) == 52 for s in q))
+        for s in q:
+            self.assertAlmostEqual(sum(s["arrivals"]), s["intl"], delta=10)  # rounding of 52 figures
+        total = {c: sum(s["arrivals"][k] for s in q) for k, c in enumerate(codes)}
+        self.assertGreater(total["29"], 0)  # Malaga gained people from 2008 to 2025
+        self.assertLess(total["49"], 0)  # Zamora lost them
 
     def test_targets_have_every_province(self):
         for name in ("price_appraisal", "sales", "completions"):
