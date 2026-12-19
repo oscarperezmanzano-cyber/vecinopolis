@@ -1,21 +1,21 @@
 {
   "variant": "b3c-expect",
   "theta": {
-    "dsti0": 0.7,
-    "dstiYears": 10.0,
+    "dsti0": 0.436403,
+    "dstiYears": 9.999997,
     "dstiEnd": 0.25,
-    "kappaP": 0.188667,
-    "kappaR": 0.278633,
-    "lambda": 0.9,
-    "omega": 4.9e-05,
-    "eps": 2.322436,
-    "thetaL": 12.803791,
-    "priceDown": 0.13682,
-    "startsTheta": 1.241948,
-    "loansDepth": 0.711554,
-    "loansTrough": 6.999998,
-    "loansBack": 11.999917,
-    "expGain": 0.0
+    "kappaP": 0.199205,
+    "kappaR": 0.298802,
+    "lambda": 0.05,
+    "omega": 0.0,
+    "eps": 2.052473,
+    "thetaL": 12.034996,
+    "priceDown": 0.121238,
+    "startsTheta": 1.275233,
+    "loansDepth": 0.609683,
+    "loansTrough": 7.0,
+    "loansBack": 12.0,
+    "expGain": 0.183346
   },
   "free": [
     {
@@ -125,54 +125,54 @@
     }
   ],
   "near_bound": [
-    "dsti0",
     "dstiYears",
     "dstiEnd",
+    "kappaP",
+    "kappaR",
     "lambda",
     "omega",
     "loansTrough",
-    "loansBack",
-    "expGain"
+    "loansBack"
   ],
-  "cost_fit": 2.228075249343515,
+  "cost_fit": 1.742822205842127,
   "stats_fit": {
     "price": {
       "n": 3675,
-      "sse_log": 101.37364881154,
-      "rmse_log": 0.1660863219632375,
-      "mape": 0.1342147625630222,
+      "sse_log": 70.2811313257628,
+      "rmse_log": 0.13828997565823237,
+      "mape": 0.11440135021806584,
       "scale": 0.15928783597342708,
-      "weighted_sse": 1.0871826448036233
+      "weighted_sse": 0.7537306502262899
     },
     "sales": {
       "n": 3536,
-      "sse_log": 982.6718162441417,
-      "rmse_log": 0.5271668857282399,
-      "mape": 0.5560679018818802,
+      "sse_log": 812.4935690339896,
+      "rmse_log": 0.4793512209774779,
+      "mape": 0.4824465636086808,
       "scale": 0.38863302561833546,
-      "weighted_sse": 1.8399958207350382
+      "weighted_sse": 1.5213469509185678
     },
     "rent": {
       "n": 626,
-      "sse_log": 7.454003351244062,
-      "rmse_log": 0.10912082109403558,
-      "mape": 0.06816784576016098,
+      "sse_log": 5.754207239009812,
+      "rmse_log": 0.09587504546787007,
+      "mape": 0.07152921913845176,
       "scale": 0.10587829716977602,
-      "weighted_sse": 1.0621879115227508
+      "weighted_sse": 0.8199686908717089
     },
     "completions": {
       "n": 935,
-      "sse_log": 353.865969679367,
-      "rmse_log": 0.6151961294838771,
-      "mape": 0.45307790607340354,
+      "sse_log": 296.1098631414074,
+      "rmse_log": 0.5627566443792104,
+      "mape": 0.4193745785377823,
       "scale": 0.900441612877062,
-      "weighted_sse": 0.46678412162561633
+      "weighted_sse": 0.39059811966768654
     }
   },
   "tolerance": {
     "price_mape": {
       "ok": true,
-      "model": 0.0889,
+      "model": 0.0829,
       "limit": "<= 0.10"
     },
     "price_peak": {
@@ -182,50 +182,50 @@
     },
     "price_trough": {
       "ok": false,
-      "model": "2021Q2",
+      "model": "2020Q1",
       "limit": "2014Q3 +- 4 quarters"
     },
     "price_fall_2008_2013": {
       "ok": false,
-      "model": -0.1591,
+      "model": -0.1432,
       "limit": "-0.45 to -0.25"
     },
     "price_province_median": {
       "ok": true,
-      "model": 0.1261,
+      "model": 0.0945,
       "limit": "<= 0.15"
     },
     "price_province_worst": {
       "ok": true,
-      "model": 0.2944,
+      "model": 0.2967,
       "limit": "<= 0.30"
     },
     "rent_mape": {
       "ok": true,
-      "model": 0.0654,
+      "model": 0.0592,
       "limit": "<= 0.10"
     },
     "rent_province_median": {
       "ok": true,
-      "model": 0.0541,
+      "model": 0.07,
       "limit": "<= 0.15"
     },
     "sales_mape": {
       "ok": false,
-      "model": 0.2611,
+      "model": 0.2684,
       "limit": "<= 0.25"
     },
     "sales_cycle": {
       "ok": true,
-      "model": "-0.51 to 2013, +2.24 after",
+      "model": "-0.55 to 2013, +2.70 after",
       "limit": "-0.43, +1.28: same signs"
     }
   },
   "build_more": {
     "starts": 1.5,
-    "completions": 0.2015,
-    "price_2025Q4": -0.0547,
-    "rent_2025Q4": -0.0487
+    "completions": 0.2065,
+    "price_2025Q4": -0.0559,
+    "rent_2025Q4": -0.0494
   },
   "starts": [
     {
@@ -246,28 +246,28 @@
         "loansBack": 5.0,
         "expGain": 0.1
       },
-      "cost_start": 6.12620601817566,
-      "cost_end": 2.2388485897152415,
+      "cost_start": 7.084671705927276,
+      "cost_end": 1.745894764328506,
       "theta_end": {
-        "dsti0": 0.39235,
-        "dstiYears": 9.999928,
+        "dsti0": 0.448872,
+        "dstiYears": 9.999978,
         "dstiEnd": 0.25,
-        "kappaP": 0.126341,
-        "kappaR": 0.287015,
-        "lambda": 0.899999,
-        "omega": 0.000788,
-        "eps": 2.470577,
-        "thetaL": 12.096038,
-        "priceDown": 0.144328,
-        "startsTheta": 1.239483,
-        "loansDepth": 0.685713,
-        "loansTrough": 6.999998,
+        "kappaP": 0.100989,
+        "kappaR": 0.3,
+        "lambda": 0.05,
+        "omega": 0.0,
+        "eps": 2.112636,
+        "thetaL": 12.263113,
+        "priceDown": 0.12263,
+        "startsTheta": 1.251217,
+        "loansDepth": 0.54361,
+        "loansTrough": 7.0,
         "loansBack": 12.0,
-        "expGain": 0.0
+        "expGain": 0.254491
       },
-      "status": 3,
-      "message": "`xtol` termination condition is satisfied.",
-      "nfev": 24
+      "status": 4,
+      "message": "Both `ftol` and `xtol` termination conditions are satisfied.",
+      "nfev": 30
     },
     {
       "start": {
@@ -287,28 +287,28 @@
         "loansBack": 8.901231,
         "expGain": 0.336119
       },
-      "cost_start": 11.63769740079349,
-      "cost_end": 2.240085311187968,
+      "cost_start": 11.185153122998402,
+      "cost_end": 1.7447488336927632,
       "theta_end": {
-        "dsti0": 0.395897,
+        "dsti0": 0.699999,
         "dstiYears": 10.0,
         "dstiEnd": 0.25,
-        "kappaP": 0.176047,
-        "kappaR": 0.299812,
-        "lambda": 0.9,
-        "omega": 0.000146,
-        "eps": 2.408646,
-        "thetaL": 11.609456,
-        "priceDown": 0.142901,
-        "startsTheta": 1.233085,
-        "loansDepth": 0.687345,
-        "loansTrough": 7.0,
-        "loansBack": 12.0,
-        "expGain": 0.0
+        "kappaP": 0.196987,
+        "kappaR": 0.299998,
+        "lambda": 0.05,
+        "omega": 0.0,
+        "eps": 1.953758,
+        "thetaL": 13.077228,
+        "priceDown": 0.118581,
+        "startsTheta": 1.282162,
+        "loansDepth": 0.62583,
+        "loansTrough": 6.999998,
+        "loansBack": 11.999994,
+        "expGain": 0.170988
       },
       "status": 3,
       "message": "`xtol` termination condition is satisfied.",
-      "nfev": 42
+      "nfev": 31
     },
     {
       "start": {
@@ -328,28 +328,28 @@
         "loansBack": 6.656734,
         "expGain": 0.113913
       },
-      "cost_start": 3.7941605762438875,
-      "cost_end": 2.228087848786071,
+      "cost_start": 3.1942424238493965,
+      "cost_end": 1.742822205842127,
       "theta_end": {
-        "dsti0": 0.7,
-        "dstiYears": 10.0,
+        "dsti0": 0.436403,
+        "dstiYears": 9.999997,
         "dstiEnd": 0.25,
-        "kappaP": 0.194517,
-        "kappaR": 0.278633,
-        "lambda": 0.9,
-        "omega": 4.9e-05,
-        "eps": 2.322436,
-        "thetaL": 12.803791,
-        "priceDown": 0.13682,
-        "startsTheta": 1.241948,
-        "loansDepth": 0.711554,
-        "loansTrough": 6.999998,
-        "loansBack": 11.999917,
-        "expGain": 0.0
+        "kappaP": 0.199205,
+        "kappaR": 0.298802,
+        "lambda": 0.05,
+        "omega": 0.0,
+        "eps": 2.052473,
+        "thetaL": 12.034996,
+        "priceDown": 0.121238,
+        "startsTheta": 1.275233,
+        "loansDepth": 0.609683,
+        "loansTrough": 7.0,
+        "loansBack": 12.0,
+        "expGain": 0.183346
       },
-      "status": 3,
-      "message": "`xtol` termination condition is satisfied.",
-      "nfev": 26
+      "status": 2,
+      "message": "`ftol` termination condition is satisfied.",
+      "nfev": 39
     },
     {
       "start": {
@@ -369,30 +369,30 @@
         "loansBack": 10.696047,
         "expGain": 0.738235
       },
-      "cost_start": 24.054460663900763,
-      "cost_end": 2.2281476900922423,
+      "cost_start": 22.773738242841183,
+      "cost_end": 1.744833856537056,
       "theta_end": {
         "dsti0": 0.7,
         "dstiYears": 10.0,
         "dstiEnd": 0.25,
-        "kappaP": 0.13549,
-        "kappaR": 0.269664,
+        "kappaP": 0.068348,
+        "kappaR": 0.290945,
         "lambda": 0.05,
         "omega": 0.0,
-        "eps": 2.376924,
-        "thetaL": 13.177373,
-        "priceDown": 0.137391,
-        "startsTheta": 1.245923,
-        "loansDepth": 0.708318,
-        "loansTrough": 7.0,
-        "loansBack": 12.0,
-        "expGain": 0.000195
+        "eps": 2.054364,
+        "thetaL": 13.750049,
+        "priceDown": 0.126762,
+        "startsTheta": 1.233082,
+        "loansDepth": 0.471843,
+        "loansTrough": 6.999999,
+        "loansBack": 11.999999,
+        "expGain": 0.305328
       },
-      "status": 3,
-      "message": "`xtol` termination condition is satisfied.",
-      "nfev": 39
+      "status": 2,
+      "message": "`ftol` termination condition is satisfied.",
+      "nfev": 27
     }
   ],
-  "runs": 1346,
-  "seconds": 1587
+  "runs": 1327,
+  "seconds": 896
 }
