@@ -132,6 +132,14 @@ El detalle está en el informe de revisión, §3.
   precio. Los datos no lo identifican. El efecto de construir un 50 % más sobre el precio de 2025 va de −0,5 % a −5,5 %
   según su valor: B4 y B5 tienen que llevar ese rango.
 
+**B3e, hecho (2026-12-19): los hogares van adonde fueron.** Resultado en `docs/review/2026-12-19-hogares-b3e.md`.
+- `arrivals`: llegadas netas de hogares por provincia y trimestre, como dato (INE: Censo 2011, 2852 y 60133). Sustituye a la migración del
+  motor en 2008–2025; sin él, el motor es el de antes.
+- Precio por provincia desde 2013: la correlación con el dato pasa de −0,33 a 0,65. Coste 1,97 → 1,43 y 9 de las 10 comprobaciones.
+  «La provincia hace lo mismo que el país» empata en precio y gana en alquiler y compraventas.
+- **Hallazgo:** los hogares con casa crecen un 4,5 % de 2008 a 2025, y en el dato, un 17 %. Quedan esperando aunque haya viviendas vacías.
+- **B3f, propuesto, antes que B5:** aclarar esa cola y dar al pack `es` el crecimiento y el reparto de hogares hacia delante. Mueve el reto.
+
 - Parámetros libres: los del §6.6 sin dato (`κ`, `λ`, `ω`, `θL`, `βc`, `γ_k`, `μ_k`, `rhoYS`, escala del ahorro, `ε` por
   grupos de provincias). Priors del §6.6.
 - Método, en dos pasos:
@@ -155,7 +163,7 @@ El detalle está en el informe de revisión, §3.
 - **Hallazgo:** el país sale bien (precio, 3,4 % de error) y las provincias no. Desde 2013 la correlación entre el cambio real del
   precio y el del modelo es de −0,33, y «la provincia hace lo mismo que el país» gana al modelo en 40 de 52.
 - Los hogares del modelo no siguen a la población de cada provincia (correlación 0,06), y en los datos el precio sí (0,73).
-- **B3e, propuesto, antes que B5:** crecimiento de los hogares por provincia como dato, en vez de una tasa única.
+- De ahí salió B3e (arriba). Las cifras al día son las de su informe.
 
 Error por zona y periodo (MAPE) para cada serie, gráfico observado frente a modelo, y la lista de lo que no se
 reproduce. Se publica con el paquete.
