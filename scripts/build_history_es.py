@@ -521,7 +521,11 @@ def build_targets(raw: Path = RAW, geo: Geo | None = None) -> dict[str, pd.DataF
     cpi = quarterly_mean(one_series(_tempus(raw, "hist_rent_cpi"), r"^Nacional\. Vivienda en alquiler\. .ndice\."))
     out["rent_cpi"] = keep(tidy("rent_cpi", "index 2021=100", {"es": cpi}, qlabel), lo, hi)
 
-    for name in ("price_appraisal", "sales", "completions"):
+    # Not fitted: B4 uses it to see whether the households of the model go where people went. The series ends in 2021.
+    people = annual_by_place(raw, "hist_population", r"^[^.]+\. Total\. Total habitantes\. Personas\.", geo.province)
+    out["population"] = tidy("population", "persons on 1 January", {c: {y: s[y] for y in sorted(s) if 2008 <= y <= 2025} for c, s in sorted(people.items())}, str)
+
+    for name in ("price_appraisal", "sales", "completions", "population"):
         zones = set(out[name].zone) - {"es"}
         if zones != set(ids):
             raise BuildError(f"{name}: provinces {sorted(set(ids) - zones)} missing")
