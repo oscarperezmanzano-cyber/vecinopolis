@@ -146,7 +146,7 @@ export function evaluateChallenge(run: Indicators[], base: Indicators[]): Goal[]
     { id: 'effort', label: 'Esfuerzo joven < 46 %', ok: z.youngEffort < CHALLENGE.effortMax, value: pct(z.youngEffort) },
     { id: 'rent', label: 'Alquiler largo ≥ hoy', ok: longLets(z) >= longLets(z0), value: `${thousands(longLets(z))} (hoy ${thousands(longLets(z0))})` },
     { id: 'homeless', label: 'Sinhogarismo ≤ hoy', ok: z.homeless <= z0.homeless, value: `${Math.round(z.homeless)} (hoy ${Math.round(z0.homeless)})` },
-    { id: 'fiscal', label: 'Coste fiscal ≤ 1.000 M€', ok: dF >= CHALLENGE.fiscalMin, value: `${dF >= 0 ? '+' : ''}${Math.round(dF / 1e6)} M€` },
+    { id: 'fiscal', label: 'El Estado gasta como mucho 1.000 M€ más', ok: dF >= CHALLENGE.fiscalMin, value: publicAccount(dF) },
   ];
 }
 
@@ -209,8 +209,9 @@ export interface Challenge {
 }
 
 /** Integer with a dot every three digits from 1.000 on (es-ES locales leave 4-digit numbers ungrouped). */
-const grouped = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-const signedMeur = (x: number) => `${x >= 0 ? '+' : '\u2212'}${grouped(Math.abs(x / 1e6))} M€`;
+export const grouped = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+/** What the State spends or takes in against doing nothing, in words: a bare sign was read the wrong way round. */
+export const publicAccount = (d: number): string => (Math.abs(d) < 0.5e6 ? 'igual' : `${d > 0 ? 'ingresa' : 'gasta'} ${grouped(Math.abs(d) / 1e6)} M€ más`);
 
 const TITLES: Record<ChallengeId, (place: string) => string> = {
   effort: (p) => `Que emanciparse sea posible en ${p}`,
@@ -249,7 +250,7 @@ export function challengeFor(packId: string, zone: number, base: Indicators[], p
     rent: 'sin que suba el esfuerzo de los jóvenes ni haya más hogares sin techo',
     homeless: 'sin que suba el esfuerzo de los jóvenes ni se pierdan pisos de alquiler largo',
   };
-  const why = local.cut >= ES_CHALLENGE.national ? '' : ` Se pide mejorar un ${pct(local.cut)} porque es lo que aquí se puede conseguir por dos caminos opuestos. El que menos consigue es ${WHY[local.weak]}.`;
+  const why = local.cut >= ES_CHALLENGE.national ? '' : ` Aquí se pide un ${pct(local.cut)} y no un ${pct(ES_CHALLENGE.national)}: es lo que alcanza aquí ${WHY[local.weak]}, y el reto tiene que poder ganarse por más de un camino.`;
   return {
     id, title, offered: true,
     text: `En 8 años, ${ask[id]}, ${rest[id]} respecto a no hacer nada, y sin que la cuenta pública del Estado empeore más de ${budget} M€.${why}`,
@@ -262,7 +263,7 @@ export function challengeFor(packId: string, zone: number, base: Indicators[], p
         homeless: { id: 'homeless', label: id === 'homeless' ? `Sin techo: −${pct(local.cut)} o más` : 'Sinhogarismo ≤ sin cambios', ok: z.homeless <= limit.homeless, value: `${grouped(z.homeless)} (sin cambios ${grouped(bz.homeless)})` },
       };
       return [goals[id], ...CHALLENGE_IDS.filter((x) => x !== id).map((x) => goals[x]),
-        { id: 'fiscal', label: `Coste fiscal ≤ ${budget} M€`, ok: dF >= ES_CHALLENGE.fiscalMin, value: signedMeur(dF) }];
+        { id: 'fiscal', label: `El Estado gasta como mucho ${budget} M€ más`, ok: dF >= ES_CHALLENGE.fiscalMin, value: publicAccount(dF) }];
     },
   };
 }
@@ -275,7 +276,7 @@ export function headlines(run: Indicators[], base: Indicators[], q: number, zone
   if (q === 0) return ['Año 0: punto de partida, antes de cualquier cambio.'];
   const z = run[q]!.zones[zone]!;
   const b = base[q]!.zones[zone]!;
-  const years = q % 4 === 0 ? `${q / 4} años` : `${(q / 4).toFixed(1)} años`;
+  const years = `${inYears(q)} ${q === 4 ? 'año' : 'años'}`;
   const items: { w: number; text: string }[] = [];
   const rel = (a: number, c: number) => (c === 0 ? 0 : a / c - 1);
   const add = (r: number, text: string) => Math.abs(r) >= 0.02 && items.push({ w: Math.abs(r), text });
@@ -298,7 +299,7 @@ export function headlines(run: Indicators[], base: Indicators[], q: number, zone
   const dE = z.youngEmancipation - b.youngEmancipation;
   add(dE * 4, `La emancipación joven ${dE < 0 ? 'retrocede' : 'avanza'} ${Math.abs(100 * dE).toFixed(1).replace('.', ',')} puntos`);
   const dF = run[q]!.fiscal - base[q]!.fiscal;
-  if (Math.abs(dF) > 200e6) items.push({ w: Math.min(Math.abs(dF) / 5e9, 0.5), text: `Cuenta pública: ${dF > 0 ? 'ingresa' : 'gasta'} ${Math.round(Math.abs(dF) / 1e6).toLocaleString('es-ES')} M€ más que sin cambios` });
+  if (Math.abs(dF) > 200e6) items.push({ w: Math.min(Math.abs(dF) / 5e9, 0.5), text: `Cuenta pública: ${dF > 0 ? 'ingresa' : 'gasta'} ${grouped(Math.abs(dF) / 1e6)} M€ más que sin cambios` });
 
   items.sort((x, y) => y.w - x.w);
   return items.length ? items.slice(0, max).map((x) => x.text) : [`Tras ${years}, nada se mueve más de un 2 % respecto a no hacer nada.`];
@@ -306,7 +307,9 @@ export function headlines(run: Indicators[], base: Indicators[], q: number, zone
 
 export const pct = (x: number) => `${(100 * x).toFixed(1).replace('.', ',')} %`;
 const pctAbs = (x: number) => `${Math.abs(100 * x).toFixed(0)} %`;
-export const eur = (x: number) => `${Math.round(x).toLocaleString('es-ES')} €`;
+export const eur = (x: number) => `${grouped(x)} €`;
+/** A quarter of the run, in years: 21 -> '5,25'. */
+export const inYears = (q: number) => String(q / 4).replace('.', ',');
 export const thousands = (x: number) => (Math.abs(x) >= 10_000 ? `${(x / 1000).toFixed(0)} mil` : grouped(x));
 
 export type { ZoneIndicators };

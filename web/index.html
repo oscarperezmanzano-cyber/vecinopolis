@@ -18,11 +18,12 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="waiting">
   <header class="top">
     <div>
       <h1>Vecinópolis <span>simulador de vivienda</span></h1>
       <p class="lede">Cambia las reglas del mercado de la vivienda y mira qué pasa en ocho años. Un modelo económico que puedes leer entero.</p>
+      <button id="tour-start" type="button">¿Primera vez? Aprende jugando, en dos minutos</button>
     </div>
     <div class="pack-box">
       <label for="pack">Territorio</label>
@@ -31,6 +32,7 @@
     </div>
   </header>
 
+  <p class="first-run">Calculando ocho años en 52 provincias…</p>
   <main class="grid">
     <aside class="panel" aria-label="Palancas">
       <h2>Tus palancas</h2>
@@ -61,7 +63,7 @@
       <figure id="section-wrap" class="section-wrap" hidden><div id="section"></div><figcaption>Si toda la provincia cupiera en un edificio de 20 pisos. Cada uno es un 5 % de sus viviendas.</figcaption></figure>
       <canvas id="diorama" width="330" height="125" aria-label="Diorama coloreado por uso de la vivienda"></canvas>
       <p id="tile-note" class="hint"></p>
-      <label class="time">Línea temporal <input type="range" id="time" min="0" max="32" step="1"></label>
+      <label class="time">Línea temporal <input type="range" id="time" min="0" max="32" step="1"> <output id="time-year" for="time"></output></label>
       <ul id="legend" class="legend"></ul>
       <ul id="press" class="press" aria-live="polite"></ul>
     </section>
@@ -74,6 +76,7 @@
         <ul id="goals"></ul>
         <p id="verdict" class="verdict"></p>
       </div>
+      <h2 id="cards-title" class="cards-title"></h2>
       <div id="cards" class="cards"></div>
       <form id="case" class="case" hidden>
         <h2>Tu caso</h2>
@@ -88,14 +91,14 @@
     </section>
   </main>
 
-  <details class="simplify">
+  <details id="simplify" class="simplify">
     <summary>Qué simplifica este modelo (y por qué)</summary>
     <ul>
       <li>Hogares en 20 grupos (5 niveles de renta × 4 edades), no personas una a una: basta para ver quién gana y quién pierde.</li>
       <li>Cada propietario elige el uso de su piso libre por rentabilidad neta; nadie es desahuciado para cambiar de uso.</li>
       <li>Quien no encuentra alquiler largo prueba la temporada o se queda en casa: por eso un mercado contagia al siguiente.</li>
       <li>Los precios reaccionan a la cola de candidatos por piso. Con tope, el precio que verías sin tope sigue calculándose (línea «sin él»).</li>
-      <li>La obra nueva tarda en llegar: licencias y construcción, entre 1,5 y 2,5 años; la vivienda pública, 3.</li>
+      <li>La obra nueva tarda en llegar: licencias y construcción, unos dos años y medio, o la mitad con las licencias más rápidas; la vivienda pública, 3 años.</li>
       <li>Sin efectos sobre la calidad de la vivienda, el mercado negro ni la economía general. Están en la lista para versiones futuras.</li>
     </ul>
     <p>En España, cuántos hogares hay en cada provincia no lo adivina el modelo: se supone que cada una sigue al ritmo de 2022–2025, con algunos menos si el alquiler se encarece. Nadie se muda de provincia por lo que hagas aquí. Fíate más del país en conjunto que de las diferencias entre provincias. <a href="backtest.html">El modelo contra los datos, 2008–2025</a>.</p>
@@ -106,6 +109,19 @@
   <footer class="foot">
     <p>Es una simulación, no un pronóstico. Sin cookies: todo se calcula en tu navegador. <a href="ficha.html">Ficha técnica</a> · <a href="backtest.html">El modelo contra los datos</a> · <span id="version"></span></p>
   </footer>
+
+  <button id="peek" class="peek" type="button" hidden></button>
+
+  <section id="tour" class="tour" aria-labelledby="tour-title" hidden>
+    <p id="tour-count" class="tour-count"></p>
+    <h2 id="tour-title" tabindex="-1"></h2>
+    <div id="tour-body" aria-live="polite"></div>
+    <div class="tour-nav">
+      <button id="tour-close" type="button">Cerrar</button>
+      <button id="tour-back" type="button">Atrás</button>
+      <button id="tour-next" type="button">Siguiente</button>
+    </div>
+  </section>
 
   <script src="dist/app.js"></script>
 </body>

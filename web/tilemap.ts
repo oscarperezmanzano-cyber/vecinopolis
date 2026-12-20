@@ -79,10 +79,10 @@ export function tileMapSvg(grid: TileGrid, data: TileDatum[], opt: MapOptions): 
     const fill = colour(d.value);
     const ink = NEEDS_LIGHT.has(fill) ? LIGHT_TEXT : DARK_TEXT;
     const cls = `tile${id === opt.selected ? ' sel' : ''}${id === opt.governed ? ' gov' : ''}`;
-    return `<g class="${cls}" data-zone="${esc(id)}" tabindex="0" role="button" aria-label="${esc(d.name)}: ${esc(d.label)}">
+    return `<g class="${cls}" data-zone="${esc(id)}" tabindex="0" role="button" aria-pressed="${id === opt.selected}" aria-label="${esc(d.name)}: ${esc(d.label)}">
       <title>${esc(d.name)}: ${esc(d.label)}</title>
       <rect x="${x + G / 2}" y="${y + G / 2}" width="${S - G}" height="${S - G}" rx="3" fill="${fill}"/>
-      <text x="${x + S / 2}" y="${y + S / 2 + 4}" fill="${ink}">${esc(cell.abbr)}</text>
+      <text aria-hidden="true" x="${x + S / 2}" y="${y + S / 2 + 4}" fill="${ink}">${esc(cell.abbr)}</text>
     </g>`;
   });
   const sep = grid.insetFrom === undefined ? '' : `<line class="inset" x1="0" x2="${W}" y1="${grid.insetFrom * S + insetGap / 2}" y2="${grid.insetFrom * S + insetGap / 2}"/>`;

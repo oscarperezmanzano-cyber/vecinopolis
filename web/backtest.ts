@@ -5,6 +5,7 @@ import { KEYS, REPORT, SERIES, SPANS, change, percent, provinces, signed, type S
 import { TILE_GRIDS } from './tilegrid';
 import { tileMapSvg } from './tilemap';
 
+import { carryGame } from './links';
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const R = REPORT;
 const codeOf = new Map(Object.entries(R.ids).map(([code, id]) => [id, code]));
@@ -177,7 +178,7 @@ function renderFixed(): void {
       return `<tr${ref ? ' class="ref"' : ''}><td>${b.anchorStock === 0 ? 'Nada a largo plazo' : corr(b.anchorStock)}${ref ? ' (el que usamos)' : ''}</td><td>${signed(b.price_2025Q4)}</td><td>${signed(b.rent_2025Q4)}</td></tr>`;
     }).join('');
 
-  $('#checks').innerHTML = '<tr><th>Comprobación</th><th>Modelo</th><th>Límite</th><th></th></tr>' + Object.entries(t).map(([k, c]) => {
+  $('#checks').innerHTML = '<tr><th>Comprobación</th><th>Modelo</th><th>Límite</th><th>¿Cumple?</th></tr>' + Object.entries(t).map(([k, c]) => {
     const [name, limit] = CHECKS[k] ?? [k, c.limit];
     let v = typeof c.model === 'number' ? percent(c.model) : String(c.model ?? '—').replace(/(\d{4})Q/, '$1T');
     const cyc = /^([+-][\d.]+) to 2013, ([+-][\d.]+) after$/.exec(v);
@@ -224,3 +225,5 @@ for (const [box, read] of [['#map', (id: string) => codeOf.get(id)], ['#dots', (
 }
 renderFixed();
 renderZone();
+
+carryGame(['index.html']); // back to the same game
