@@ -251,6 +251,22 @@ def natural_growth(households: dict, intl: dict, qs: list) -> dict:
     return out
 
 
+def epa_households(raw: Path) -> dict:
+    """Households of the country, quarterly average of the EPA."""
+    epa = values(one_series(_tempus(raw, "hist_households"), r"^Hogares\. Total Nacional\. Ambos sexos\. Total\. Total\.\s*$"), "Q")
+    count = {q: 1000 * v for q, v in epa.items()}  # published in thousands
+    check_households(count)
+    return count
+
+
+def provincial_households(raw: Path, geo: Geo) -> tuple[dict[str, float], dict[str, dict], dict[str, dict]]:
+    """By province: main dwellings of the 2011 census, population by year and households of the ECP by quarter."""
+    main = annual_by_place(raw, "hist_census_2011", r"^[^.]+\. Vivienda principal\. Total habitantes\. Vivienda\.", geo.province)
+    pop = annual_by_place(raw, "hist_population", r"^[^.]+\. Total\. Total habitantes\. Personas\.", geo.province)
+    counts = series_by_place(_tempus(raw, "hist_households_province"), r"\. Total\. Hogares en viviendas familiares", geo.province)
+    return {p.code: main[p.code][2011] for p in geo.provinces}, pop, {c: values(d, "Q") for c, d in counts.items()}
+
+
 HOUSEHOLD_JUMP = 0.03  # most a province's count may move in a quarter; the largest of 2021-2026 is 0.9 % (Almeria)
 HOUSEHOLD_SPLICE = 0.05  # median gap allowed between the households of 2021 rolled forward and counted
 
@@ -422,14 +438,9 @@ def build_shocks(raw: Path = RAW, geo: Geo | None = None) -> dict:
     cc = cost_index(labour, materials, HIST_ASSUMPTIONS["labour_share_of_cost"]["value"], qs)
 
     hh = HIST_ASSUMPTIONS["persons_per_migrant_household"]["value"]
-    epa = values(one_series(_tempus(raw, "hist_households"), r"^Hogares\. Total Nacional\. Ambos sexos\. Total\. Total\.\s*$"), "Q")
-    count = {q: 1000 * v for q, v in epa.items()}  # published in thousands
-    check_households(count)
+    count = epa_households(raw)
     natural = natural_growth(count, {q: persons[q] / hh for q in qs}, qs)
-    pop = annual_by_place(raw, "hist_population", r"^[^.]+\. Total\. Total habitantes\. Personas\.", geo.province)
-    main = {c: v[2011] for c, v in annual_by_place(raw, "hist_census_2011", r"^[^.]+\. Vivienda principal\. Total habitantes\. Vivienda\.", geo.province).items()}
-    counts = {c: values(d, "Q") for c, d in series_by_place(_tempus(raw, "hist_households_province"), r"\. Total\. Hogares en viviendas familiares", geo.province).items()}
-    shares = household_shares({p.code: main[p.code] for p in geo.provinces}, pop, counts, quarter_range((2007, 3), (2026, 2)))
+    shares = household_shares(*provincial_households(raw, geo), quarter_range((2007, 3), (2026, 2)))
     arrivals = net_arrivals(count, shares, natural, qs)
     home = values(one_series(_tempus(raw, "hist_foreclosures_home"), r"^Total Nacional\. N.mero\. Vivienda principal\."), "Q")
     forced = forced_path(court_quarters(court_sheet(raw / "hist_foreclosures_court.xlsx"), geo), home, qs,
@@ -582,7 +593,14 @@ def build_targets(raw: Path = RAW, geo: Geo | None = None) -> dict[str, pd.DataF
     people = annual_by_place(raw, "hist_population", r"^[^.]+\. Total\. Total habitantes\. Personas\.", geo.province)
     out["population"] = tidy("population", "persons on 1 January", {c: {y: s[y] for y in sorted(s) if 2008 <= y <= 2025} for c, s in sorted(people.items())}, str)
 
-    for name in ("price_appraisal", "sales", "completions", "population"):
+    count, (main, pop, counts) = epa_households(raw), provincial_households(raw, geo)
+    level = sum(main.values()) / count[(2011, 4)]  # the EPA counts 0.5 % fewer than the census of November 2011
+    qs = quarter_range(FIRST, LAST)
+    homes: dict[str, dict] = {c: {q: level * count[q] * s[q] for q in qs} for c, s in household_shares(main, pop, counts, qs).items()}
+    homes["es"] = {q: level * count[q] for q in qs}
+    out["households"] = tidy("households", "households, census 2011 level", homes, qlabel)
+
+    for name in ("price_appraisal", "sales", "completions", "population", "households"):
         zones = set(out[name].zone) - {"es"}
         if zones != set(ids):
             raise BuildError(f"{name}: provinces {sorted(set(ids) - zones)} missing")
@@ -599,7 +617,7 @@ def build_targets(raw: Path = RAW, geo: Geo | None = None) -> dict[str, pd.DataF
 ASSUMPTIONS_2008: dict[str, dict] = {
     "t0": {"value": "2008Q1", "why": "Start of the backtest: the top of the price cycle (MIVAU appraisals peak in 2008Q1)."},
     "stock_rollback": {"value": "Census 2011 minus completions", "why": "Dwellings on 1 January 2008 = Census of 1 November 2011 minus the free and protected completions of 2008, 2009, 2010 and ten twelfths of 2011 (MIVAU). Demolitions are ignored: no series by province."},
-    "households_2008": {"value": "main dwellings 2011 x population ratio", "why": "Households on 1 January 2008 = Census 2011 main dwellings times the province population of 2008 over that of the census date (Padron, 1 January, interpolated to November 2011). Holds household size at its 2011 value: households of 2008 are slightly overstated where size fell."},
+    "households_2008": {"value": "main dwellings 2011 x population ratio x household size", "why": "Households on 1 January 2008 = Census 2011 main dwellings times the province population of 2008 over that of the census date (Padron, 1 January, interpolated to November 2011), times one national factor that makes the total move as the EPA count did (-6 % from the census back to 2008). The size of the household is taken to change at the same pace in every province."},
     "second_homes_2008": {"value": "Census 2011", "why": "Second homes kept at their 2011 number; the dwellings removed by the rollback come out of the empty stock (most completions of 2008-2011 were unsold or empty in 2011)."},
     "tenure_2008": {"value": "ECV 2008 by region", "why": "Owner, renter and other shares of each region (ECV 2008) applied to every province of the region; the 2021 census split by province is too far in time."},
     "rent_2008": {"value": "SERPAVI 2011 x CPI rent 2008Q1 / CPI rent 2011", "why": "SERPAVI starts in 2011. Rolled back with the CPI rent index, which follows rents in force, as SERPAVI does."},
@@ -613,18 +631,27 @@ ASSUMPTIONS_2008: dict[str, dict] = {
 
 
 def stock_rollback(total11: float, main11: float, second11: float, pop08: float, pop_census: float,
-                   completed: float, tourist08: float) -> dict[str, float]:
-    """Census 2011 quantities of one province rolled back to 1 January 2008 (see ASSUMPTIONS_2008)."""
-    if not all(math.isfinite(x) and x >= 0 for x in (total11, main11, second11, pop08, pop_census, completed, tourist08)):
+                   completed: float, tourist08: float, size: float = 1.0) -> dict[str, float]:
+    """Census 2011 quantities of one province rolled back to 1 January 2008 (see ASSUMPTIONS_2008). `size`: households per
+    person of 2008 over those of 2011."""
+    if not all(math.isfinite(x) and x >= 0 for x in (total11, main11, second11, pop08, pop_census, completed, tourist08, size)):
         raise BuildError("stock rollback: non-finite or negative input")
     if pop_census <= 0 or completed >= total11:
         raise BuildError("stock rollback: implausible input")
     total = total11 - completed
-    hh = main11 * pop08 / pop_census
+    hh = main11 * pop08 / pop_census * size
     nonmain = total - hh
     if nonmain <= 0:
         raise BuildError("stock rollback: more households than dwellings")
     return {"total": total, "main": hh, "nonmain": nonmain, "vacant": max(nonmain - second11 - tourist08, 0.0)}
+
+
+def household_size_factor(count: dict, main: dict[str, float], ratio: dict[str, float]) -> float:
+    """National factor that, on top of the population `ratio` of each province, takes the households of the census (2011Q4)
+    to the EPA count around 1 January 2008."""
+    need(count, [(2007, 4), (2008, 1), (2011, 4)], "households")
+    epa = (count[(2007, 4)] + count[(2008, 1)]) / 2 / count[(2011, 4)]
+    return epa * sum(main.values()) / sum(main[c] * ratio[c] for c in main)
 
 
 def annual_by_place(raw: Path, key: str, pattern: str, match) -> dict[str, dict[int, float]]:
@@ -634,7 +661,7 @@ def annual_by_place(raw: Path, key: str, pattern: str, match) -> dict[str, dict[
 def load_inputs_2008(raw: Path = RAW, geo: Geo | None = None, shocks: dict | None = None) -> PackInputs:
     geo = geo or Geo()
     shocks = shocks or build_shocks(raw)
-    latest = load_inputs(raw, geo)
+    latest = load_inputs(raw, geo, forward=False)
     codes = [p.code for p in geo.provinces]
 
     census = {k: annual_by_place(raw, "hist_census_2011", rf"^[^.]+\. {v}\. Total habitantes\. Vivienda\.", geo.province)
@@ -644,13 +671,18 @@ def load_inputs_2008(raw: Path = RAW, geo: Geo | None = None, shocks: dict | Non
 
     share = ASSUMPTIONS_2008["tourist_2008"]["value"]
     rows, completions, pipeline = {}, {}, {}
+    try:
+        size = household_size_factor(epa_households(raw), {c: census["main"][c][2011] for c in codes},
+                                     {c: pop[c][2008] / census_population(pop[c]) for c in codes})
+    except KeyError as e:
+        raise BuildError(f"2008 pack: households lack {e}") from e
     for c in codes:
         try:
             p = pop[c]
             pop_census = census_population(p)
             done = sum(comp[c][y] for y in (2008, 2009, 2010)) + 10 / 12 * comp[c][2011]
             rows[c] = stock_rollback(census["total"][c][2011], census["main"][c][2011], census["second"][c][2011],
-                                     p[2008], pop_census, done, float(latest.tourist[c]) * share)
+                                     p[2008], pop_census, done, float(latest.tourist[c]) * share, size)
             completions[c] = (comp[c][2010] + comp[c][2011]) / 2
             pipeline[c] = [comp[c][2008] / 4] * 4 + [comp[c][2009] / 4] * 4 + [comp[c][2010] / 4] * 2
         except KeyError as e:

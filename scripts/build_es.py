@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw" / "es"
 PROVINCES = ROOT / "data" / "catalog" / "es_provinces.json"
 OUT = ROOT / "packs" / "es.json"
+SHOCKS = ROOT / "packs" / "es-shocks-2008.json"  # built by build_history_es.py
 
 AGE_BANDS = [(18, 34), (35, 49), (50, 64), (65, 200)]
 RHO = 2.5  # slots per seasonal/room dwelling; must match DEFAULT_PARAMS.rho in src/params.ts
@@ -53,7 +54,11 @@ ASSUMPTIONS: dict[str, dict] = {
     "savings_years_profile": {"value": {"age": [0.3, 1.2, 2.5, 3.5], "q": [0.2, 0.5, 1, 1.6, 2.8]}, "why": "Median savings of each age band and income quintile, in years of income, before the scale below."},
     "savings_scale": {"value": 2.5, "why": "Scales savings_years_profile into the money a household can put down, family help included. Smallest value (steps of 0.5) with which the tenure calibration fits every province at income_savings_correlation; Malaga binds (own demand at 97% of what its households can pay) and Madrid, Gipuzkoa follow. Above the financial assets of the EFF (Banco de Espana), which is the point: Spanish first purchases lean on family money. F3 refits it against the 2008-2025 sales (spec F3, B3)."},
     "income_savings_correlation": {"value": 0.5, "why": "Within-cohort correlation of log income and log savings (engine rhoYS), centre of the 0.3-0.7 prior of the F3 spec; to read from the EFF microdata."},
-    "supply_elasticity": {"value": 1, "why": "Price elasticity of starts in every province (engine default). No provincial estimate yet; F3 fits it against permits and completions 2008-2025."},
+    "supply_elasticity": {"value": "fitted", "why": "Price elasticity of starts, one value for every province, from the fit named in `behaviour`. No provincial estimate yet."},
+    "behaviour": {"value": "anchor-starts-loans", "why": "Prices, rents, building and landlords respond as in this variant of the 2008-2025 fit (data/fit/es/), so what is played is what the backtest checks. Credit is not taken from it: the payment cap stays at the 35 % banks use and lending is not rationed."},
+    "formation_rent_elasticity": {"value": 0.2, "why": "Households there would be fall 2 % when the rent of the young rises 10 % against their income (engine formRent). Paciorek (Federal Reserve, FEDS 2013-26), US cities: 0.09 with the 1980-2000 censuses and 0.26 with 2006-2010, worked out here from its marginal effects. No estimate for Spain was found; range to test 0.1-0.3."},
+    "homelessness_rent_elasticity": {"value": 1, "why": "Households losing their home to the street rise 10 % when the rent of the young rises 10 % against their income (engine homelessRent). Same order as GAO-20-433 (US: 9 % more homelessness per 100 dollars of median rent)."},
+    "household_pace": {"value": 16, "why": "Quarters averaged (2022-2025) to set how many households each province would gain per quarter at today's rents, for the whole run: a continuation, not a forecast. Rents change how many form (formation_rent_elasticity); nobody moves to another province because of a policy."},
 }
 
 
@@ -429,10 +434,31 @@ class PackInputs:
     pack_name: str = "España (provincias)"
     vintage: str = LATEST_VINTAGE
     extra_assumptions: dict = field(default_factory=dict)
+    pace: dict | None = None  # natural: growth per quarter; arrivals: province code -> net households per quarter
+    behaviour: dict = field(default_factory=dict)  # fitted engine parameters
 
 
-def load_inputs(raw: Path = RAW, geo: Geo | None = None) -> PackInputs:
-    """The latest vintage of every source."""
+FITTED_PARAMS = ("kappaR", "kappaP", "lambda", "omega", "eps", "thetaL", "startsTheta", "anchor")
+
+
+def household_pace(shocks: dict, codes: list[str], quarters: int) -> dict:
+    """Mean of the last quarters of the 2008-2025 path: growth of the households already there and net arrivals by province."""
+    last = shocks["quarters"][-quarters:]
+    if quarters < 1 or len(last) < quarters or any(len(q["arrivals"]) != len(codes) for q in last):
+        raise BuildError("household pace: the shock path is too short or has other provinces")
+    mean = lambda v: sum(v) / quarters
+    return {"natural": mean([q["natural"] for q in last]),
+            "arrivals": {c: mean([q["arrivals"][k] for q in last]) for k, c in enumerate(codes)}}
+
+
+def fitted_params(variant: str) -> dict[str, float]:
+    theta = json.loads((ROOT / "data" / "fit" / "es" / variant / "mode.json").read_text(encoding="utf-8"))["theta"]
+    return {k: round(theta[k], 5) for k in FITTED_PARAMS} | {"formRent": A("formation_rent_elasticity"), "homelessRent": A("homelessness_rent_elasticity")}
+
+
+def load_inputs(raw: Path = RAW, geo: Geo | None = None, forward: bool = True) -> PackInputs:
+    """The latest vintage of every source. `forward` adds what comes out of the 2008-2025 work: the pace of households and
+    the fitted behaviour (build_history_es.py and fit_es.py go first)."""
     geo = geo or Geo()
     match_p = geo.province
     census = load_census(raw, geo)
@@ -459,6 +485,8 @@ def load_inputs(raw: Path = RAW, geo: Geo | None = None) -> PackInputs:
         net_abroad=next(latest_value(s) for s in _tempus(raw, "migration_balance")
                         if s["Nombre"].startswith("Total Nacional. Total. Total. Ambos sexos. Saldo exterior.")),
         mortgage_rate=A("mortgage_rate"),
+        pace=household_pace(json.loads(SHOCKS.read_text(encoding="utf-8")), [p.code for p in geo.provinces], A("household_pace")) if forward else None,
+        behaviour=fitted_params(A("behaviour")) if forward else {},
     )
 
 
@@ -529,6 +557,7 @@ def build_pack(raw: Path = RAW, geo: Geo | None = None, inputs: PackInputs | Non
         if inp.pipeline is not None:
             z["pipe0"] = [round(v, 1) for v in inp.pipeline[z["code"]]]
 
+    arrivals = [] if inp.pace is None else [round(inp.pace["arrivals"][z["code"]], 1) for z in zones]
     prof = ecv_profiles(raw)
     lab_like = {"temp": {"age": [0.75, 0.15, 0.06, 0.04], "q": [1.3, 1.2, 1, 0.8, 0.6]},
                 "nohh": {"age": [0.85, 0.1, 0.04, 0.01], "q": [1.2, 1.1, 1, 0.9, 0.8]}}
@@ -553,11 +582,12 @@ def build_pack(raw: Path = RAW, geo: Geo | None = None, inputs: PackInputs | Non
                 "q": [round(x * A("savings_scale"), 4) for x in A("savings_years_profile")["q"]],
             },
         },
-        "params": {"rhoYS": A("income_savings_correlation")},
+        "params": {"rhoYS": A("income_savings_correlation"), **inp.behaviour},
         "baseShock": {
             "gY": 0, "i": inp.mortgage_rate,
             "str": [round(12 * z["R"] * A("str_revenue_over_annual_rent")) for z in zones],
-            "intl": round(net_abroad / A("persons_per_migrant_household") / 4), "cc": 1,
+            "intl": round(net_abroad / A("persons_per_migrant_household") / 4) if inp.pace is None else round(sum(arrivals)), "cc": 1,
+            **({} if inp.pace is None else {"natural": round(inp.pace["natural"], 6), "arrivals": arrivals}),
             **({} if inp.mortgage_years is None else {"years": inp.mortgage_years}),
         },
     }

@@ -1,8 +1,8 @@
 // Builds the t0 world from a pack and fits the constants that make the observed state the baseline.
-import { attractiveness, landlordWeights, landlordYields } from './econ';
+import { attractiveness, landlordWeights, landlordYields, youngBurden } from './econ';
 import { clamp, sum } from './math';
-import { homesPerHousehold, step } from './step';
-import { LANDLORD_USES, N_A, N_C, N_Q, TENURES, T, ca, cq, type Pack, type Policy, type WorldState, type ZoneInit, type ZoneState } from './types';
+import { homesPerHousehold, housedIn, step } from './step';
+import { LANDLORD_USES, N_A, N_C, N_Q, TENURES, T, ca, cq, type Pack, type Policy, type Shock, type WorldState, type ZoneInit, type ZoneState } from './types';
 
 export function basePolicy(pack: Pack): Policy {
   const n = pack.zones.length;
@@ -40,6 +40,7 @@ function buildZone(zi: ZoneInit, pack: Pack): ZoneState {
     id: zi.id,
     H,
     homeless: zi.homeless,
+    due: null,
     D: { ...zi.D },
     // The pack's own pipeline if it has one (padded with steady-state starts, cut at L), else steady state.
     pipe: Array.from({ length: p.L }, (_, k) => zi.pipe0?.[k] ?? (zi.starts0 ?? p.starts0) * stock),
@@ -58,7 +59,9 @@ function buildZone(zi: ZoneInit, pack: Pack): ZoneState {
       Pref: zi.P,
       Yref: Y[0]!,
       iref: pack.baseShock.i,
-      homesRef: 1, // set by initWorld
+      burdenRef: 1, // set by calibrate
+      homelessRef: zi.homeless,
+      homesRef: 1, // set by calibrate
     },
   };
 }
@@ -90,7 +93,7 @@ export function validatePack(pack: Pack): string[] {
     const v = pack.params[k];
     if (!(v >= 0 && v <= 1)) err.push(`params.${k} ${v} outside [0, 1]`);
   }
-  for (const k of ['anchorRate', 'anchorStock'] as const) {
+  for (const k of ['anchorRate', 'anchorStock', 'formRent', 'homelessRent'] as const) {
     const v = pack.params[k];
     if (!(v >= 0 && v <= 20)) err.push(`params.${k} ${v} outside [0, 20]`);
   }
@@ -146,6 +149,7 @@ export function calibrate(pack: Pack, pol: Policy = basePolicy(pack)): { world: 
     z.calib.ascZone = Math.log(hh[zi]! / tot) - sum(a) / N_C;
   });
 
+  w.zones.forEach((z, zi) => (z.calib.burdenRef = youngBurden(z, zi, pol)));
   const report = calibrateTenure(w, pack, pol);
   const dry = step(w, pack, pol, pack.baseShock, { dryRun: true });
   w.zones.forEach((z, zi) => {
@@ -153,6 +157,14 @@ export function calibrate(pack: Pack, pol: Policy = basePolicy(pack)): { world: 
     z.calib.homesRef = homesPerHousehold(dry.state.zones[zi]!); // after the moves of the first quarter, as prices() sees it
   });
   return { world: w, report };
+}
+
+/** Net households a zone gains in the quarter of t0 when the base shock carries the count (`natural`), else 0. `all`: the
+ * households of every zone, to share the foreign balance when there is no `arrivals`. */
+function growthAtStart(z: ZoneState, zi: number, sh: Shock, all: number): number {
+  if (sh.natural === undefined) return 0;
+  const housed = housedIn(z);
+  return sh.natural * housed + (sh.arrivals ? sh.arrivals[zi]! : (sh.intl * housed) / all);
 }
 
 /**
@@ -164,16 +176,23 @@ const CALIB_TOL = 1e-4;
 
 function calibrateTenure(w: WorldState, pack: Pack, pol: Policy, iters = 60): CalibrationReport {
   const p = pack.params;
-  const targets = w.zones.map((z) => {
+  const all = sum(w.zones.map(housedIn));
+  const targets = w.zones.map((z, zi) => {
     const occ = (k: number) => sum(z.H.map((h) => h[k]!));
     const old = (k: number) => sum(z.H.filter((_, c) => ca(c) === N_A - 1).map((h) => h[k]!));
-    return {
-      rent: p.hR * occ(T.rent) + p.dissolution * old(T.rent),
-      temp: p.hT * occ(T.temp) + p.dissolution * old(T.temp),
-      own: p.hO * occ(T.own) + p.dissolution * old(T.own),
+    // Households the zone was gaining at t0: they find a home too, in the mix of tenures of those already there.
+    const market = occ(T.rent) + occ(T.temp) + occ(T.own);
+    const grow = market > 0 ? growthAtStart(z, zi, pack.baseShock, all) / market : 0;
+    const target = (k: number, leave: number) => {
+      const out = leave * occ(k) + p.dissolution * old(k);
+      return Math.max(out + grow * occ(k), 0.2 * out); // a shrinking zone still replaces some of those who leave
     };
+    return { rent: target(T.rent, p.hR), temp: target(T.temp, p.hT), own: target(T.own, p.hO) };
   });
   const keys = [['rent', T.rent], ['temp', T.temp], ['own', T.own]] as const;
+  const counted = pack.baseShock.natural !== undefined;
+  const scales = w.zones.map(() => 1);
+  const aims = targets.map((t) => ({ ...t }));
   let worst = 0;
   let it = 0;
   let last: ReturnType<typeof step>['stats'] = [];
@@ -182,9 +201,20 @@ function calibrateTenure(w: WorldState, pack: Pack, pol: Policy, iters = 60): Ca
     last = dry.stats;
     worst = 0;
     w.zones.forEach((z, zi) => {
+      // With the count in the path nobody stays put by choice, so the number of searches is given: the constants only
+      // split it between the markets.
+      const t = { ...targets[zi]! };
+      const ceiling = 0.95 * dry.stats[zi]!.ownCeiling;
+      if (counted && t.own > ceiling) { // more growth than those able to buy: the rest of the new households rent
+        t.rent += t.own - ceiling;
+        t.own = ceiling;
+      }
+      aims[zi] = t;
+      const scale = counted ? sum(keys.map(([m]) => dry.stats[zi]!.seekers[m])) / sum(keys.map(([m]) => t[m])) : 1;
+      scales[zi] = scale;
       for (const [m, k] of keys) {
         const actual = Math.max(dry.stats[zi]!.seekers[m], 1e-9);
-        const target = Math.max(targets[zi]![m], 1e-9);
+        const target = Math.max(t[m] * scale, 1e-9);
         const d = Math.log(target / actual);
         worst = Math.max(worst, Math.abs(d));
         z.calib.ascTenure[k] = clamp(z.calib.ascTenure[k]! + 0.9 * d, -ASC_BOUND, ASC_BOUND);
@@ -200,7 +230,7 @@ function calibrateTenure(w: WorldState, pack: Pack, pol: Policy, iters = 60): Ca
     if (!st) return;
     for (const [m, k] of keys) {
       const demand = st.seekers[m];
-      const target = targets[zi]![m];
+      const target = aims[zi]![m] * scales[zi]!;
       const logErr = Math.log(Math.max(target, 1e-9) / Math.max(demand, 1e-9));
       if (Math.abs(logErr) < CALIB_TOL) continue;
       const ceiling = m === 'own' ? st.ownCeiling : Infinity;

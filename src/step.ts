@@ -1,5 +1,5 @@
 // One quarter of the simulation. Spec section 6.4. Every phase keeps invariants I1-I5.
-import { attractiveness, bonoFor, landlordWeights, landlordYields, postedRent, tenureOptions, tenureShares } from './econ';
+import { attractiveness, bonoFor, landlordWeights, landlordYields, postedRent, settle, tenureOptions, tenureShares, youngBurden } from './econ';
 import { clamp, match, softmax, sum, tightness } from './math';
 import { LANDLORD_USES, N_A, N_C, N_Q, T, cix, cq, type LandlordUse, type Market, type Pack, type Params, type Policy, type Shock, type WorldState, type ZoneState } from './types';
 
@@ -31,6 +31,7 @@ const cloneZone = (z: ZoneState): ZoneState => ({
   id: z.id,
   H: z.H.map((h) => h.slice()),
   homeless: z.homeless,
+  due: z.due,
   D: { ...z.D },
   pipe: z.pipe.slice(),
   socPipe: z.socPipe.slice(),
@@ -45,6 +46,8 @@ const cloneZone = (z: ZoneState): ZoneState => ({
     Pref: z.calib.Pref,
     Yref: z.calib.Yref,
     iref: z.calib.iref,
+    burdenRef: z.calib.burdenRef,
+    homelessRef: z.calib.homelessRef,
     homesRef: z.calib.homesRef,
   },
 });
@@ -66,13 +69,34 @@ export function step(prev: WorldState, pack: Pack, pol: Policy, sh: Shock, opts:
   const w = cloneWorld(prev);
   const led: Ledger = { formed: 0, dissolved: 0, intl: 0, completions: 0, ruin: 0 };
 
-  w.zones.forEach((z) => demography(z, pack, sh, led));
-  if (sh.forced && pack.params.forcedShare > 0) w.zones.forEach((z, zi) => repossess(z, pack.params.forcedShare * sh.forced![zi]!));
-  const seekers = w.zones.map((z) => leaveForSearch(z, pack));
-  if (sh.arrivals) arrive(pack, seekers, sh.arrivals, led);
-  else migrate(w, pack, pol, seekers, sh, led);
+  // With `natural` the path carries a count of households (those living in a home of their own), already net of who leaves
+  // the parents' home and who goes back. So nobody forms or gives up a household by choice: every search is `counted`, and
+  // only who finds no home is left out. Those search again next quarter: `due` is the count, what is missing is the queue.
+  const counted = w.zones.map(() => new Array<number>(N_C).fill(0));
+  const queue = w.zones.map((z) => {
+    if (sh.natural === undefined) {
+      z.due = null;
+      return 0;
+    }
+    const housed = housedIn(z);
+    z.due ??= housed;
+    return Math.max(0, z.due - housed);
+  });
+  w.zones.forEach((z, zi) => demography(z, pack, sh, led, counted[zi]!));
+  if (sh.forced && pack.params.forcedShare > 0) w.zones.forEach((z, zi) => repossess(z, pack.params.forcedShare * sh.forced![zi]!, sh.natural === undefined ? null : counted[zi]!));
+  if (sh.arrivals) w.zones.forEach((z, zi) => arrive(z, pack, sh.arrivals![zi]!, led, counted[zi]!));
+  const burden = w.zones.map((z, zi) => youngBurden(z, zi, pol) / z.calib.burdenRef);
+  const quit = w.zones.map((z, zi) => {
+    if (z.due === null || pack.params.formRent === 0) return 0;
+    const r = afford(z, z.due * burden[zi]! ** -pack.params.formRent, counted[zi]!);
+    queue[zi] = r.queue;
+    return r.quit;
+  });
+  const seekers = w.zones.map((z, zi) => leaveForSearch(z, pack, sh.natural === undefined ? null : counted[zi]!, queue[zi]!, quit[zi]!));
+  if (pack.params.homelessRent > 0) w.zones.forEach((z, zi) => { if (z.due !== null) evict(z, pack, burden[zi]! ** pack.params.homelessRent, counted[zi]!); });
+  if (!sh.arrivals) migrate(w, pack, pol, seekers, sh, led, counted);
   w.zones.forEach((z, zi) => landlords(z, zi, pack, pol, sh));
-  const stats = w.zones.map((z, zi) => chooseAndMatch(w, z, zi, pack, pol, sh, seekers[zi]!));
+  const stats = w.zones.map((z, zi) => chooseAndMatch(w, z, zi, pack, pol, sh, seekers[zi]!, counted[zi]!));
   if (opts.dryRun) return { state: w, ledger: led, stats };
 
   w.zones.forEach((z, zi) => {
@@ -88,10 +112,11 @@ export function step(prev: WorldState, pack: Pack, pol: Policy, sh: Shock, opts:
   return { state: w, ledger: led, stats };
 }
 
-/** Ageing, dissolution of 65+ households and arrival of new potential households. */
-function demography(z: ZoneState, pack: Pack, sh: Shock, led: Ledger): void {
+/** Ageing, dissolution of 65+ households and arrival of new households: potential ones, or counted ones with `natural`. */
+function demography(z: ZoneState, pack: Pack, sh: Shock, led: Ledger, counted: number[]): void {
   const p = pack.params;
   let gone = 0;
+  let left = 0; // of them, living in a home of their own
   for (let a = N_A - 2; a >= 0; a--) {
     const rate = p.ageRate[a] ?? 0;
     for (let q = 0; q < N_Q; q++) {
@@ -110,6 +135,7 @@ function demography(z: ZoneState, pack: Pack, sh: Shock, led: Ledger): void {
       const out = p.dissolution * h[k]!;
       h[k]! -= out;
       gone += out;
+      if (k !== T.nohh) left += out;
       if (k === T.own) {
         z.D.ownocc -= out;
         z.D.vacant += out;
@@ -118,51 +144,70 @@ function demography(z: ZoneState, pack: Pack, sh: Shock, led: Ledger): void {
   }
   led.dissolved += gone;
   const total = sum(z.H.map((h) => sum(h)));
-  const housed = total - sum(z.H.map((h) => h[T.nohh]!));
-  const inflow = sh.natural === undefined ? p.formation * total : Math.max(0, sh.natural * housed + gone);
+  const inflow = sh.natural === undefined ? p.formation * total : Math.max(0, sh.natural * z.due! + left);
+  if (z.due !== null) z.due += inflow - left;
   const young = Array.from({ length: N_Q }, (_, q) => sum(z.H[cix(q, 0)]!));
   const ys = sum(young);
   for (let q = 0; q < N_Q; q++) {
     const share = ys > 0 ? young[q]! / ys : 1 / N_Q;
-    z.H[cix(q, 0)]![T.nohh]! += inflow * share;
+    if (sh.natural === undefined) z.H[cix(q, 0)]![T.nohh]! += inflow * share;
+    else counted[cix(q, 0)]! += inflow * share;
   }
   led.formed += inflow;
 }
 
+/** Households living in a home of their own. */
+export const housedIn = (z: ZoneState): number => sum(z.H.map((h) => sum(h) - h[T.nohh]!));
+
 /**
- * Foreclosed owners under 65 lose the home: the household moves in with others (and may search again from there) and
- * the dwelling joins the empty stock, part of which is for sale. Seniors are left out: few still owe a mortgage.
+ * Foreclosed owners under 65 lose the home: the household moves in with others (and may search again from there; at once
+ * if the path carries the count of households) and the dwelling joins the empty stock, part of which is for sale.
+ * Seniors are left out: few still owe a mortgage.
  */
-function repossess(z: ZoneState, homes: number): void {
+function repossess(z: ZoneState, homes: number, counted: number[] | null): void {
   const young = Array.from({ length: N_C }, (_, c) => c).filter((c) => c % N_A !== N_A - 1);
   const owners = sum(young.map((c) => z.H[c]![T.own]!));
   const share = owners > 0 ? Math.min(1, homes / owners) : 0;
   for (const c of young) {
     const out = share * z.H[c]![T.own]!;
     z.H[c]![T.own]! -= out;
-    z.H[c]![T.nohh]! += out;
+    if (counted) counted[c]! += out;
+    else z.H[c]![T.nohh]! += out;
     z.D.ownocc -= out;
     z.D.vacant += out;
   }
 }
 
-/** Contract ends, owner moves and young people trying to leave home join the search. */
-function leaveForSearch(z: ZoneState, pack: Pack): number[] {
+/** Contract ends, owner moves and, unless the path carries the count, young people trying to leave home join the search. */
+function leaveForSearch(z: ZoneState, pack: Pack, counted: number[] | null, queue: number, quit: number): number[] {
   const p = pack.params;
+  const waiting = sum(z.H.map((h) => h[T.nohh]!));
+  const leave = !counted ? p.sigma : waiting > 0 ? Math.min(1, queue / waiting) : 0;
   const s = new Array<number>(N_C).fill(0);
+  const gone = new Array<number>(N_C).fill(0);
   for (let c = 0; c < N_C; c++) {
     const h = z.H[c]!;
     const r = p.hR * h[T.rent]!;
     const tm = p.hT * h[T.temp]!;
     const o = p.hO * h[T.own]!;
-    const n = p.sigma * h[T.nohh]!;
+    const n = leave * h[T.nohh]!;
     h[T.rent]! -= r;
     h[T.temp]! -= tm;
     h[T.own]! -= o;
     h[T.nohh]! -= n;
     z.D.ownocc -= o;
     z.D.vacant += o;
-    s[c] = r + tm + o + n;
+    if (counted) {
+      counted[c]! += r + tm + o + n;
+      gone[c] = r + tm + o;
+    }
+    else s[c] = r + tm + o + n;
+  }
+  const all = sum(gone);
+  if (counted && quit > 0 && all > 0) for (let c = 0; c < N_C; c++) {
+    const out = Math.min(1, quit / all) * gone[c]!;
+    counted[c]! -= out;
+    z.H[c]![T.nohh]! += out;
   }
   const back = p.homelessExit * z.homeless;
   z.homeless -= back;
@@ -170,20 +215,62 @@ function leaveForSearch(z: ZoneState, pack: Pack): number[] {
   return s;
 }
 
-/** Net arrivals per zone taken from the path instead of the migration logit. Departures leave from those searching in
- * the zone, as in `migrate`, never more than there are. */
-function arrive(pack: Pack, seekers: number[][], arrivals: number[], led: Ledger): void {
-  seekers.forEach((s, zi) => {
-    const pool = sum(s);
-    const net = Math.max(arrivals[zi]!, -pool);
-    for (let c = 0; c < N_C; c++) s[c]! += net >= 0 ? net * pack.intlProfile[c]! : (net * s[c]!) / pool;
-    led.intl += net;
-  });
+/**
+ * Households that there would be at this rent (`want`) against those who have a home: the ones missing look for one, first
+ * those who arrive or form this quarter (`counted`), then who was waiting (`queue`). If too many have one already, the
+ * new ones stay with their family and so do some of those whose contract ends (`quit`).
+ */
+function afford(z: ZoneState, want: number, counted: number[]): { queue: number; quit: number } {
+  const short = want - housedIn(z);
+  const fresh = sum(counted);
+  if (short >= fresh) return { queue: short - fresh, quit: 0 };
+  const keep = Math.max(0, short) / fresh;
+  for (let c = 0; c < N_C; c++) {
+    z.H[c]![T.nohh]! += (1 - keep) * counted[c]!;
+    counted[c]! *= keep;
+  }
+  return { queue: 0, quit: Math.max(0, -short) };
+}
+
+/** Households of the lowest quintile without a home of their own, searching or at somebody else's, who end in the street:
+ * at t0 as many as leave it, more as the rent burden (`k`) rises. */
+function evict(z: ZoneState, pack: Pack, k: number, counted: number[]): void {
+  const poor = Array.from({ length: N_C }, (_, c) => c).filter((c) => cq(c) === 0);
+  const pool = sum(poor.map((c) => counted[c]! + z.H[c]![T.nohh]!));
+  const out = Math.min(pack.params.homelessExit * z.calib.homelessRef * k, 0.5 * pool);
+  if (!(out > 0)) return;
+  for (const c of poor) {
+    counted[c]! -= (out * counted[c]!) / pool;
+    z.H[c]![T.nohh]! -= (out * z.H[c]![T.nohh]!) / pool;
+  }
+  z.homeless += out;
+}
+
+/** Net arrivals of a zone taken from the path instead of the migration logit. Those who leave empty the home they had
+ * (own, rent or seasonal), in proportion, and never more than half of them go in a quarter. */
+function arrive(z: ZoneState, pack: Pack, arrivals: number, led: Ledger, counted: number[]): void {
+  const ks = [T.own, T.rent, T.temp];
+  const housed = sum(z.H.map((h) => sum(ks.map((k) => h[k]!))));
+  const net = Math.max(arrivals, -0.5 * housed);
+  led.intl += net;
+  if (z.due !== null) z.due = Math.max(0, z.due + net);
+  if (net >= 0) {
+    for (let c = 0; c < N_C; c++) counted[c]! += net * pack.intlProfile[c]!;
+    return;
+  }
+  for (const h of z.H) for (const k of ks) {
+    const out = (-net * h[k]!) / housed;
+    h[k]! -= out;
+    if (k === T.own) {
+      z.D.ownocc -= out;
+      z.D.vacant += out;
+    }
+  }
 }
 
 /** Internal moves between zones and international arrivals, by a logit on attractiveness; net departures abroad
  * when the shock is negative. */
-function migrate(w: WorldState, pack: Pack, pol: Policy, seekers: number[][], sh: Shock, led: Ledger): void {
+function migrate(w: WorldState, pack: Pack, pol: Policy, seekers: number[][], sh: Shock, led: Ledger, counted: number[][]): void {
   const p = pack.params;
   const nz = w.zones.length;
   const K = distanceKernel(pack);
@@ -209,7 +296,13 @@ function migrate(w: WorldState, pack: Pack, pol: Policy, seekers: number[][], sh
     }
     const net = sh.intl * (pack.intlProfile[c] ?? 0);
     if (net >= 0) {
-      for (let d = 0; d < nz; d++) seekers[d]![c]! += moved[d]! + net * shares[d]!;
+      const into = sh.natural === undefined ? seekers : counted;
+      for (let d = 0; d < nz; d++) {
+        seekers[d]![c]! += moved[d]!;
+        into[d]![c]! += net * shares[d]!;
+        const to = w.zones[d]!;
+        if (to.due !== null) to.due += net * shares[d]!;
+      }
       led.intl += net;
       continue;
     }
@@ -291,19 +384,21 @@ function spreadOver(acc: Record<LandlordUse, number>, x: number, share: number[]
  * Whoever is not matched in one market re-chooses among the markets still open or stays put: this is how
  * a shortage in one segment spills over into the next one. Social housing is then allocated from a
  * waiting list (allocateSocial).
+ * `counted` searchers do not choose to stay put: they only do when there is no home for them in any market.
  */
-function chooseAndMatch(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: Policy, sh: Shock, s: number[]): ZoneStats {
+function chooseAndMatch(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: Policy, sh: Shock, s: number[], counted: number[]): ZoneStats {
   const p = pack.params;
   const opts = Array.from({ length: N_C }, (_, c) => tenureOptions(z, zi, c, p, pol, sh));
-  const dem = Array.from({ length: 5 }, () => new Array<number>(N_C).fill(0));
+  const groups = [{ s, firm: false }, { s: counted, firm: true }].filter((g) => !g.firm || g.s.some((x) => x > 0))
+    .map((g) => ({ ...g, dem: Array.from({ length: 5 }, () => new Array<number>(N_C).fill(0)) }));
   let ownCeiling = 0;
-  for (let c = 0; c < N_C; c++) {
-    if (s[c]! <= 0) continue;
-    ownCeiling += s[c]! * opts[c]!.ownShare;
-    const sh2 = tenureShares(opts[c]!);
-    for (let k = 0; k < 5; k++) dem[k]![c] = s[c]! * sh2[k]!;
+  for (const g of groups) for (let c = 0; c < N_C; c++) {
+    if (g.s[c]! <= 0) continue;
+    ownCeiling += g.s[c]! * opts[c]!.ownShare;
+    const sh2 = tenureShares(opts[c]!, g.firm);
+    for (let k = 0; k < 5; k++) g.dem[k]![c] = g.s[c]! * sh2[k]!;
   }
-  const firstRent = sum(dem[T.rent]!);
+  const firstRent = sum(groups.map((g) => sum(g.dem[T.rent]!)));
   const occ = (k: number) => sum(z.H.map((h) => h[k]!));
   const free = {
     rent: Math.max(0, z.D.rent - occ(T.rent)),
@@ -320,8 +415,7 @@ function chooseAndMatch(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol
   };
   const order: [Market, number][] = [['own', T.own], ['rent', T.rent], ['temp', T.temp]];
   order.forEach(([m, k], idx) => {
-    const d = dem[k]!;
-    const U = sum(d);
+    const U = sum(groups.map((g) => sum(g.dem[k]!)));
     const M = match(U, free[m], p.mu[m], p.alpha);
     const f = U > 0 ? M / U : 0;
     stats.theta[m] = tightness(U, free[m]);
@@ -337,18 +431,20 @@ function chooseAndMatch(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol
     open[T.nohh] = true;
     for (let j = idx + 1; j < order.length; j++) open[order[j]![1]] = true;
     const u = [0, 0, 0, 0, 0];
-    for (let c = 0; c < N_C; c++) {
-      z.H[c]![k]! += d[c]! * f;
-      const left = d[c]! * (1 - f);
+    for (const { dem, firm } of groups) for (let c = 0; c < N_C; c++) {
+      const d = dem[k]![c]!;
+      z.H[c]![k]! += d * f;
+      const left = d * (1 - f);
       if (left <= 0) continue;
-      const oc = opts[c]!.u;
+      const oc = firm ? opts[c]!.firm : opts[c]!.u;
       for (let kk = 0; kk < 5; kk++) u[kk] = open[kk] ? oc[kk]! : -Infinity;
+      if (firm) settle(u);
       const pr = softmax(u);
       for (let kk = 0; kk < 5; kk++) dem[kk]![c]! += left * pr[kk]!;
     }
   });
   for (let c = 0; c < N_C; c++) {
-    const stay = dem[T.nohh]![c]!;
+    const stay = sum(groups.map((g) => g.dem[T.nohh]![c]!));
     const fall = cq(c) === 0 ? p.homelessShare * stay : 0;
     z.homeless += fall;
     z.H[c]![T.nohh]! += stay - fall;
@@ -361,7 +457,9 @@ function chooseAndMatch(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol
   if (cap != null && cap < z.R && firstRent > 0) {
     const uncapped: Policy = { ...pol, rentCap: pol.rentCap.map((x, i) => (i === zi ? null : x)) };
     let atR = 0;
-    for (let c = 0; c < N_C; c++) if (s[c]! > 0) atR += s[c]! * tenureShares(tenureOptions(z, zi, c, p, uncapped, sh))[T.rent]!;
+    for (const g of groups) for (let c = 0; c < N_C; c++) {
+      if (g.s[c]! > 0) atR += g.s[c]! * tenureShares(tenureOptions(z, zi, c, p, uncapped, sh), g.firm)[T.rent]!;
+    }
     stats.thetaRentShadow = stats.theta.rent * (atR / firstRent);
   }
   allocateSocial(z, p, stats);

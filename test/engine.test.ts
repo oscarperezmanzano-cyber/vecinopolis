@@ -121,6 +121,46 @@ describe('engine invariants', () => {
     expect(drained.ledger.intl).toBeGreaterThan(-people(w)[0]!);
   });
 
+  it('with the count of households in the path, the count ends in a home while there are homes', () => {
+    const housed = (w: ReturnType<typeof initWorld>) => w.zones.map((z) => z.H.reduce((s, h) => s + h.slice(0, 4).reduce((x, y) => x + y, 0), 0));
+    const sh = { ...lab.baseShock, natural: 0.001, arrivals: [300, -100, 0] };
+    const start = housed(initWorld({ ...lab, baseShock: sh }));
+    const count = start.map((h, k) => Array.from({ length: 24 }).reduce((x: number) => x * 1.001 + sh.arrivals[k]!, h));
+    const run = (pack: typeof lab) => simulate(pack, { quarters: 24, shocks: () => sh });
+    const empty = { ...lab, baseShock: sh, zones: lab.zones.map((z) => ({ ...z, D: { ...z.D, vacant: 3 * z.D.vacant } })) };
+    housed(run(empty).final).forEach((h, k) => expect(h / count[k]!).toBeCloseTo(1, 1.8)); // within 0.8 %
+    // Where the homes run out the count cannot be met, and who is left out is still looking when they appear.
+    const jam = { ...sh, arrivals: [20_000, 0, 0] };
+    const short = simulate(lab, { quarters: 24, shocks: () => jam }).final.zones[0]!;
+    expect(short.due!).toBeGreaterThan(1.02 * housed({ zones: [short] } as never)[0]!);
+    const relief = simulate(lab, { quarters: 48, shocks: (t) => (t < 24 ? jam : { ...sh, natural: 0, arrivals: [0, 0, 0] }), policy: { socBuild: [5_000, 0, 0] } }).final.zones[0]!;
+    expect(relief.due! - housed({ zones: [relief] } as never)[0]!).toBeLessThan(0.6 * (short.due! - housed({ zones: [short] } as never)[0]!));
+  });
+
+  it('rents above those of t0 mean fewer households and more in the street, only if the pack says so', () => {
+    const sh = { ...lab.baseShock, natural: 0.002, arrivals: [0, 0, 0] };
+    const housed = (w: ReturnType<typeof initWorld>) => w.zones[0]!.H.reduce((s, h) => s + h.slice(0, 4).reduce((x, y) => x + y, 0), 0);
+    const run = (params: Partial<typeof lab.params>, dear: number) => {
+      const pack = { ...lab, baseShock: sh, params: { ...lab.params, ...params } };
+      let w = initWorld(pack);
+      w.zones[0]!.R *= dear;
+      const before = w;
+      const s = step(w, pack, basePolicy(pack), sh);
+      expect(checkInvariants(before, s.state, s.ledger, pack)).toEqual([]);
+      w = s.state;
+      return w;
+    };
+    const on = { formRent: 0.2, homelessRent: 1 };
+    // At the rents of t0 the response changes nothing in the households, and as many fall to the street as leave it.
+    expect(housed(run(on, 1)) / housed(run({ homelessRent: 1 }, 1))).toBeCloseTo(1, 6);
+    expect(run(on, 1).zones[0]!.homeless / lab.zones[0]!.homeless).toBeGreaterThan(0.95);
+    // 50 % dearer: the households there would be are 0.2 log points x ln 1.5 fewer. They go through the searches, so in one
+    // quarter those without a contract ending stay.
+    expect(housed(run(on, 1.5))).toBeLessThan(housed(run({ homelessRent: 1 }, 1.5)) - 1000);
+    expect(run(on, 1.5).zones[0]!.homeless).toBeGreaterThan(1.05 * run(on, 1).zones[0]!.homeless);
+    expect(housed(run({}, 1.5)) / housed(run({}, 1))).toBeGreaterThan(0.98); // some go for seasonal lets and wait
+  });
+
   it('is deterministic', () => {
     const policy: Partial<Policy> = { rentCap: [1100, null, null], bono: 250 };
     const a = JSON.stringify(simulate(lab, { quarters: 20, policy }).series);
