@@ -352,6 +352,10 @@ Mapa real de España, modo campaña, rankings, cuenta, Monte Carlo y Shapley, ev
 isométrico, «tu caso», fiscalidad fina (plusvalía, SOCIMI, IVA) y crédito endógeno. Todo está en el plan,
 fases F4–F8.
 
+**F4 publicada el 2026-12-20** en https://tqh.es/vecinopolis/: mapa y edificio en corte, «tu caso», tarjeta, tres retos y ficha técnica. `npm run site` prepara
+`site/`, que se sube al proyecto de Cloudflare Pages `tqh-vecinopolis`; el Worker `tqh-edge` (repo de TQH) lo sirve bajo `/vecinopolis/`. Ningún economista lo ha
+revisado todavía, y la ficha lo dice.
+
 ## 14. Preguntas abiertas para Oscar
 
 1. ~~Nombre~~ → **Vecinópolis** (2026-12-12).
