@@ -1,0 +1,1868 @@
+{
+ "n": 256,
+ "runs": 5632,
+ "failed": 0,
+ "reference": "anchor-starts-loans",
+ "factors": {
+  "kappaR": {
+   "lo": 0.06377,
+   "hi": 0.2551,
+   "why": "Fitted: half to twice its value."
+  },
+  "kappaP": {
+   "lo": 0.005,
+   "hi": 0.0245,
+   "why": "Fitted: half to twice its value."
+  },
+  "lambda": {
+   "lo": 0.45,
+   "hi": 0.9,
+   "why": "Fitted: half to twice its value."
+  },
+  "omega": {
+   "lo": 0.02206,
+   "hi": 0.12206,
+   "why": "Fitted: half to twice its value."
+  },
+  "eps": {
+   "lo": 1.01942,
+   "hi": 3.0,
+   "why": "Fitted: half to twice its value."
+  },
+  "thetaL": {
+   "lo": 48.70252,
+   "hi": 194.81007,
+   "why": "Fitted: half to twice its value."
+  },
+  "startsTheta": {
+   "lo": 0.60534,
+   "hi": 2.42135,
+   "why": "Fitted: half to twice its value."
+  },
+  "anchor": {
+   "lo": 0.03226,
+   "hi": 0.12903,
+   "why": "Fitted: half to twice its value."
+  },
+  "anchorStock": {
+   "lo": 0.0,
+   "hi": 4.0,
+   "why": "Imposed at 2.3; the data do not identify it (B3d)."
+  },
+  "anchorRate": {
+   "lo": 2.0,
+   "hi": 7.0,
+   "why": "Imposed at 4.5 (Banco de Espana WP 0307)."
+  },
+  "formRent": {
+   "lo": 0.1,
+   "hi": 0.3,
+   "why": "Paciorek (2013): 0.09 to 0.26."
+  },
+  "homelessRent": {
+   "lo": 0.5,
+   "hi": 1.5,
+   "why": "Around 1."
+  },
+  "rhoYS": {
+   "lo": 0.3,
+   "hi": 0.7,
+   "why": "Prior of the F3 spec."
+  },
+  "betaC": {
+   "lo": 2.0,
+   "hi": 6.0,
+   "why": "Not fitted: households' sensitivity to cost."
+  },
+  "hR": {
+   "lo": 0.03571,
+   "hi": 0.07143,
+   "why": "Contracts lasting 3.5 to 7 years."
+  },
+  "forSaleShare": {
+   "lo": 0.25,
+   "hi": 0.75,
+   "why": "Not fitted: share of the empty homes that are for sale."
+  },
+  "reallocShare": {
+   "lo": 0.1,
+   "hi": 0.4,
+   "why": "Not fitted: speed at which owners change use."
+  },
+  "ibiRate": {
+   "lo": 0.0015,
+   "hi": 0.003,
+   "why": "Bills of Madrid and Barcelona over the prices of the pack: 0.18 and 0.22 %."
+  },
+  "rate": {
+   "lo": 0.02,
+   "hi": 0.045,
+   "why": "Mortgage rate of the whole run."
+  },
+  "pace": {
+   "lo": 0.5,
+   "hi": 1.5,
+   "why": "Household growth over the 2022-2025 pace."
+  }
+ },
+ "indices": [
+  {
+   "output": "rent_growth",
+   "factor": "kappaR",
+   "first": -0.0016,
+   "first_lo": -0.0037,
+   "first_hi": 0.0001,
+   "total": 0.0001,
+   "total_lo": 0.0001,
+   "total_hi": 0.0001,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "kappaP",
+   "first": 0.0074,
+   "first_lo": -0.0099,
+   "first_hi": 0.023,
+   "total": 0.0091,
+   "total_lo": 0.0071,
+   "total_hi": 0.0113,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "lambda",
+   "first": -0.0,
+   "first_lo": -0.0001,
+   "first_hi": 0.0001,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "omega",
+   "first": -0.0002,
+   "first_lo": -0.0014,
+   "first_hi": 0.0011,
+   "total": 0.0001,
+   "total_lo": 0.0,
+   "total_hi": 0.0001,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "eps",
+   "first": -0.0002,
+   "first_lo": -0.001,
+   "first_hi": 0.0006,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "thetaL",
+   "first": 0.1627,
+   "first_lo": 0.0965,
+   "first_hi": 0.2387,
+   "total": 0.1542,
+   "total_lo": 0.126,
+   "total_hi": 0.1853,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "startsTheta",
+   "first": -0.0013,
+   "first_lo": -0.0074,
+   "first_hi": 0.0046,
+   "total": 0.0013,
+   "total_lo": 0.001,
+   "total_hi": 0.0016,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "anchor",
+   "first": 0.014,
+   "first_lo": -0.0161,
+   "first_hi": 0.0451,
+   "total": 0.0247,
+   "total_lo": 0.0193,
+   "total_hi": 0.0306,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "anchorStock",
+   "first": 0.1114,
+   "first_lo": 0.0595,
+   "first_hi": 0.1704,
+   "total": 0.1029,
+   "total_lo": 0.0825,
+   "total_hi": 0.1305,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "anchorRate",
+   "first": 0.0,
+   "first_lo": 0.0,
+   "first_hi": 0.0,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "formRent",
+   "first": 0.124,
+   "first_lo": 0.0646,
+   "first_hi": 0.1806,
+   "total": 0.1278,
+   "total_lo": 0.0998,
+   "total_hi": 0.1587,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "homelessRent",
+   "first": -0.0,
+   "first_lo": -0.0001,
+   "first_hi": 0.0001,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "rhoYS",
+   "first": 0.0006,
+   "first_lo": -0.0033,
+   "first_hi": 0.0048,
+   "total": 0.0006,
+   "total_lo": 0.0004,
+   "total_hi": 0.0007,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "betaC",
+   "first": -0.0015,
+   "first_lo": -0.0032,
+   "first_hi": 0.0003,
+   "total": 0.0001,
+   "total_lo": 0.0001,
+   "total_hi": 0.0001,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "hR",
+   "first": 0.0028,
+   "first_lo": -0.0052,
+   "first_hi": 0.01,
+   "total": 0.0022,
+   "total_lo": 0.0018,
+   "total_hi": 0.0028,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "forSaleShare",
+   "first": 0.0,
+   "first_lo": -0.0,
+   "first_hi": 0.0,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "reallocShare",
+   "first": 0.0098,
+   "first_lo": -0.0062,
+   "first_hi": 0.0258,
+   "total": 0.0093,
+   "total_lo": 0.0072,
+   "total_hi": 0.0119,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "ibiRate",
+   "first": 0.0,
+   "first_lo": -0.0,
+   "first_hi": 0.0,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "rate",
+   "first": 0.0013,
+   "first_lo": -0.0048,
+   "first_hi": 0.008,
+   "total": 0.0014,
+   "total_lo": 0.0012,
+   "total_hi": 0.0018,
+   "rows": 256
+  },
+  {
+   "output": "rent_growth",
+   "factor": "pace",
+   "first": 0.5514,
+   "first_lo": 0.4303,
+   "first_hi": 0.6751,
+   "total": 0.5531,
+   "total_lo": 0.4693,
+   "total_hi": 0.6442,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "kappaR",
+   "first": -0.0019,
+   "first_lo": -0.0094,
+   "first_hi": 0.0067,
+   "total": 0.0024,
+   "total_lo": 0.0016,
+   "total_hi": 0.0035,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "kappaP",
+   "first": 0.0027,
+   "first_lo": -0.0115,
+   "first_hi": 0.0185,
+   "total": 0.009,
+   "total_lo": 0.0063,
+   "total_hi": 0.0129,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "lambda",
+   "first": 0.0001,
+   "first_lo": -0.0005,
+   "first_hi": 0.0005,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "omega",
+   "first": -0.0002,
+   "first_lo": -0.0038,
+   "first_hi": 0.0037,
+   "total": 0.0003,
+   "total_lo": 0.0002,
+   "total_hi": 0.0005,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "eps",
+   "first": -0.0003,
+   "first_lo": -0.0151,
+   "first_hi": 0.0135,
+   "total": 0.0054,
+   "total_lo": 0.0035,
+   "total_hi": 0.0076,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "thetaL",
+   "first": 0.0204,
+   "first_lo": -0.0048,
+   "first_hi": 0.0485,
+   "total": 0.023,
+   "total_lo": 0.0152,
+   "total_hi": 0.0341,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "startsTheta",
+   "first": 0.1251,
+   "first_lo": 0.0636,
+   "first_hi": 0.1857,
+   "total": 0.116,
+   "total_lo": 0.0932,
+   "total_hi": 0.1458,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "anchor",
+   "first": 0.0216,
+   "first_lo": -0.007,
+   "first_hi": 0.0518,
+   "total": 0.0207,
+   "total_lo": 0.0147,
+   "total_hi": 0.0273,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "anchorStock",
+   "first": 0.211,
+   "first_lo": 0.1319,
+   "first_hi": 0.2959,
+   "total": 0.2038,
+   "total_lo": 0.1634,
+   "total_hi": 0.2582,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "anchorRate",
+   "first": 0.0,
+   "first_lo": 0.0,
+   "first_hi": 0.0,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "formRent",
+   "first": 0.4453,
+   "first_lo": 0.3431,
+   "first_hi": 0.5586,
+   "total": 0.4312,
+   "total_lo": 0.3547,
+   "total_hi": 0.5199,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "homelessRent",
+   "first": 0.0003,
+   "first_lo": -0.0002,
+   "first_hi": 0.0012,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0001,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "rhoYS",
+   "first": 0.002,
+   "first_lo": -0.0036,
+   "first_hi": 0.007,
+   "total": 0.0014,
+   "total_lo": 0.0011,
+   "total_hi": 0.0018,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "betaC",
+   "first": 0.0033,
+   "first_lo": -0.0039,
+   "first_hi": 0.0116,
+   "total": 0.0017,
+   "total_lo": 0.0014,
+   "total_hi": 0.0022,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "hR",
+   "first": -0.0015,
+   "first_lo": -0.0105,
+   "first_hi": 0.0061,
+   "total": 0.0015,
+   "total_lo": 0.0008,
+   "total_hi": 0.0024,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "forSaleShare",
+   "first": 0.0,
+   "first_lo": -0.0,
+   "first_hi": 0.0001,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "reallocShare",
+   "first": 0.0061,
+   "first_lo": -0.0119,
+   "first_hi": 0.0216,
+   "total": 0.0101,
+   "total_lo": 0.0074,
+   "total_hi": 0.0135,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "ibiRate",
+   "first": 0.0,
+   "first_lo": -0.0,
+   "first_hi": 0.0,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "rate",
+   "first": -0.0017,
+   "first_lo": -0.0071,
+   "first_hi": 0.0031,
+   "total": 0.0009,
+   "total_lo": 0.0007,
+   "total_hi": 0.0012,
+   "rows": 256
+  },
+  {
+   "output": "supply_effort",
+   "factor": "pace",
+   "first": 0.155,
+   "first_lo": 0.0998,
+   "first_hi": 0.2196,
+   "total": 0.1722,
+   "total_lo": 0.1309,
+   "total_hi": 0.2249,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "kappaR",
+   "first": -0.0064,
+   "first_lo": -0.0139,
+   "first_hi": 0.0016,
+   "total": 0.0024,
+   "total_lo": 0.0016,
+   "total_hi": 0.0034,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "kappaP",
+   "first": 0.0093,
+   "first_lo": -0.0094,
+   "first_hi": 0.0269,
+   "total": 0.0099,
+   "total_lo": 0.0074,
+   "total_hi": 0.013,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "lambda",
+   "first": 0.0001,
+   "first_lo": -0.0018,
+   "first_hi": 0.0017,
+   "total": 0.0001,
+   "total_lo": 0.0,
+   "total_hi": 0.0001,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "omega",
+   "first": 0.0035,
+   "first_lo": -0.0007,
+   "first_hi": 0.009,
+   "total": 0.0003,
+   "total_lo": 0.0001,
+   "total_hi": 0.0005,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "eps",
+   "first": -0.0011,
+   "first_lo": -0.0047,
+   "first_hi": 0.0027,
+   "total": 0.0004,
+   "total_lo": 0.0003,
+   "total_hi": 0.0005,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "thetaL",
+   "first": 0.1466,
+   "first_lo": 0.0859,
+   "first_hi": 0.2076,
+   "total": 0.1267,
+   "total_lo": 0.0992,
+   "total_hi": 0.1528,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "startsTheta",
+   "first": 0.0159,
+   "first_lo": -0.0118,
+   "first_hi": 0.0412,
+   "total": 0.0252,
+   "total_lo": 0.019,
+   "total_hi": 0.0319,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "anchor",
+   "first": 0.0086,
+   "first_lo": -0.0103,
+   "first_hi": 0.0262,
+   "total": 0.0112,
+   "total_lo": 0.0081,
+   "total_hi": 0.0149,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "anchorStock",
+   "first": -0.001,
+   "first_lo": -0.013,
+   "first_hi": 0.0107,
+   "total": 0.0046,
+   "total_lo": 0.0031,
+   "total_hi": 0.0063,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "anchorRate",
+   "first": 0.0,
+   "first_lo": 0.0,
+   "first_hi": 0.0,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "formRent",
+   "first": 0.1019,
+   "first_lo": 0.0358,
+   "first_hi": 0.1662,
+   "total": 0.1281,
+   "total_lo": 0.1018,
+   "total_hi": 0.1563,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "homelessRent",
+   "first": 0.0005,
+   "first_lo": -0.0004,
+   "first_hi": 0.0017,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "rhoYS",
+   "first": -0.0014,
+   "first_lo": -0.0074,
+   "first_hi": 0.0037,
+   "total": 0.0007,
+   "total_lo": 0.0005,
+   "total_hi": 0.0009,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "betaC",
+   "first": -0.0021,
+   "first_lo": -0.0112,
+   "first_hi": 0.0072,
+   "total": 0.0026,
+   "total_lo": 0.0017,
+   "total_hi": 0.0036,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "hR",
+   "first": -0.0046,
+   "first_lo": -0.0143,
+   "first_hi": 0.0059,
+   "total": 0.0033,
+   "total_lo": 0.0024,
+   "total_hi": 0.0044,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "forSaleShare",
+   "first": 0.0003,
+   "first_lo": -0.0,
+   "first_hi": 0.0008,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "reallocShare",
+   "first": 0.0033,
+   "first_lo": -0.0123,
+   "first_hi": 0.02,
+   "total": 0.0075,
+   "total_lo": 0.0055,
+   "total_hi": 0.0101,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "ibiRate",
+   "first": 0.7012,
+   "first_lo": 0.5868,
+   "first_hi": 0.8241,
+   "total": 0.6761,
+   "total_lo": 0.5829,
+   "total_hi": 0.7966,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "rate",
+   "first": 0.0026,
+   "first_lo": -0.0039,
+   "first_hi": 0.0096,
+   "total": 0.001,
+   "total_lo": 0.0006,
+   "total_hi": 0.0015,
+   "rows": 256
+  },
+  {
+   "output": "regulation_effort",
+   "factor": "pace",
+   "first": 0.0726,
+   "first_lo": 0.0262,
+   "first_hi": 0.1238,
+   "total": 0.0801,
+   "total_lo": 0.0653,
+   "total_hi": 0.0974,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "kappaR",
+   "first": -0.0016,
+   "first_lo": -0.0035,
+   "first_hi": 0.0001,
+   "total": 0.0001,
+   "total_lo": 0.0001,
+   "total_hi": 0.0001,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "kappaP",
+   "first": 0.0077,
+   "first_lo": -0.0101,
+   "first_hi": 0.0235,
+   "total": 0.0094,
+   "total_lo": 0.0074,
+   "total_hi": 0.0117,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "lambda",
+   "first": -0.0,
+   "first_lo": -0.0001,
+   "first_hi": 0.0001,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "omega",
+   "first": -0.0002,
+   "first_lo": -0.0014,
+   "first_hi": 0.0011,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0001,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "eps",
+   "first": -0.0002,
+   "first_lo": -0.001,
+   "first_hi": 0.0006,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "thetaL",
+   "first": 0.1593,
+   "first_lo": 0.0936,
+   "first_hi": 0.2349,
+   "total": 0.1513,
+   "total_lo": 0.1237,
+   "total_hi": 0.182,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "startsTheta",
+   "first": -0.0013,
+   "first_lo": -0.0074,
+   "first_hi": 0.0047,
+   "total": 0.0013,
+   "total_lo": 0.001,
+   "total_hi": 0.0016,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "anchor",
+   "first": 0.0142,
+   "first_lo": -0.0161,
+   "first_hi": 0.0453,
+   "total": 0.0248,
+   "total_lo": 0.0194,
+   "total_hi": 0.0308,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "anchorStock",
+   "first": 0.1113,
+   "first_lo": 0.0593,
+   "first_hi": 0.1704,
+   "total": 0.1027,
+   "total_lo": 0.0824,
+   "total_hi": 0.1303,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "anchorRate",
+   "first": 0.0,
+   "first_lo": 0.0,
+   "first_hi": 0.0,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "formRent",
+   "first": 0.1272,
+   "first_lo": 0.0668,
+   "first_hi": 0.184,
+   "total": 0.1312,
+   "total_lo": 0.1028,
+   "total_hi": 0.163,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "homelessRent",
+   "first": 0.0,
+   "first_lo": -0.0003,
+   "first_hi": 0.0003,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "rhoYS",
+   "first": 0.0006,
+   "first_lo": -0.0032,
+   "first_hi": 0.0046,
+   "total": 0.0005,
+   "total_lo": 0.0004,
+   "total_hi": 0.0007,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "betaC",
+   "first": -0.0015,
+   "first_lo": -0.0034,
+   "first_hi": 0.0004,
+   "total": 0.0001,
+   "total_lo": 0.0001,
+   "total_hi": 0.0002,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "hR",
+   "first": 0.0031,
+   "first_lo": -0.0052,
+   "first_hi": 0.0106,
+   "total": 0.0024,
+   "total_lo": 0.0019,
+   "total_hi": 0.003,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "forSaleShare",
+   "first": 0.0,
+   "first_lo": -0.0,
+   "first_hi": 0.0,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "reallocShare",
+   "first": 0.0098,
+   "first_lo": -0.0062,
+   "first_hi": 0.0259,
+   "total": 0.0094,
+   "total_lo": 0.0072,
+   "total_hi": 0.0119,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "ibiRate",
+   "first": 0.0,
+   "first_lo": -0.0,
+   "first_hi": 0.0,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "rate",
+   "first": 0.0013,
+   "first_lo": -0.0047,
+   "first_hi": 0.0077,
+   "total": 0.0013,
+   "total_lo": 0.0011,
+   "total_hi": 0.0017,
+   "rows": 256
+  },
+  {
+   "output": "cap_effort",
+   "factor": "pace",
+   "first": 0.5507,
+   "first_lo": 0.4298,
+   "first_hi": 0.6746,
+   "total": 0.5525,
+   "total_lo": 0.469,
+   "total_hi": 0.6439,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "kappaR",
+   "first": 0.0001,
+   "first_lo": -0.001,
+   "first_hi": 0.0012,
+   "total": 0.0001,
+   "total_lo": 0.0,
+   "total_hi": 0.0001,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "kappaP",
+   "first": -0.0018,
+   "first_lo": -0.0086,
+   "first_hi": 0.0053,
+   "total": 0.0016,
+   "total_lo": 0.0011,
+   "total_hi": 0.0024,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "lambda",
+   "first": 0.0,
+   "first_lo": -0.0001,
+   "first_hi": 0.0002,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "omega",
+   "first": 0.0,
+   "first_lo": -0.0005,
+   "first_hi": 0.0006,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "eps",
+   "first": -0.0049,
+   "first_lo": -0.0089,
+   "first_hi": -0.0008,
+   "total": 0.0007,
+   "total_lo": 0.0005,
+   "total_hi": 0.0009,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "thetaL",
+   "first": 0.5542,
+   "first_lo": 0.4442,
+   "first_hi": 0.6859,
+   "total": 0.5744,
+   "total_lo": 0.4912,
+   "total_hi": 0.6733,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "startsTheta",
+   "first": 0.0443,
+   "first_lo": 0.0061,
+   "first_hi": 0.0879,
+   "total": 0.0522,
+   "total_lo": 0.0403,
+   "total_hi": 0.0673,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "anchor",
+   "first": 0.0012,
+   "first_lo": -0.0065,
+   "first_hi": 0.0093,
+   "total": 0.0018,
+   "total_lo": 0.0014,
+   "total_hi": 0.0024,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "anchorStock",
+   "first": 0.007,
+   "first_lo": -0.0094,
+   "first_hi": 0.0246,
+   "total": 0.0125,
+   "total_lo": 0.0092,
+   "total_hi": 0.0168,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "anchorRate",
+   "first": 0.0,
+   "first_lo": 0.0,
+   "first_hi": 0.0,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "formRent",
+   "first": 0.0024,
+   "first_lo": -0.0138,
+   "first_hi": 0.0208,
+   "total": 0.0107,
+   "total_lo": 0.0074,
+   "total_hi": 0.0151,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "homelessRent",
+   "first": 0.0,
+   "first_lo": -0.0,
+   "first_hi": 0.0001,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "rhoYS",
+   "first": 0.0022,
+   "first_lo": 0.0001,
+   "first_hi": 0.0042,
+   "total": 0.0001,
+   "total_lo": 0.0001,
+   "total_hi": 0.0002,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "betaC",
+   "first": 0.0001,
+   "first_lo": -0.0028,
+   "first_hi": 0.0031,
+   "total": 0.0003,
+   "total_lo": 0.0003,
+   "total_hi": 0.0004,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "hR",
+   "first": -0.0024,
+   "first_lo": -0.0121,
+   "first_hi": 0.0079,
+   "total": 0.0073,
+   "total_lo": 0.0032,
+   "total_hi": 0.0129,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "forSaleShare",
+   "first": 0.0001,
+   "first_lo": -0.0016,
+   "first_hi": 0.0018,
+   "total": 0.0001,
+   "total_lo": 0.0001,
+   "total_hi": 0.0002,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "reallocShare",
+   "first": 0.0052,
+   "first_lo": -0.0142,
+   "first_hi": 0.023,
+   "total": 0.009,
+   "total_lo": 0.006,
+   "total_hi": 0.0125,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "ibiRate",
+   "first": -0.0,
+   "first_lo": -0.0,
+   "first_hi": -0.0,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "rate",
+   "first": 0.0023,
+   "first_lo": -0.0003,
+   "first_hi": 0.005,
+   "total": 0.0002,
+   "total_lo": 0.0002,
+   "total_hi": 0.0003,
+   "rows": 256
+  },
+  {
+   "output": "cap_rent_stock",
+   "factor": "pace",
+   "first": 0.3373,
+   "first_lo": 0.2518,
+   "first_hi": 0.4309,
+   "total": 0.367,
+   "total_lo": 0.3075,
+   "total_hi": 0.435,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "kappaR",
+   "first": 0.0001,
+   "first_lo": -0.0061,
+   "first_hi": 0.0067,
+   "total": 0.0016,
+   "total_lo": 0.0011,
+   "total_hi": 0.0021,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "kappaP",
+   "first": 0.0038,
+   "first_lo": -0.0086,
+   "first_hi": 0.0163,
+   "total": 0.0061,
+   "total_lo": 0.0046,
+   "total_hi": 0.008,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "lambda",
+   "first": 0.0005,
+   "first_lo": -0.0002,
+   "first_hi": 0.0012,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "omega",
+   "first": 0.0018,
+   "first_lo": -0.0003,
+   "first_hi": 0.0038,
+   "total": 0.0002,
+   "total_lo": 0.0001,
+   "total_hi": 0.0002,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "eps",
+   "first": -0.0008,
+   "first_lo": -0.0021,
+   "first_hi": 0.0006,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0001,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "thetaL",
+   "first": 0.4304,
+   "first_lo": 0.3231,
+   "first_hi": 0.5524,
+   "total": 0.4257,
+   "total_lo": 0.3541,
+   "total_hi": 0.4967,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "startsTheta",
+   "first": -0.0031,
+   "first_lo": -0.0106,
+   "first_hi": 0.0054,
+   "total": 0.0028,
+   "total_lo": 0.002,
+   "total_hi": 0.0037,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "anchor",
+   "first": 0.0119,
+   "first_lo": -0.0129,
+   "first_hi": 0.0389,
+   "total": 0.019,
+   "total_lo": 0.0147,
+   "total_hi": 0.0235,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "anchorStock",
+   "first": 0.0975,
+   "first_lo": 0.0446,
+   "first_hi": 0.154,
+   "total": 0.0893,
+   "total_lo": 0.0717,
+   "total_hi": 0.112,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "anchorRate",
+   "first": 0.0,
+   "first_lo": 0.0,
+   "first_hi": 0.0,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "formRent",
+   "first": 0.0408,
+   "first_lo": 0.0022,
+   "first_hi": 0.0764,
+   "total": 0.0516,
+   "total_lo": 0.0394,
+   "total_hi": 0.0648,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "homelessRent",
+   "first": 0.0001,
+   "first_lo": -0.0003,
+   "first_hi": 0.0005,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "rhoYS",
+   "first": -0.0,
+   "first_lo": -0.0026,
+   "first_hi": 0.0025,
+   "total": 0.0004,
+   "total_lo": 0.0003,
+   "total_hi": 0.0006,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "betaC",
+   "first": 0.0067,
+   "first_lo": -0.0058,
+   "first_hi": 0.0213,
+   "total": 0.0063,
+   "total_lo": 0.005,
+   "total_hi": 0.0076,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "hR",
+   "first": -0.0058,
+   "first_lo": -0.013,
+   "first_hi": 0.0003,
+   "total": 0.0017,
+   "total_lo": 0.0011,
+   "total_hi": 0.0023,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "forSaleShare",
+   "first": 0.0,
+   "first_lo": -0.0002,
+   "first_hi": 0.0002,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "reallocShare",
+   "first": 0.0112,
+   "first_lo": -0.0085,
+   "first_hi": 0.0297,
+   "total": 0.0136,
+   "total_lo": 0.0108,
+   "total_hi": 0.0172,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "ibiRate",
+   "first": -0.0,
+   "first_lo": -0.0,
+   "first_hi": 0.0,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "rate",
+   "first": -0.0016,
+   "first_lo": -0.006,
+   "first_hi": 0.0017,
+   "total": 0.0006,
+   "total_lo": 0.0003,
+   "total_hi": 0.0009,
+   "rows": 256
+  },
+  {
+   "output": "bono_effort",
+   "factor": "pace",
+   "first": 0.3923,
+   "first_lo": 0.2956,
+   "first_hi": 0.4929,
+   "total": 0.3882,
+   "total_lo": 0.3278,
+   "total_hi": 0.4512,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "kappaR",
+   "first": 0.0009,
+   "first_lo": -0.0108,
+   "first_hi": 0.0117,
+   "total": 0.0042,
+   "total_lo": 0.0027,
+   "total_hi": 0.0061,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "kappaP",
+   "first": 0.0123,
+   "first_lo": -0.0063,
+   "first_hi": 0.0337,
+   "total": 0.0099,
+   "total_lo": 0.0075,
+   "total_hi": 0.0129,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "lambda",
+   "first": 0.0004,
+   "first_lo": -0.0005,
+   "first_hi": 0.0013,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "omega",
+   "first": 0.0017,
+   "first_lo": -0.0016,
+   "first_hi": 0.0063,
+   "total": 0.0002,
+   "total_lo": 0.0,
+   "total_hi": 0.0005,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "eps",
+   "first": -0.0,
+   "first_lo": -0.0004,
+   "first_hi": 0.0004,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "thetaL",
+   "first": 0.2745,
+   "first_lo": 0.1907,
+   "first_hi": 0.3676,
+   "total": 0.2969,
+   "total_lo": 0.2402,
+   "total_hi": 0.3575,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "startsTheta",
+   "first": -0.0004,
+   "first_lo": -0.0033,
+   "first_hi": 0.0028,
+   "total": 0.0003,
+   "total_lo": 0.0003,
+   "total_hi": 0.0004,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "anchor",
+   "first": 0.0118,
+   "first_lo": -0.0127,
+   "first_hi": 0.0339,
+   "total": 0.0158,
+   "total_lo": 0.0125,
+   "total_hi": 0.0197,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "anchorStock",
+   "first": 0.0298,
+   "first_lo": -0.0096,
+   "first_hi": 0.0652,
+   "total": 0.0485,
+   "total_lo": 0.0379,
+   "total_hi": 0.061,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "anchorRate",
+   "first": 0.0,
+   "first_lo": 0.0,
+   "first_hi": 0.0,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "formRent",
+   "first": 0.1327,
+   "first_lo": 0.0711,
+   "first_hi": 0.1947,
+   "total": 0.1325,
+   "total_lo": 0.099,
+   "total_hi": 0.1699,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "homelessRent",
+   "first": 0.0001,
+   "first_lo": -0.0008,
+   "first_hi": 0.0009,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "rhoYS",
+   "first": 0.0012,
+   "first_lo": -0.0056,
+   "first_hi": 0.0064,
+   "total": 0.0018,
+   "total_lo": 0.0012,
+   "total_hi": 0.0025,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "betaC",
+   "first": 0.2435,
+   "first_lo": 0.1659,
+   "first_hi": 0.3172,
+   "total": 0.2479,
+   "total_lo": 0.2064,
+   "total_hi": 0.2921,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "hR",
+   "first": 0.0492,
+   "first_lo": 0.0156,
+   "first_hi": 0.0876,
+   "total": 0.0492,
+   "total_lo": 0.0397,
+   "total_hi": 0.0605,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "forSaleShare",
+   "first": 0.0,
+   "first_lo": -0.0,
+   "first_hi": 0.0001,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "reallocShare",
+   "first": 0.0242,
+   "first_lo": 0.0015,
+   "first_hi": 0.0452,
+   "total": 0.0215,
+   "total_lo": 0.0165,
+   "total_hi": 0.0279,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "ibiRate",
+   "first": 0.0,
+   "first_lo": -0.0,
+   "first_hi": 0.0,
+   "total": 0.0,
+   "total_lo": 0.0,
+   "total_hi": 0.0,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "rate",
+   "first": 0.0003,
+   "first_lo": -0.0072,
+   "first_hi": 0.0077,
+   "total": 0.0022,
+   "total_lo": 0.0016,
+   "total_hi": 0.003,
+   "rows": 256
+  },
+  {
+   "output": "bono_cost",
+   "factor": "pace",
+   "first": 0.1805,
+   "first_lo": 0.1056,
+   "first_hi": 0.2542,
+   "total": 0.1945,
+   "total_lo": 0.1569,
+   "total_hi": 0.2371,
+   "rows": 256
+  }
+ ],
+ "spread": {
+  "rent_growth": [
+   0.0857,
+   0.1377,
+   0.1913,
+   0.2583,
+   0.3574
+  ],
+  "supply_effort": [
+   -0.0926,
+   -0.0684,
+   -0.0555,
+   -0.0467,
+   -0.0362
+  ],
+  "regulation_effort": [
+   -0.0901,
+   -0.0746,
+   -0.0639,
+   -0.0553,
+   -0.0446
+  ],
+  "cap_effort": [
+   -0.5184,
+   -0.4188,
+   -0.3518,
+   -0.299,
+   -0.2467
+  ],
+  "cap_rent_stock": [
+   -1.6628,
+   -1.3443,
+   -1.1205,
+   -0.9027,
+   -0.6734
+  ],
+  "bono_effort": [
+   -0.2665,
+   -0.2506,
+   -0.2375,
+   -0.2215,
+   -0.1985
+  ],
+  "bono_cost": [
+   34.7085,
+   36.6486,
+   38.0362,
+   39.5186,
+   41.8292
+  ]
+ },
+ "identification": [
+  {
+   "parameter": "dsti0",
+   "value": 0.43493,
+   "lo": 0.35,
+   "hi": 0.7,
+   "good_starts": 3,
+   "spread": 0.14,
+   "half_width": 0.032,
+   "identified": true,
+   "why_not": ""
+  },
+  {
+   "parameter": "dstiYears",
+   "value": 3.60269,
+   "lo": 0.5,
+   "hi": 10.0,
+   "good_starts": 3,
+   "spread": 0.671,
+   "half_width": 0.034,
+   "identified": false,
+   "why_not": "starts disagree"
+  },
+  {
+   "parameter": "dstiEnd",
+   "value": 0.28225,
+   "lo": 0.25,
+   "hi": 0.5,
+   "good_starts": 3,
+   "spread": 0.237,
+   "half_width": 0.031,
+   "identified": true,
+   "why_not": ""
+  },
+  {
+   "parameter": "kappaP",
+   "value": 0.005,
+   "lo": 0.005,
+   "hi": 0.2,
+   "good_starts": 3,
+   "spread": 0.0,
+   "half_width": 0.004,
+   "identified": false,
+   "why_not": "at a bound"
+  },
+  {
+   "parameter": "kappaR",
+   "value": 0.12755,
+   "lo": 0.01,
+   "hi": 0.3,
+   "good_starts": 3,
+   "spread": 0.289,
+   "half_width": 0.022,
+   "identified": false,
+   "why_not": "starts disagree"
+  },
+  {
+   "parameter": "lambda",
+   "value": 0.9,
+   "lo": 0.05,
+   "hi": 0.9,
+   "good_starts": 3,
+   "spread": 0.0,
+   "half_width": 1.0,
+   "identified": false,
+   "why_not": "at a bound; flat cost"
+  },
+  {
+   "parameter": "omega",
+   "value": 0.04411,
+   "lo": 0.0,
+   "hi": 1.0,
+   "good_starts": 3,
+   "spread": 0.047,
+   "half_width": 0.033,
+   "identified": true,
+   "why_not": ""
+  },
+  {
+   "parameter": "eps",
+   "value": 2.03884,
+   "lo": 0.3,
+   "hi": 3.0,
+   "good_starts": 3,
+   "spread": 0.028,
+   "half_width": 0.036,
+   "identified": true,
+   "why_not": ""
+  },
+  {
+   "parameter": "thetaL",
+   "value": 97.40503,
+   "lo": 10.0,
+   "hi": 200.0,
+   "good_starts": 3,
+   "spread": 0.044,
+   "half_width": 0.009,
+   "identified": true,
+   "why_not": ""
+  },
+  {
+   "parameter": "startsTheta",
+   "value": 1.21067,
+   "lo": 0.0,
+   "hi": 3.0,
+   "good_starts": 3,
+   "spread": 0.03,
+   "half_width": 0.017,
+   "identified": true,
+   "why_not": ""
+  },
+  {
+   "parameter": "loansDepth",
+   "value": 0.56153,
+   "lo": 0.0,
+   "hi": 0.95,
+   "good_starts": 3,
+   "spread": 0.022,
+   "half_width": 0.026,
+   "identified": true,
+   "why_not": ""
+  },
+  {
+   "parameter": "loansTrough",
+   "value": 6.94519,
+   "lo": 0.5,
+   "hi": 7.0,
+   "good_starts": 3,
+   "spread": 0.15,
+   "half_width": 0.02,
+   "identified": false,
+   "why_not": "at a bound"
+  },
+  {
+   "parameter": "loansBack",
+   "value": 12.0,
+   "lo": 0.5,
+   "hi": 12.0,
+   "good_starts": 3,
+   "spread": 0.0,
+   "half_width": 0.049,
+   "identified": false,
+   "why_not": "at a bound"
+  },
+  {
+   "parameter": "anchor",
+   "value": 0.06451,
+   "lo": 0.0,
+   "hi": 0.3,
+   "good_starts": 3,
+   "spread": 0.008,
+   "half_width": 0.013,
+   "identified": true,
+   "why_not": ""
+  },
+  {
+   "parameter": "overvalued",
+   "value": 0.34437,
+   "lo": 0.0,
+   "hi": 0.6,
+   "good_starts": 3,
+   "spread": 0.01,
+   "half_width": 0.014,
+   "identified": true,
+   "why_not": ""
+  }
+ ]
+}
