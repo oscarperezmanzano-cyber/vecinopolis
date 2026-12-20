@@ -1,5 +1,5 @@
 // The card a player shares: a PNG drawn in the browser. It always carries the assumptions and the version of the model.
-import { eur, pct, thousands, type Levers } from '../src/game';
+import { eur, longLets, pct, thousands, type Levers } from '../src/game';
 import type { ZoneIndicators } from '../src/indicators';
 import { MODEL } from '../src/version';
 
@@ -26,7 +26,7 @@ export function cardFor(l: Levers, place: string, synthetic: boolean, z: ZoneInd
     rows: [
       { label: 'Alquiler, contrato nuevo', run: eur(z.rent), base: eur(b.rent) },
       { label: 'Esfuerzo de un joven', run: pct(z.youngEffort), base: pct(b.youngEffort) },
-      { label: 'Pisos de alquiler largo', run: thousands(z.stockRent), base: thousands(b.stockRent) },
+      { label: 'Pisos de alquiler largo', run: thousands(longLets(z)), base: thousands(longLets(b)) },
       { label: 'Cuenta pública en 8 años', run: money, base: '0 M€' },
     ],
     small: [

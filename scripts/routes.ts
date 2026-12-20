@@ -4,7 +4,7 @@ import type { Indicators } from '../src/indicators';
 import { simulate } from '../src/simulate';
 import type { Pack } from '../src/types';
 
-export type Route = 'nothing' | 'supply' | 'touristAndVacancy' | 'capAlone' | 'bonoAlone';
+export type Route = 'nothing' | 'supply' | 'touristAndVacancy' | 'capAlone' | 'bonoAlone' | 'publicHousing';
 
 /** Runs of each route with province `z` governed. Those that only use national levers are run once for all. */
 export function esRuns(pack: Pack): (route: Route, z: number) => Indicators[] {
@@ -16,6 +16,7 @@ export function esRuns(pack: Pack): (route: Route, z: number) => Indicators[] {
     touristAndVacancy: (z) => ({ strQuota: Math.round(0.3 * base[0]!.zones[z]!.stockStr), vacancySurcharge: 1.5 }),
     capAlone: (z) => ({ rentCap: leverRanges(pack, base[0]!.zones[z]!).rentCap.on }),
     bonoAlone: () => ({ bono: 300 }),
+    publicHousing: (z) => { const { max, step } = leverRanges(pack, base[0]!.zones[z]!).social; return { social: Math.max(step, Math.round((0.5 * max) / step) * step) }; },
   };
   return (route, z) => {
     if (route === 'nothing') return base;

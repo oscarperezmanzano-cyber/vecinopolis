@@ -26,7 +26,7 @@
         <li><b>Búsqueda.</b> Cada grupo elige entre comprar, alquilar, temporada o vivienda pública según lo que cuesta y lo que puede pagar. Comprar exige la entrada y una cuota que el banco acepte.</li>
         <li><b>Encuentro.</b> No todo el que busca encuentra ese trimestre: depende de cuántos buscan y cuántos pisos hay. Quien no encuentra, espera y vuelve a intentarlo.</li>
         <li><b>Precios.</b> El alquiler y el precio suben si la cola crece más que los pisos, y bajan al revés. A la larga, el precio tira hacia lo que sostienen la renta, los tipos de interés y las viviendas que hay.</li>
-        <li><b>Obra.</b> Se construye más cuando el precio sube frente al coste y cuando se vende deprisa. Las viviendas llegan entre año y medio y dos años y medio después; la pública, a los tres.</li>
+        <li><b>Obra.</b> Se construye más cuando el precio sube frente al coste y cuando se vende deprisa. Las viviendas llegan unos dos años y medio después, o en la mitad de tiempo con las licencias más rápidas; la pública, a los tres.</li>
         <li><b>Cuenta pública.</b> Impuestos menos ayudas y obra pública.</li>
       </ol>
       <p>Ninguna vivienda ni ningún hogar aparece o desaparece sin motivo: el programa lo comprueba en cada paso y se para si no cuadra. Las ecuaciones están en el <a href="https://github.com/oscarperezmanzano-cyber/vecinopolis/blob/main/docs/specs/2026-12-12-vecinopolis-design.md">documento de diseño</a>.</p>
@@ -46,7 +46,7 @@
 
     <section>
       <h2>Qué supuestos mandan</h2>
-      <p>Hemos repetido el juego <b id="runs"></b> veces cambiando a la vez <b id="nfactors"></b> supuestos dentro de lo razonable. Esto es lo que sale y qué supuestos explican que cambie. Los porcentajes comparan el año 8 con no hacer nada, como media de las provincias.</p>
+      <p>Hemos repetido el juego <b id="runs"></b> veces cambiando a la vez <b id="nfactors"></b> supuestos dentro de lo razonable. Esto es lo que sale y qué supuestos explican que cambie. Son medias de las provincias en el año 8. La primera fila compara con hoy; las demás, con no hacer nada.</p>
       <div class="scroll"><table id="drivers" class="plain"></table></div>
       <p class="hint">Entre paréntesis, la parte de la variación que desaparecería si ese supuesto se conociera con exactitud, contando cómo se combina con los demás (índice total de Sobol). Los tres que más pesan.</p>
       <p>Todas las medidas empujan en la misma dirección en casi todas las pruebas. Pero el rango de construir más y el del cupo con el recargo se solapan casi enteros: <b>el modelo no puede decir cuál de los dos baja más el esfuerzo.</b></p>
@@ -79,7 +79,8 @@
 
     <section>
       <h2>Por qué los retos no tienen una respuesta preferida</h2>
-      <p>Cada reto se puede ganar de al menos dos maneras que defienden tradiciones políticas distintas: con más suelo y licencias más rápidas, o con un cupo a los pisos turísticos y un recargo a las viviendas vacías. Un tope al alquiler solo, o un bono solo, no bastan: el primero pierde pisos de alquiler y el segundo se sale del presupuesto. Un programa lo comprueba en todas las provincias cada vez que cambia el modelo. En el segundo camino, casi todo el trabajo lo hace el recargo: el cupo solo mueve poco, porque los pisos turísticos son muchos menos que los vacíos.</p>
+      <p>Donde se ofrece un reto, se puede ganar de al menos dos maneras opuestas: con más suelo y licencias más rápidas, o con un cupo a los pisos turísticos y un recargo a las viviendas vacías. Un programa lo comprueba en las 52 provincias antes de publicar cada versión. En la mayoría también se gana solo con vivienda pública; en las más grandes, la que haría falta no cabe en el presupuesto. En el segundo camino, casi todo el trabajo lo hace el recargo: el cupo solo mueve poco, porque los pisos turísticos son muchos menos que los vacíos.</p>
+      <p>Un tope o un bono no ganan solos, y no es porque ayuden menos a los jóvenes: bajan su esfuerzo más que cualquiera de esos dos caminos. Pierden por las otras condiciones del reto. El tope quita pisos de alquiler, y el bono cuesta mucho más de los 2.000 M€ de presupuesto. Esas condiciones las hemos elegido nosotros y se pueden discutir, igual que una ventaja que tiene construir: el modelo no cobra lo que cuesta urbanizar el suelo.</p>
       <p id="offered"></p>
     </section>
 

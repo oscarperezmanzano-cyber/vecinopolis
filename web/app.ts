@@ -1,7 +1,7 @@
 // The page. All numbers come from the engine, which runs in a worker; this file only wires levers, asks for runs
 // and renders what comes back.
 import {
-  CHALLENGE, CHALLENGE_IDS, CHALLENGE_NAMES, DEFAULT_LEVERS, challengeFor, clampLevers, eur, headlines, leverRanges, parseScenario, pct, thousands,
+  CHALLENGE, CHALLENGE_IDS, CHALLENGE_NAMES, DEFAULT_LEVERS, challengeFor, clampLevers, eur, headlines, leverRanges, longLets, parseScenario, pct, thousands,
   type ChallengeChoice, type LeverRanges, type Levers,
 } from '../src/game';
 import { OVERBURDEN, bonoLimit, caseYear, parseAmount, type CaseYear, type Household } from '../src/case';
@@ -190,7 +190,7 @@ const CARDS: CardDef[] = [
   { id: 'rent', label: 'Alquiler, contrato nuevo', get: (z) => z.rent, fmt: eur, better: -1, note: 'Lo que se firma hoy por un piso medio de alquiler largo.', map: true },
   { id: 'effort', label: 'Esfuerzo de un joven', get: (z) => z.youngEffort, fmt: pct, better: -1, note: 'Alquiler (menos el bono) sobre el ingreso medio de un hogar de 18-34 años.', map: true },
   { id: 'eman', label: 'Jóvenes emancipados', get: (z) => z.youngEmancipation, fmt: pct, better: 1, note: 'Hogares de 18-34 años con casa propia, de alquiler o pública.', map: true },
-  { id: 'stock', label: 'Pisos de alquiler largo', get: (z) => z.stockRent, fmt: thousands, better: 1, note: 'Viviendas dedicadas a contratos de vivienda habitual.', map: true },
+  { id: 'stock', label: 'Pisos de alquiler largo', get: longLets, fmt: thousands, better: 1, note: 'Viviendas con contrato de vivienda habitual, privadas o públicas.', map: true },
   { id: 'homeless', label: 'Hogares sin techo', get: (z) => z.homeless, fmt: (v) => Math.round(v).toLocaleString('es-ES'), better: -1, note: 'Hogares que no encuentran nada asequible y caen en la calle o en albergues.', map: true },
   { id: 'fiscal', label: 'Cuenta pública vs. no hacer nada', get: (_z, s) => s.fiscal, fmt: (v) => `${v >= 0 ? '+' : ''}${Math.round(v / 1e6).toLocaleString('es-ES')} M€`, better: 1, note: 'Impuestos ganados menos ayudas y obra pública, acumulado.' },
 ];
@@ -328,7 +328,7 @@ function renderCase(): void {
   const out = $('#case-out');
   const income = parseAmount($<HTMLInputElement>('#case-income').value, 100_000);
   const savings = parseAmount($<HTMLInputElement>('#case-savings').value, 10_000_000);
-  if (!income || savings === null) {
+  if (!income || income < 100 || savings === null) {
     out.innerHTML = '<p class="help">Escribe unos ingresos y unos ahorros en euros, por ejemplo 1.800 y 15.000.</p>';
     return;
   }

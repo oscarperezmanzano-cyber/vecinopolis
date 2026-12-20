@@ -23,10 +23,11 @@ export interface CaseYear {
 /** The share of income above which Eurostat counts a household as overburdened by housing. */
 export const OVERBURDEN = 0.4;
 
-/** Net income under which the bono of the game reaches a young household: up to the third income quintile of its province. */
+/** Net income under which the bono of the game reaches a young household: up to the third income quintile of its province,
+ * with what those aged 18-34 earn in each (as the engine, which multiplies the income of the quintile by that of the age). */
 export function bonoLimit(pack: Pack, zone: number): number {
-  const q = pack.zones[zone]!.incomeByQ;
-  return Math.sqrt(q[2]! * q[3]!); // halfway, in logs, between the means of the third and the fourth quintile
+  const { incomeByQ: q, incomeAge } = pack.zones[zone]!;
+  return incomeAge[0]! * Math.sqrt(q[2]! * q[3]!); // halfway, in logs, between the means of the third and the fourth quintile
 }
 
 export function caseYear(h: Household, z: ZoneIndicators, pack: Pack, zone: number, bono: number): CaseYear {

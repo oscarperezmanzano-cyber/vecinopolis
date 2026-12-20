@@ -68,7 +68,7 @@ export const OUTPUTS: Record<string, { name: string; unit: 'log' | 'bn' }> = {
   supply_effort: { name: 'Esfuerzo de los jóvenes con más suelo y licencias', unit: 'log' },
   regulation_effort: { name: 'Esfuerzo de los jóvenes con cupo turístico y recargo a vacías', unit: 'log' },
   cap_effort: { name: 'Esfuerzo de los jóvenes con un tope un 15 % por debajo', unit: 'log' },
-  cap_rent_stock: { name: 'Pisos de alquiler largo con ese tope', unit: 'log' },
+  cap_rent_stock: { name: 'Pisos privados de alquiler largo con ese tope', unit: 'log' },
   bono_effort: { name: 'Esfuerzo de los jóvenes con un bono de 300 €', unit: 'log' },
   bono_cost: { name: 'Coste público de ese bono', unit: 'bn' },
 };

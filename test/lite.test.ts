@@ -32,6 +32,13 @@ describe('tu caso', () => {
     expect(caseYear({ ...h, young: false }, z, es, madrid, 250).rent).toBe(1000);
     expect(caseYear({ ...h, income: bonoLimit(es, madrid) + 1 }, z, es, madrid, 250).rent).toBe(1000);
   });
+  it('puts the limit of the bono between the young households the engine pays and those it does not', () => {
+    for (const [i, zone] of es.zones.entries()) {
+      const young = zone.incomeByQ.map((y) => y * zone.incomeAge[0]!); // income of the 18-34 by quintile, as src/init.ts
+      expect(bonoLimit(es, i), zone.id).toBeGreaterThan(young[2]!);
+      expect(bonoLimit(es, i), zone.id).toBeLessThan(young[3]!);
+    }
+  });
   it('reads amounts as people write them and refuses the rest', () => {
     expect(['1500', '1.500', ' 1.500 € ', '1.500,50', '0'].map((t) => parseAmount(t, 1e6))).toEqual([1500, 1500, 1500, 1500.5, 0]);
     for (const bad of ['', '-5', '1e9', 'abc', '1.50', '1,500.00', '9999999', '<b>']) expect(parseAmount(bad, 1e6), bad).toBeNull();
