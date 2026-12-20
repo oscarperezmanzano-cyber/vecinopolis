@@ -1,7 +1,7 @@
 // The page. All numbers come from the engine, which runs in a worker; this file only wires levers, asks for runs
 // and renders what comes back.
 import {
-  CHALLENGE, CHALLENGE_IDS, CHALLENGE_NAMES, DEFAULT_LEVERS, challengeFor, clampLevers, eur, headlines, leverRanges, longLets, parseScenario, pct, thousands,
+  CHALLENGE, CHALLENGE_IDS, CHALLENGE_NAMES, DEFAULT_LEVERS, challengeFor, clampLevers, eur, grouped, headlines, inYears, leverRanges, longLets, parseScenario, pct, thousands,
   type ChallengeChoice, type LeverRanges, type Levers,
 } from '../src/game';
 import { OVERBURDEN, bonoLimit, caseYear, parseAmount, type CaseYear, type Household } from '../src/case';
@@ -12,6 +12,8 @@ import { USE_COLORS, USE_LABELS, drawDiorama, type UseKey } from './diorama';
 import { DEFAULT_PACK, PACKS, packEntry } from './packs';
 import { sectionSvg } from './section';
 import { cardFor, drawCard } from './share';
+import type { TourView } from './tour';
+import { Tour } from './tour-panel';
 import { TILE_GRIDS } from './tilegrid';
 import { tileMapSvg } from './tilemap';
 import type { SimReply, SimRequest } from './worker';
@@ -91,7 +93,7 @@ function buildLevers(): void {
     row.innerHTML = `
       <div class="lever-head">
         <label for="lv-${d.key}">${esc(d.label(place))}</label>
-        ${d.optional ? `<label class="toggle"><input type="checkbox" id="on-${d.key}" ${on ? 'checked' : ''}> activar</label>` : ''}
+        ${d.optional ? `<label class="toggle"><input type="checkbox" id="on-${d.key}" aria-label="Activar: ${esc(d.label(place))}" ${on ? 'checked' : ''}> activar</label>` : ''}
       </div>
       <input type="range" id="lv-${d.key}" min="${r.min}" max="${r.max}" step="${r.step}" ${on || !d.optional ? '' : 'disabled'}>
       <div class="lever-val" id="val-${d.key}"></div>
@@ -104,7 +106,9 @@ function buildLevers(): void {
       const active = !toggle || toggle.checked;
       slider.disabled = !active;
       (levers as unknown as Record<string, number | null>)[d.key] = active ? Number(slider.value) : null;
-      $('#val-' + d.key).textContent = active ? d.fmt(Number(slider.value)) : (d.offLabel ?? '—');
+      const text = active ? d.fmt(Number(slider.value)) : (d.offLabel ?? '—');
+      $('#val-' + d.key).textContent = text;
+      slider.setAttribute('aria-valuetext', text);
     };
     slider.addEventListener('input', () => { sync(); rerun(); });
     toggle?.addEventListener('change', () => { sync(); rerun(); });
@@ -155,7 +159,7 @@ function loadPack(id: string, zoneId: string | undefined, wanted: Partial<Levers
   document.body.dataset.pack = packId;
   request({ pack: packId, zone: 0, levers: DEFAULT_LEVERS }, (r) => {
     loading = false;
-    if (r.error) { $('#press').innerHTML = `<li>No se pudo cargar el paquete: ${esc(r.error)}</li>`; return; }
+    if (r.error) { document.body.classList.remove('waiting'); $('#press').innerHTML = `<li>No se pudo cargar el paquete: ${esc(r.error)}</li>`; return; }
     zones = r.zones;
     base = r.base;
     run = r.series;
@@ -191,8 +195,8 @@ const CARDS: CardDef[] = [
   { id: 'effort', label: 'Esfuerzo de un joven', get: (z) => z.youngEffort, fmt: pct, better: -1, note: 'Alquiler (menos el bono) sobre el ingreso medio de un hogar de 18-34 años.', map: true },
   { id: 'eman', label: 'Jóvenes emancipados', get: (z) => z.youngEmancipation, fmt: pct, better: 1, note: 'Hogares de 18-34 años con casa propia, de alquiler o pública.', map: true },
   { id: 'stock', label: 'Pisos de alquiler largo', get: longLets, fmt: thousands, better: 1, note: 'Viviendas con contrato de vivienda habitual, privadas o públicas.', map: true },
-  { id: 'homeless', label: 'Hogares sin techo', get: (z) => z.homeless, fmt: (v) => Math.round(v).toLocaleString('es-ES'), better: -1, note: 'Hogares que no encuentran nada asequible y caen en la calle o en albergues.', map: true },
-  { id: 'fiscal', label: 'Cuenta pública vs. no hacer nada', get: (_z, s) => s.fiscal, fmt: (v) => `${v >= 0 ? '+' : ''}${Math.round(v / 1e6).toLocaleString('es-ES')} M€`, better: 1, note: 'Impuestos ganados menos ayudas y obra pública, acumulado.' },
+  { id: 'homeless', label: 'Hogares sin techo', get: (z) => z.homeless, fmt: grouped, better: -1, note: 'Hogares que no encuentran nada asequible y caen en la calle o en albergues.', map: true },
+  { id: 'fiscal', label: 'Cuenta pública vs. no hacer nada', get: (_z, s) => s.fiscal, fmt: (v) => `${v >= 0 ? '+' : '−'}${grouped(Math.abs(v) / 1e6)} M€`, better: 1, note: 'Impuestos ganados menos ayudas y obra pública, acumulado.' },
 ];
 const EXTRA_MAP: CardDef[] = [
   { id: 'price', label: 'Precio de compra', get: (z) => z.price, fmt: eur, better: -1, note: 'Precio de una vivienda media.', map: true },
@@ -202,6 +206,7 @@ const MAP_METRICS = [...CARDS, ...EXTRA_MAP].filter((c) => c.map);
 
 function render(): void {
   if (!run.length || !base.length) return;
+  document.body.classList.remove('waiting');
   const s = run[quarter]!;
   const b = base[quarter]!;
   const z = s.zones[viewed]!;
@@ -211,7 +216,8 @@ function render(): void {
   renderStage(s);
   renderCase();
 
-  $('#year').textContent = `Año ${(quarter / 4).toFixed(quarter % 4 ? 1 : 0)}`;
+  $('#year').textContent = `Año ${inYears(quarter)}`;
+  $('#time').setAttribute('aria-valuetext', `Año ${inYears(quarter)}`);
   $('#zone-name').textContent = zones[viewed]!.name;
 
   // Cards with sparkline: grey = no change, blue = your policy.
@@ -225,7 +231,7 @@ function render(): void {
     const bseries = base.map((x) => (isFiscal ? 0 : c.get(x.zones[viewed]!, x)));
     const same = Math.abs(delta) < 1e-9 * Math.max(1, Math.abs(bv));
     const deltaText = same ? 'igual que sin cambios' : isFiscal ? `acumulado en 8 años, ${entry.whole}` : `${deltaLabel(c.id, delta, c.fmt)}${bv !== 0 ? ` (${signed(Math.round((100 * delta) / Math.abs(bv)))} %)` : ''} vs. sin cambios`;
-    return `<article class="card" title="${esc(c.note)}">
+    return `<article class="card" id="card-${c.id}" title="${esc(c.note)}">
       <h3>${esc(c.label)}</h3>
       <div class="big">${esc(c.fmt(v))}</div>
       <div class="delta ${same || isFiscal ? '' : good ? 'good' : 'bad'}">${esc(deltaText)}</div>
@@ -250,7 +256,7 @@ function render(): void {
     $('#challenge-text').textContent = ch.text;
     const goals = ch.evaluate(run, base);
     const won = ch.offered && goals.every((g) => g.ok);
-    $('#goals').innerHTML = goals.map((g) => `<li class="${g.ok ? 'ok' : 'ko'}"><span>${g.ok ? '✓' : '✗'}</span> ${esc(g.label)} <em>${esc(g.value)}</em></li>`).join('');
+    $('#goals').innerHTML = goals.map((g) => `<li class="${g.ok ? 'ok' : 'ko'}"><b><span>${g.ok ? '✓' : '✗'}</span> ${esc(g.label)}</b> <em>${esc(g.value)}</em></li>`).join('');
     $('#challenge').classList.toggle('won', won);
     $('#verdict').textContent = !ch.offered ? '' : won ? '¡Reto superado! Prueba otra ruta: hay más de una.' : 'Aún no. Mira qué casilla falla y por qué.';
   }
@@ -261,6 +267,7 @@ function render(): void {
   const shares: Record<UseKey, number> = { ownocc: z.stockOwn, rent: z.stockRent, temp: z.stockTemp, str: z.stockStr, soc: z.stockSoc, second: z.stockSecond, vacant: z.stockVacant };
   $('#legend').innerHTML = (Object.keys(USE_COLORS) as UseKey[]).map((u) =>
     `<li><i style="background:${USE_COLORS[u][1]}"></i>${USE_LABELS[u]} <b>${((100 * shares[u]) / total).toFixed(1).replace('.', ',')} %</b></li>`).join('');
+  tour?.refresh();
 }
 
 function renderStage(s: Indicators): void {
@@ -301,11 +308,13 @@ function renderStage(s: Indicators): void {
     mode: mapMode, better: m.better, selected: zones[viewed]!.id, governed: zones[governed]!.id, fmt: m.fmt,
   });
   const host = $('#map');
+  const focused = host.querySelector<SVGGElement>('g[data-zone]:focus')?.dataset.zone; // drawing it anew would lose the keyboard's place
   host.innerHTML = svg;
   host.querySelectorAll<SVGGElement>('g[data-zone]').forEach((g) => {
     const pick = () => { const i = zones.findIndex((zz) => zz.id === g.dataset.zone); if (i >= 0) { viewed = i; render(); } };
     g.addEventListener('click', pick);
     g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    if (g.dataset.zone === focused) g.focus({ preventScroll: true });
   });
   $('#map-legend').innerHTML = legend.map((l) => `<li><i style="background:${l.color}"></i>${esc(l.text)}</li>`).join('');
   $('#map-table').innerHTML = `<tr><th>Provincia</th><th>${esc(m.label)}</th></tr>` + [...data]
@@ -318,7 +327,7 @@ function renderStage(s: Indicators): void {
   cv.width = 200; cv.height = 125;
   drawDiorama(cv, [{ name: zones[viewed]!.name, z: zz, floors: [2, 5] }], 0, perTile);
   cv.onclick = null;
-  $('#tile-note').textContent = `Cada bloque del dibujo son unas ${perTile.toLocaleString('es-ES')} viviendas.`;
+  $('#tile-note').textContent = `Cada bloque del dibujo son unas ${grouped(perTile)} viviendas.`;
 }
 
 // ---- your case: what the policy means for one household. Nothing of it is stored, sent or put in the link ------------
@@ -378,6 +387,21 @@ async function copyLink(): Promise<void> {
   }
 }
 
+// ---- guided tour ---------------------------------------------------------------------------------------------------
+let tour: Tour | null = null;
+/** The game of the player as the tour tells it: always the governed province, in year 8. */
+function tourView(): TourView | null {
+  if (loading || !run.length || !base.length) return null;
+  const z0 = base[0]!.zones[governed]!, zQ = base[Q]!.zones[governed]!;
+  const ch = challenge === 'none' ? null : challengeFor(packId, governed, base, zones[governed]!.name, challenge) ?? challengeFor(packId, governed, base, zones[governed]!.name);
+  const goals = ch?.offered ? ch.evaluate(run, base) : [];
+  return {
+    place: zones[governed]!.name, rentNow: z0.rent, rentLater: zQ.rent, effortNow: z0.youngEffort, effortLater: zQ.youngEffort,
+    moved: LEVERS.filter((d) => levers[d.key] !== DEFAULT_LEVERS[d.key]).map((d) => d.label(zones[governed]!.name)),
+    headline: headlines(run, base, Q, governed, 1)[0]!.replace(/\.$/, ''), goals, won: goals.length > 0 && goals.every((g) => g.ok),
+  };
+}
+
 /** Signed number with a typographic minus. */
 const signed = (x: number, txt = String(Math.abs(x))) => `${x < 0 ? '−' : '+'}${txt}`;
 function deltaLabel(id: string, d: number, fmt: (v: number) => string): string {
@@ -411,7 +435,7 @@ function writeHash(): void {
 export function startPage(bundleUrl: string): void {
   worker = new Worker(bundleUrl);
   worker.onmessage = (e: MessageEvent<SimReply>) => received(e.data);
-  worker.onerror = (e) => { $('#press').innerHTML = `<li>El simulador falló: ${esc(e.message)}</li>`; };
+  worker.onerror = (e) => { document.body.classList.remove('waiting'); $('#press').innerHTML = `<li>El simulador falló: ${esc(e.message)}</li>`; };
 
 
   const packSel = $<HTMLSelectElement>('#pack');
@@ -454,6 +478,8 @@ export function startPage(bundleUrl: string): void {
   $('#case').addEventListener('submit', (e) => e.preventDefault());
   $('#share').addEventListener('click', () => void shareCard());
   $('#copy').addEventListener('click', () => void copyLink());
+  tour = new Tour(tourView);
+  $('#tour-start').addEventListener('click', () => tour!.start($('#tour-start')));
   $('#version').textContent = `modelo ${MODEL.version}`;
 
   // A link to another game pasted over this one only changes the hash (writeHash does not fire this event).

@@ -18,11 +18,12 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="waiting">
   <header class="top">
     <div>
       <h1>Vecinópolis <span>simulador de vivienda</span></h1>
       <p class="lede">Cambia las reglas del mercado de la vivienda y mira qué pasa en ocho años. Un modelo económico que puedes leer entero.</p>
+      <button id="tour-start" type="button">¿Primera vez? Aprende jugando, en dos minutos</button>
     </div>
     <div class="pack-box">
       <label for="pack">Territorio</label>
@@ -31,6 +32,7 @@
     </div>
   </header>
 
+  <p class="first-run">Calculando ocho años en 52 provincias…</p>
   <main class="grid">
     <aside class="panel" aria-label="Palancas">
       <h2>Tus palancas</h2>
@@ -88,7 +90,7 @@
     </section>
   </main>
 
-  <details class="simplify">
+  <details id="simplify" class="simplify">
     <summary>Qué simplifica este modelo (y por qué)</summary>
     <ul>
       <li>Hogares en 20 grupos (5 niveles de renta × 4 edades), no personas una a una: basta para ver quién gana y quién pierde.</li>
@@ -106,6 +108,17 @@
   <footer class="foot">
     <p>Es una simulación, no un pronóstico. Sin cookies: todo se calcula en tu navegador. <a href="ficha.html">Ficha técnica</a> · <a href="backtest.html">El modelo contra los datos</a> · <span id="version"></span></p>
   </footer>
+
+  <section id="tour" class="tour" aria-labelledby="tour-title" hidden>
+    <p id="tour-count" class="tour-count"></p>
+    <h2 id="tour-title" tabindex="-1"></h2>
+    <div id="tour-body" aria-live="polite"></div>
+    <div class="tour-nav">
+      <button id="tour-close" type="button">Cerrar</button>
+      <button id="tour-back" type="button">Atrás</button>
+      <button id="tour-next" type="button">Siguiente</button>
+    </div>
+  </section>
 
   <script src="dist/app.js"></script>
 </body>
