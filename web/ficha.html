@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vecinópolis: ficha técnica</title>
+  <meta name="description" content="Cómo funciona el modelo de Vecinópolis, de dónde sale cada número, qué supone y qué no acierta.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="bt">
+  <header class="top">
+    <div>
+      <h1>Ficha técnica <span id="version"></span></h1>
+      <p class="lede">Cómo funciona el modelo, de dónde sale cada número y qué no sabe hacer. Si algo te parece mal, aquí está lo necesario para discutirlo.</p>
+    </div>
+    <a href="index.html">Volver al simulador</a>
+  </header>
+
+  <main class="bt-main">
+    <section>
+      <h2>Qué hace</h2>
+      <p>Reparte los hogares y las viviendas de cada provincia y avanza trimestre a trimestre durante ocho años. Los hogares van en 20 grupos (cinco niveles de renta por cuatro edades). Las viviendas tienen siete usos: en propiedad, alquiler largo, temporada o habitaciones, turístico, pública, segunda residencia y vacía. En cada trimestre, y en este orden:</p>
+      <ol class="steps">
+        <li><b>Hogares.</b> Se forman y se disuelven los que tocan en cada provincia. Si el alquiler se encarece frente a la renta, se forman menos.</li>
+        <li><b>Caseros.</b> Una parte de los pisos libres cambia de uso, hacia el que más renta después de gastos e impuestos. Nadie echa a un inquilino para cambiar de uso.</li>
+        <li><b>Búsqueda.</b> Cada grupo elige entre comprar, alquilar, temporada o vivienda pública según lo que cuesta y lo que puede pagar. Comprar exige la entrada y una cuota que el banco acepte.</li>
+        <li><b>Encuentro.</b> No todo el que busca encuentra ese trimestre: depende de cuántos buscan y cuántos pisos hay. Quien no encuentra, espera y vuelve a intentarlo.</li>
+        <li><b>Precios.</b> El alquiler y el precio suben si la cola crece más que los pisos, y bajan al revés. A la larga, el precio tira hacia lo que sostienen la renta, los tipos de interés y las viviendas que hay.</li>
+        <li><b>Obra.</b> Se construye más cuando el precio sube frente al coste y cuando se vende deprisa. Las viviendas llegan entre año y medio y dos años y medio después; la pública, a los tres.</li>
+        <li><b>Cuenta pública.</b> Impuestos menos ayudas y obra pública.</li>
+      </ol>
+      <p>Ninguna vivienda ni ningún hogar aparece o desaparece sin motivo: el programa lo comprueba en cada paso y se para si no cuadra. Las ecuaciones están en el <a href="https://github.com/oscarperezmanzano-cyber/vecinopolis/blob/main/docs/specs/2026-12-12-vecinopolis-design.md">documento de diseño</a>.</p>
+    </section>
+
+    <section>
+      <h2>Qué no hace</h2>
+      <ul class="misses">
+        <li><b>No predice.</b> Se ajustó con los mismos años con los que se compara. Sirve para ver hacia dónde empuja cada medida y cuánto frente a las demás, no para saber qué alquiler habrá en 2034.</li>
+        <li><b>No sabe por qué una provincia se separa de otra.</b> Acierta el orden, pero no la distancia. <a href="backtest.html">El modelo contra los datos, 2008–2025</a>.</li>
+        <li><b>Nadie cambia de provincia por una medida.</b> Cuánta gente llega a cada una es un supuesto.</li>
+        <li><b>Nadie burla las normas.</b> No hay contratos en negro ni pisos turísticos sin licencia, y la calidad de las viviendas no cambia. Los topes y los cupos salen así mejor parados de lo que podrían.</li>
+        <li><b>Más suelo funciona igual de bien en todas partes.</b> El modelo no sabe dónde falta suelo y dónde faltan obreros, ni cuenta lo que cuesta llevar servicios a un barrio nuevo. Esa medida sale así mejor parada de lo que podría.</li>
+        <li><b>No mira el resto de la economía.</b> Ni el empleo, ni los sueldos, ni los tipos de interés cambian con lo que hagas.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Qué supuestos mandan</h2>
+      <p>Hemos repetido el juego <b id="runs"></b> veces cambiando a la vez <b id="nfactors"></b> supuestos dentro de lo razonable. Esto es lo que sale y qué supuestos explican que cambie. Los porcentajes comparan el año 8 con no hacer nada, como media de las provincias.</p>
+      <div class="scroll"><table id="drivers" class="plain"></table></div>
+      <p class="hint">Entre paréntesis, la parte de la variación que desaparecería si ese supuesto se conociera con exactitud, contando cómo se combina con los demás (índice total de Sobol). Los tres que más pesan.</p>
+      <p>Todas las medidas empujan en la misma dirección en casi todas las pruebas. Pero el rango de construir más y el del cupo con el recargo se solapan casi enteros: <b>el modelo no puede decir cuál de los dos baja más el esfuerzo.</b></p>
+    </section>
+
+    <section>
+      <h2>Lo que los datos no permiten medir</h2>
+      <p id="ident-text"></p>
+      <div class="scroll"><table id="ident" class="plain"></table></div>
+    </section>
+
+    <section>
+      <h2>Los supuestos, uno a uno</h2>
+      <div class="scroll"><table id="assumptions" class="plain"></table></div>
+    </section>
+
+    <section>
+      <h2>De dónde salen los datos</h2>
+      <div class="scroll"><table class="plain">
+        <tr><th>Qué</th><th>Fuente</th></tr>
+        <tr><td>Viviendas y régimen de tenencia</td><td>INE, Censo de Población y Viviendas 2021</td></tr>
+        <tr><td>Hogares</td><td>INE, Estadística Continua de Población y Encuesta de Población Activa</td></tr>
+        <tr><td>Pisos turísticos</td><td>INE, medición experimental de viviendas turísticas</td></tr>
+        <tr><td>Alquileres</td><td>Ministerio de Vivienda, sistema estatal de referencia (SERPAVI), 2024. En Navarra y Bizkaia no hay dato: se calcula a partir del precio</td></tr>
+        <tr><td>Precios, compraventas y obra</td><td>Ministerio de Vivienda</td></tr>
+        <tr><td>Renta y alquiler por debajo de mercado</td><td>INE, Encuesta de Condiciones de Vida y Atlas de Distribución de Renta</td></tr>
+        <tr><td>Ejecuciones hipotecarias</td><td>Consejo General del Poder Judicial</td></tr>
+      </table></div>
+    </section>
+
+    <section>
+      <h2>Por qué los retos no tienen una respuesta preferida</h2>
+      <p>Cada reto se puede ganar de al menos dos maneras que defienden tradiciones políticas distintas: con más suelo y licencias más rápidas, o con un cupo a los pisos turísticos y un recargo a las viviendas vacías. Un tope al alquiler solo, o un bono solo, no bastan: el primero pierde pisos de alquiler y el segundo se sale del presupuesto. Un programa lo comprueba en todas las provincias cada vez que cambia el modelo. En el segundo camino, casi todo el trabajo lo hace el recargo: el cupo solo mueve poco, porque los pisos turísticos son muchos menos que los vacíos.</p>
+      <p id="offered"></p>
+    </section>
+
+    <section>
+      <h2>Quién lo ha revisado</h2>
+      <p>La revisión económica la ha hecho Claude, un modelo de inteligencia artificial de Anthropic, que es también quien ha escrito casi todo el código. Es un conflicto de interés y lo decimos: ningún economista lo ha revisado todavía. Los datos, el ajuste y las dudas están ordenados en el <a href="https://github.com/oscarperezmanzano-cyber/vecinopolis/tree/main/docs/review">repositorio</a> para que alguien lo haga.</p>
+      <p>Código con licencia AGPL-3.0; datos y documentos, CC BY 4.0. Todo se calcula en tu navegador: lo que escribes en «Tu caso» no sale de él. No hay cookies. Como en el resto de tqh.es, el servidor cuenta las visitas sin identificar a nadie (<a href="/legal/privacidad">política de privacidad</a>).</p>
+    </section>
+  </main>
+  <script src="dist/ficha.js"></script>
+</body>
+</html>

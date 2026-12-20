@@ -8,3 +8,4 @@ data/fit/es/*/evals.jsonl
 data/fit/es/*/model_fit.csv
 __pycache__/
 .venv/
+site/

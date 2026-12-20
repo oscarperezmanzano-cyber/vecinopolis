@@ -32,7 +32,7 @@ export const PACKS: Record<string, PackEntry> = {
   },
 };
 
-export const DEFAULT_PACK = 'lab';
+export const DEFAULT_PACK = 'es';
 
 /**
  * The only way to look a pack up. Ids arrive from shared links: a plain PACKS[id] would resolve 'constructor' or
