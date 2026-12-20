@@ -1,15 +1,15 @@
 {
   "variant": "base",
   "theta": {
-    "dsti0": 0.681774,
-    "dstiYears": 3.327663,
+    "dsti0": 0.594507,
+    "dstiYears": 1.061101,
     "dstiEnd": 0.25,
-    "kappaP": 0.005876,
-    "kappaR": 0.289095,
-    "lambda": 0.81003,
+    "kappaP": 0.007106,
+    "kappaR": 0.01,
+    "lambda": 0.842649,
     "omega": 0.0,
     "eps": 3.0,
-    "thetaL": 200.0
+    "thetaL": 97.576213
   },
   "free": [
     {
@@ -78,50 +78,49 @@
   ],
   "near_bound": [
     "dstiEnd",
-    "kappaP",
+    "kappaR",
     "omega",
-    "eps",
-    "thetaL"
+    "eps"
   ],
-  "cost_fit": 3.1176335840868075,
+  "cost_fit": 2.269691173071156,
   "stats_fit": {
     "price": {
       "n": 3675,
-      "sse_log": 110.85300198638883,
-      "rmse_log": 0.173678099290518,
-      "mape": 0.15684522485443098,
+      "sse_log": 89.43419952175434,
+      "rmse_log": 0.15599947629578442,
+      "mape": 0.1323005869754877,
       "scale": 0.15928783597342708,
-      "weighted_sse": 1.188844056585485
+      "weighted_sse": 0.9591379092284128
     },
     "sales": {
       "n": 3536,
-      "sse_log": 785.195798574224,
-      "rmse_log": 0.47122991770831907,
-      "mape": 0.512350663575166,
+      "sse_log": 415.9784707410188,
+      "rmse_log": 0.34298829459937635,
+      "mape": 0.29384290271226143,
       "scale": 0.38863302561833546,
-      "weighted_sse": 1.4702334634540262
+      "weighted_sse": 0.7788954918892943
     },
     "rent": {
       "n": 626,
-      "sse_log": 17.210621888333208,
-      "rmse_log": 0.16581015111082584,
-      "mape": 0.11222116914513242,
+      "sse_log": 12.455868482356976,
+      "rmse_log": 0.141058688091848,
+      "mape": 0.10958859548901011,
       "scale": 0.10587829716977602,
-      "weighted_sse": 2.452496149807247
+      "weighted_sse": 1.774948615668205
     },
     "completions": {
       "n": 935,
-      "sse_log": 851.8646436023319,
-      "rmse_log": 0.9545078209859517,
-      "mape": 1.6435637739683586,
+      "sse_log": 778.1073327045052,
+      "rmse_log": 0.9122501607748258,
+      "mape": 1.5142552551036834,
       "scale": 0.900441612877062,
-      "weighted_sse": 1.1236934983268563
+      "weighted_sse": 1.026400329356398
     }
   },
   "tolerance": {
     "price_mape": {
       "ok": false,
-      "model": 0.13,
+      "model": 0.1166,
       "limit": "<= 0.10"
     },
     "price_peak": {
@@ -131,50 +130,50 @@
     },
     "price_trough": {
       "ok": false,
-      "model": "2021Q4",
+      "model": "2021Q3",
       "limit": "2014Q3 +- 4 quarters"
     },
     "price_fall_2008_2013": {
       "ok": false,
-      "model": -0.1037,
+      "model": -0.1205,
       "limit": "-0.45 to -0.25"
     },
     "price_province_median": {
-      "ok": false,
-      "model": 0.1514,
+      "ok": true,
+      "model": 0.124,
       "limit": "<= 0.15"
     },
     "price_province_worst": {
-      "ok": false,
-      "model": 0.3002,
+      "ok": true,
+      "model": 0.2432,
       "limit": "<= 0.30"
     },
     "rent_mape": {
-      "ok": false,
-      "model": 0.1174,
+      "ok": true,
+      "model": 0.0939,
       "limit": "<= 0.10"
     },
     "rent_province_median": {
       "ok": true,
-      "model": 0.1096,
+      "model": 0.1004,
       "limit": "<= 0.15"
     },
     "sales_mape": {
-      "ok": false,
-      "model": 0.2542,
+      "ok": true,
+      "model": 0.1485,
       "limit": "<= 0.25"
     },
     "sales_cycle": {
       "ok": true,
-      "model": "-0.56 to 2013, +2.94 after",
+      "model": "-0.53 to 2013, +2.03 after",
       "limit": "-0.43, +1.28: same signs"
     }
   },
   "build_more": {
     "starts": 1.5,
-    "completions": 0.3098,
-    "price_2025Q4": -0.0392,
-    "rent_2025Q4": -0.0407
+    "completions": 0.2962,
+    "price_2025Q4": -0.0621,
+    "rent_2025Q4": -0.0779
   },
   "starts": [
     {
@@ -189,22 +188,22 @@
         "eps": 1.0,
         "thetaL": 60.0
       },
-      "cost_start": 11.963509953751148,
-      "cost_end": 3.1181319601388817,
+      "cost_start": 21.05433505483755,
+      "cost_end": 2.2702106762697745,
       "theta_end": {
-        "dsti0": 0.680948,
-        "dstiYears": 3.37826,
+        "dsti0": 0.60014,
+        "dstiYears": 1.051161,
         "dstiEnd": 0.25,
-        "kappaP": 0.005863,
-        "kappaR": 0.289196,
-        "lambda": 0.779017,
+        "kappaP": 0.007144,
+        "kappaR": 0.01,
+        "lambda": 0.9,
         "omega": 0.0,
         "eps": 3.0,
-        "thetaL": 200.0
+        "thetaL": 97.991587
       },
       "status": 3,
       "message": "`xtol` termination condition is satisfied.",
-      "nfev": 29
+      "nfev": 26
     },
     {
       "start": {
@@ -218,22 +217,22 @@
         "eps": 0.676328,
         "thetaL": 104.294212
       },
-      "cost_start": 13.008016460073785,
-      "cost_end": 3.118857321746854,
+      "cost_start": 22.886973680151574,
+      "cost_end": 2.270304504807621,
       "theta_end": {
-        "dsti0": 0.664351,
-        "dstiYears": 3.489998,
+        "dsti0": 0.598162,
+        "dstiYears": 1.051775,
         "dstiEnd": 0.25,
-        "kappaP": 0.005873,
-        "kappaR": 0.294789,
-        "lambda": 0.816815,
+        "kappaP": 0.007146,
+        "kappaR": 0.01,
+        "lambda": 0.9,
         "omega": 0.0,
         "eps": 3.0,
-        "thetaL": 200.0
+        "thetaL": 98.461422
       },
       "status": 3,
       "message": "`xtol` termination condition is satisfied.",
-      "nfev": 23
+      "nfev": 26
     },
     {
       "start": {
@@ -247,22 +246,22 @@
         "eps": 1.494152,
         "thetaL": 154.292337
       },
-      "cost_start": 10.980255348475126,
-      "cost_end": 3.118778837252987,
+      "cost_start": 18.413724733275213,
+      "cost_end": 14.779522862528477,
       "theta_end": {
-        "dsti0": 0.690829,
-        "dstiYears": 3.57025,
-        "dstiEnd": 0.25,
-        "kappaP": 0.005845,
-        "kappaR": 0.294803,
-        "lambda": 0.655085,
-        "omega": 0.0,
-        "eps": 3.0,
-        "thetaL": 200.0
+        "dsti0": 0.567396,
+        "dstiYears": 3.480577,
+        "dstiEnd": 0.473904,
+        "kappaP": 0.156026,
+        "kappaR": 0.228489,
+        "lambda": 0.546745,
+        "omega": 0.789379,
+        "eps": 2.199134,
+        "thetaL": 199.663365
       },
       "status": 3,
       "message": "`xtol` termination condition is satisfied.",
-      "nfev": 35
+      "nfev": 22
     },
     {
       "start": {
@@ -276,24 +275,24 @@
         "eps": 2.242025,
         "thetaL": 115.848948
       },
-      "cost_start": 7.599720968780552,
-      "cost_end": 3.1437957888242027,
+      "cost_start": 12.884272184199796,
+      "cost_end": 2.269691173071156,
       "theta_end": {
-        "dsti0": 0.587718,
-        "dstiYears": 5.487116,
-        "dstiEnd": 0.250001,
-        "kappaP": 0.005927,
-        "kappaR": 0.298691,
-        "lambda": 0.870866,
-        "omega": 4e-06,
+        "dsti0": 0.594507,
+        "dstiYears": 1.061101,
+        "dstiEnd": 0.25,
+        "kappaP": 0.007106,
+        "kappaR": 0.01,
+        "lambda": 0.842649,
+        "omega": 0.0,
         "eps": 3.0,
-        "thetaL": 199.990101
+        "thetaL": 97.576213
       },
       "status": 3,
       "message": "`xtol` termination condition is satisfied.",
-      "nfev": 21
+      "nfev": 34
     }
   ],
-  "runs": 711,
-  "seconds": 695
+  "runs": 666,
+  "seconds": 479
 }

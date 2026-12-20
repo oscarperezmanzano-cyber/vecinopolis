@@ -1,18 +1,18 @@
 {
   "variant": "anchor-starts",
   "theta": {
-    "dsti0": 0.7,
-    "dstiYears": 4.038107,
+    "dsti0": 0.488844,
+    "dstiYears": 3.26629,
     "dstiEnd": 0.25,
     "kappaP": 0.005,
-    "kappaR": 0.282139,
+    "kappaR": 0.256835,
     "lambda": 0.9,
-    "omega": 0.038227,
-    "eps": 3.0,
-    "thetaL": 18.154139,
-    "startsTheta": 1.332429,
-    "anchor": 0.040816,
-    "overvalued": 0.23602
+    "omega": 0.005352,
+    "eps": 2.510564,
+    "thetaL": 88.023684,
+    "startsTheta": 1.266659,
+    "anchor": 0.040903,
+    "overvalued": 0.318077
   },
   "free": [
     {
@@ -101,51 +101,50 @@
     }
   ],
   "near_bound": [
-    "dsti0",
     "dstiEnd",
     "kappaP",
     "lambda",
-    "eps"
+    "omega"
   ],
-  "cost_fit": 2.1230867103341984,
+  "cost_fit": 1.5697375064094548,
   "stats_fit": {
     "price": {
       "n": 3675,
-      "sse_log": 88.90704356092657,
-      "rmse_log": 0.15553903949071532,
-      "mape": 0.13478335065468644,
+      "sse_log": 56.8128576668163,
+      "rmse_log": 0.12433535698976837,
+      "mape": 0.10014034694879935,
       "scale": 0.15928783597342708,
-      "weighted_sse": 0.9534844201961479
+      "weighted_sse": 0.6092900234052733
     },
     "sales": {
       "n": 3536,
-      "sse_log": 724.8582191017362,
-      "rmse_log": 0.4527624545428912,
-      "mape": 0.4771340323921037,
+      "sse_log": 436.4054626837324,
+      "rmse_log": 0.3513087452218936,
+      "mape": 0.30001230597029266,
       "scale": 0.38863302561833546,
-      "weighted_sse": 1.3572548553089616
+      "weighted_sse": 0.8171438462060354
     },
     "rent": {
       "n": 626,
-      "sse_log": 10.697175694348932,
-      "rmse_log": 0.1307216129292298,
-      "mape": 0.0893440260395318,
+      "sse_log": 9.327061471256085,
+      "rmse_log": 0.12206334101301226,
+      "mape": 0.0936042012900449,
       "scale": 0.10587829716977602,
-      "weighted_sse": 1.5243366785012311
+      "weighted_sse": 1.329096792416163
     },
     "completions": {
       "n": 935,
-      "sse_log": 311.65028314689965,
-      "rmse_log": 0.577335094076481,
-      "mape": 0.45330059317963806,
+      "sse_log": 291.06568475929737,
+      "rmse_log": 0.557942826464797,
+      "mape": 0.5842531491188284,
       "scale": 0.900441612877062,
-      "weighted_sse": 0.4110974666620573
+      "weighted_sse": 0.3839443507914377
     }
   },
   "tolerance": {
     "price_mape": {
-      "ok": false,
-      "model": 0.1113,
+      "ok": true,
+      "model": 0.0706,
       "limit": "<= 0.10"
     },
     "price_peak": {
@@ -155,50 +154,50 @@
     },
     "price_trough": {
       "ok": false,
-      "model": "2016Q2",
+      "model": "2016Q3",
       "limit": "2014Q3 +- 4 quarters"
     },
     "price_fall_2008_2013": {
       "ok": false,
-      "model": -0.1702,
+      "model": -0.1954,
       "limit": "-0.45 to -0.25"
     },
     "price_province_median": {
       "ok": true,
-      "model": 0.117,
+      "model": 0.0755,
       "limit": "<= 0.15"
     },
     "price_province_worst": {
-      "ok": false,
-      "model": 0.3565,
+      "ok": true,
+      "model": 0.2981,
       "limit": "<= 0.30"
     },
     "rent_mape": {
       "ok": true,
-      "model": 0.0619,
+      "model": 0.0578,
       "limit": "<= 0.10"
     },
     "rent_province_median": {
       "ok": true,
-      "model": 0.0825,
+      "model": 0.0914,
       "limit": "<= 0.15"
     },
     "sales_mape": {
       "ok": true,
-      "model": 0.1613,
+      "model": 0.126,
       "limit": "<= 0.25"
     },
     "sales_cycle": {
       "ok": true,
-      "model": "-0.49 to 2013, +1.55 after",
+      "model": "-0.51 to 2013, +1.06 after",
       "limit": "-0.43, +1.28: same signs"
     }
   },
   "build_more": {
     "starts": 1.5,
-    "completions": 0.1999,
-    "price_2025Q4": -0.0321,
-    "rent_2025Q4": -0.0464
+    "completions": 0.1799,
+    "price_2025Q4": -0.0409,
+    "rent_2025Q4": -0.0772
   },
   "starts": [
     {
@@ -216,25 +215,25 @@
         "anchor": 0.06,
         "overvalued": 0.3
       },
-      "cost_start": 5.485871740436602,
-      "cost_end": 2.123624619551899,
+      "cost_start": 5.785613489273311,
+      "cost_end": 1.5905147436433433,
       "theta_end": {
-        "dsti0": 0.7,
-        "dstiYears": 3.874373,
+        "dsti0": 0.481338,
+        "dstiYears": 3.420319,
         "dstiEnd": 0.25,
         "kappaP": 0.005,
-        "kappaR": 0.281721,
+        "kappaR": 0.070241,
         "lambda": 0.9,
-        "omega": 0.003474,
-        "eps": 3.0,
-        "thetaL": 18.628764,
-        "startsTheta": 1.313248,
-        "anchor": 0.044227,
-        "overvalued": 0.241466
+        "omega": 0.000879,
+        "eps": 2.628858,
+        "thetaL": 90.082689,
+        "startsTheta": 1.259097,
+        "anchor": 0.045643,
+        "overvalued": 0.322259
       },
       "status": 4,
       "message": "Both `ftol` and `xtol` termination conditions are satisfied.",
-      "nfev": 24
+      "nfev": 31
     },
     {
       "start": {
@@ -251,25 +250,25 @@
         "anchor": 0.034284,
         "overvalued": 0.214827
       },
-      "cost_start": 6.577085366881917,
-      "cost_end": 2.123855676950777,
+      "cost_start": 11.547800108336107,
+      "cost_end": 1.5697375064094548,
       "theta_end": {
-        "dsti0": 0.7,
-        "dstiYears": 3.858839,
+        "dsti0": 0.488844,
+        "dstiYears": 3.26629,
         "dstiEnd": 0.25,
         "kappaP": 0.005,
-        "kappaR": 0.262297,
+        "kappaR": 0.256835,
         "lambda": 0.9,
-        "omega": 0.0234,
-        "eps": 3.0,
-        "thetaL": 18.830655,
-        "startsTheta": 1.304471,
-        "anchor": 0.044479,
-        "overvalued": 0.240819
+        "omega": 0.005352,
+        "eps": 2.510564,
+        "thetaL": 88.023684,
+        "startsTheta": 1.266659,
+        "anchor": 0.040903,
+        "overvalued": 0.318077
       },
       "status": 2,
       "message": "`ftol` termination condition is satisfied.",
-      "nfev": 42
+      "nfev": 33
     },
     {
       "start": {
@@ -286,25 +285,25 @@
         "anchor": 0.245123,
         "overvalued": 0.491203
       },
-      "cost_start": 4.415669277326285,
-      "cost_end": 2.124373097196519,
+      "cost_start": 5.428419909139437,
+      "cost_end": 2.2097866237329207,
       "theta_end": {
-        "dsti0": 0.7,
-        "dstiYears": 3.972054,
-        "dstiEnd": 0.25,
+        "dsti0": 0.611366,
+        "dstiYears": 2.660257,
+        "dstiEnd": 0.280291,
         "kappaP": 0.005,
-        "kappaR": 0.263366,
-        "lambda": 0.9,
-        "omega": 0.035685,
-        "eps": 3.0,
-        "thetaL": 18.992774,
-        "startsTheta": 1.323736,
-        "anchor": 0.042251,
-        "overvalued": 0.238264
+        "kappaR": 0.290626,
+        "lambda": 0.658067,
+        "omega": 0.682206,
+        "eps": 2.022886,
+        "thetaL": 194.121569,
+        "startsTheta": 1.111189,
+        "anchor": 0.279439,
+        "overvalued": 0.410201
       },
       "status": 2,
       "message": "`ftol` termination condition is satisfied.",
-      "nfev": 38
+      "nfev": 45
     },
     {
       "start": {
@@ -321,27 +320,27 @@
         "anchor": 0.030025,
         "overvalued": 0.46985
       },
-      "cost_start": 5.2342654656497025,
-      "cost_end": 2.1234088595263985,
+      "cost_start": 7.056197347812287,
+      "cost_end": 1.5712133413516964,
       "theta_end": {
-        "dsti0": 0.7,
-        "dstiYears": 4.038107,
-        "dstiEnd": 0.25,
+        "dsti0": 0.490862,
+        "dstiYears": 3.460942,
+        "dstiEnd": 0.250004,
         "kappaP": 0.005,
-        "kappaR": 0.273439,
+        "kappaR": 0.284046,
         "lambda": 0.9,
-        "omega": 0.038227,
-        "eps": 3.0,
-        "thetaL": 18.154139,
-        "startsTheta": 1.332429,
-        "anchor": 0.040816,
-        "overvalued": 0.23602
+        "omega": 0.004769,
+        "eps": 2.504005,
+        "thetaL": 88.186521,
+        "startsTheta": 1.241973,
+        "anchor": 0.041371,
+        "overvalued": 0.32265
       },
       "status": 3,
       "message": "`xtol` termination condition is satisfied.",
-      "nfev": 30
+      "nfev": 31
     }
   ],
-  "runs": 1142,
-  "seconds": 659
+  "runs": 1303,
+  "seconds": 905
 }

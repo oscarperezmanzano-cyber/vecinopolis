@@ -231,8 +231,8 @@ export function challengeFor(packId: string, zone: number, base: Indicators[], p
   }
   const budget = grouped(-ES_CHALLENGE.fiscalMin / 1e6);
   const k = (x: ChallengeId) => (x === id ? local.cut : 0);
-  const limit = { // truncated so that the figure shown is the one that counts
-    effort: id === 'effort' ? Math.floor(1000 * bz.youngEffort * (1 - k('effort'))) / 1000 : bz.youngEffort,
+  const limit = { // a whole tenth, so that the figure shown is the one that counts; upwards, or it would ask for more than the rule
+    effort: id === 'effort' ? Math.ceil(1000 * bz.youngEffort * (1 - k('effort')) - 1e-9) / 1000 : bz.youngEffort,
     rent: id === 'rent' ? Math.ceil(bz.stockRent * (1 + k('rent'))) : bz.stockRent,
     homeless: bz.homeless * (1 - k('homeless')), // asked as a percentage: small provinces have a few dozen
   };
