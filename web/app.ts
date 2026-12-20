@@ -1,8 +1,8 @@
 // The page. All numbers come from the engine, which runs in a worker; this file only wires levers, asks for runs
 // and renders what comes back.
 import {
-  CHALLENGE, DEFAULT_LEVERS, challengeFor, clampLevers, eur, headlines, leverRanges, parseScenario, pct, thousands,
-  type LeverRanges, type Levers,
+  CHALLENGE, CHALLENGE_IDS, CHALLENGE_NAMES, DEFAULT_LEVERS, challengeFor, clampLevers, eur, headlines, leverRanges, parseScenario, pct, thousands,
+  type ChallengeChoice, type LeverRanges, type Levers,
 } from '../src/game';
 import type { Indicators, ZoneIndicators } from '../src/indicators';
 import { USE_COLORS, USE_LABELS, drawDiorama, type UseKey } from './diorama';
@@ -27,6 +27,7 @@ let ranges: LeverRanges | null = null;
 let base: Indicators[] = [];
 let run: Indicators[] = [];
 let mapMetric = 'rent';
+let challenge: ChallengeChoice = 'effort';
 let mapMode: 'level' | 'change' = 'level';
 /** While a pack loads, the controls still belong to the previous one: they must not send runs. */
 let loading = false;
@@ -225,16 +226,25 @@ function render(): void {
   }).join('');
 
   // Challenge of the pack, in the zone the player governs (the lab's is fixed on the Capital).
-  const ch = challengeFor(packId, governed, base, zones[governed]!.name);
-  $('#challenge').hidden = !ch;
-  if (ch) {
+  const free = challenge === 'none';
+  const ch = free ? null : challengeFor(packId, governed, base, zones[governed]!.name, challenge as Exclude<ChallengeChoice, 'none'>)
+    ?? challengeFor(packId, governed, base, zones[governed]!.name); // the lab only has one
+  $('#challenge-pick').hidden = packId === 'lab';
+  $('#challenge').hidden = !ch && packId === 'lab';
+  if (!ch) {
+    $('#challenge-title').textContent = 'Sin reto';
+    $('#challenge-text').textContent = 'Mueve las palancas y mira qué pasa. Aquí no se gana ni se pierde.';
+    $('#goals').innerHTML = '';
+    $('#verdict').textContent = '';
+    $('#challenge').classList.remove('won');
+  } else {
     $('#challenge-title').textContent = ch.title;
     $('#challenge-text').textContent = ch.text;
     const goals = ch.evaluate(run, base);
-    const won = goals.every((g) => g.ok);
+    const won = ch.offered && goals.every((g) => g.ok);
     $('#goals').innerHTML = goals.map((g) => `<li class="${g.ok ? 'ok' : 'ko'}"><span>${g.ok ? '✓' : '✗'}</span> ${esc(g.label)} <em>${esc(g.value)}</em></li>`).join('');
     $('#challenge').classList.toggle('won', won);
-    $('#verdict').textContent = won ? '¡Reto superado! Prueba otra ruta: hay más de una.' : 'Aún no. Mira qué casilla falla y por qué.';
+    $('#verdict').textContent = !ch.offered ? '' : won ? '¡Reto superado! Prueba otra ruta: hay más de una.' : 'Aún no. Mira qué casilla falla y por qué.';
   }
 
   $('#press').innerHTML = headlines(run, base, quarter, viewed).map((h) => `<li>${esc(h)}</li>`).join('');
@@ -325,6 +335,7 @@ function spark(series: number[], bseries: number[], at: number): string {
 function writeHash(): void {
   const diff: Record<string, unknown> = Object.fromEntries(Object.entries(levers).filter(([k, v]) => DEFAULT_LEVERS[k as keyof Levers] !== v));
   if (packId !== DEFAULT_PACK) diff.pack = packId;
+  if (challenge !== 'effort') diff.challenge = challenge;
   if (packId !== DEFAULT_PACK && zones[governed] && zones[governed]!.id !== packEntry(packId)!.defaultZone) diff.zone = zones[governed]!.id;
   history.replaceState(null, '', Object.keys(diff).length ? '#' + encodeURIComponent(JSON.stringify(diff)) : location.pathname);
 }
@@ -346,6 +357,15 @@ export function startPage(bundleUrl: string): void {
   packSel.addEventListener('change', () => { quarter = Q; $<HTMLInputElement>('#time').value = String(Q); loadPack(packSel.value, undefined, {}); });
   $<HTMLSelectElement>('#governed').addEventListener('change', (e) => setGoverned(Number((e.target as HTMLSelectElement).value)));
 
+  const chSel = $<HTMLSelectElement>('#challenge-id');
+  for (const id of [...CHALLENGE_IDS, 'none'] as const) {
+    const o = document.createElement('option');
+    o.value = id;
+    o.textContent = CHALLENGE_NAMES[id];
+    chSel.appendChild(o);
+  }
+  chSel.addEventListener('change', () => { challenge = chSel.value as ChallengeChoice; if (!loading) { writeHash(); render(); } });
+
   const metricSel = $<HTMLSelectElement>('#map-metric');
   for (const m of MAP_METRICS) {
     const o = document.createElement('option');
@@ -363,5 +383,7 @@ export function startPage(bundleUrl: string): void {
   $('#reset').addEventListener('click', () => { levers = { ...DEFAULT_LEVERS }; buildLevers(); rerun(); });
 
   const sc = parseScenario(location.hash);
+  challenge = sc.challenge ?? 'effort';
+  chSel.value = challenge;
   loadPack(sc.pack ?? DEFAULT_PACK, sc.zone, sc.levers);
 }

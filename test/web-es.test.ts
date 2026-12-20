@@ -59,6 +59,8 @@ describe('scenario in the URL hash (untrusted: it arrives in shared links)', () 
   it('reads pack, zone and levers', () => {
     expect(parseScenario(enc({ pack: 'es', zone: 'madrid', rentCap: 900, bono: 100 }))).toEqual({ pack: 'es', zone: 'madrid', levers: { rentCap: 900, bono: 100 } });
     expect(parseScenario(enc({ rentCap: null }))).toEqual({ levers: { rentCap: null } });
+    expect(parseScenario(enc({ challenge: 'rent' }))).toEqual({ challenge: 'rent', levers: {} });
+    for (const x of ['toString', 'constructor', 'win', 3]) expect(parseScenario(enc({ challenge: x }))).toEqual({ levers: {} });
     expect(parseScenario('')).toEqual({ levers: {} });
   });
 

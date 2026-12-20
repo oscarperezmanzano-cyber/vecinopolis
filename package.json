@@ -12,6 +12,7 @@
     "bench": "tsx scripts/bench.ts",
     "golden": "tsx scripts/golden.ts",
     "figures": "tsx scripts/figures.ts",
+    "challenges": "tsx scripts/challenges.ts",
     "build:web": "esbuild app=web/main.ts backtest=web/backtest.ts --bundle --format=iife --outdir=web/dist"
   },
   "devDependencies": {
