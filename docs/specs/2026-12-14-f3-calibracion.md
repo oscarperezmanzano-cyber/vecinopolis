@@ -180,6 +180,11 @@ reproduce. Se publica con el paquete.
 
 ### B5. Sensibilidad
 
+**Hecho (2026-12-20). Con esto se cierra F3.** Lectura en `docs/review/2026-12-20-sensibilidad-b5.md`, datos en `data/fit/es/sensitivity/`.
+- El sentido de las medidas aguanta en nueve de cada diez pruebas. Los rangos de los dos caminos se solapan: el modelo no puede decir cuál es mejor.
+- Lo que más pesa es el ritmo de hogares, que es un supuesto. Seis de los quince parámetros ajustados no están identificados.
+- No se hace la posterior completa (SMC-ABC o MCMC) que preveía B3: con esos seis daría sobre todo el rango de partida.
+
 Incluye `anchorStock` y `anchorRate`, que B3d impone sin ajustarlos.
 
 Índices de Sobol de primer orden y totales sobre los indicadores del reto. Lista pública de parámetros no

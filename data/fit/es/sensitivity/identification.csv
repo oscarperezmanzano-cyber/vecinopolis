@@ -1,0 +1,16 @@
+parameter,value,lo,hi,good_starts,spread,half_width,identified,why_not
+dsti0,0.43493,0.35,0.7,3,0.14,0.032,True,
+dstiYears,3.60269,0.5,10.0,3,0.671,0.034,False,starts disagree
+dstiEnd,0.28225,0.25,0.5,3,0.237,0.031,True,
+kappaP,0.005,0.005,0.2,3,0.0,0.004,False,at a bound
+kappaR,0.12755,0.01,0.3,3,0.289,0.022,False,starts disagree
+lambda,0.9,0.05,0.9,3,0.0,1.0,False,at a bound; flat cost
+omega,0.04411,0.0,1.0,3,0.047,0.033,True,
+eps,2.03884,0.3,3.0,3,0.028,0.036,True,
+thetaL,97.40503,10.0,200.0,3,0.044,0.009,True,
+startsTheta,1.21067,0.0,3.0,3,0.03,0.017,True,
+loansDepth,0.56153,0.0,0.95,3,0.022,0.026,True,
+loansTrough,6.94519,0.5,7.0,3,0.15,0.02,False,at a bound
+loansBack,12.0,0.5,12.0,3,0.0,0.049,False,at a bound
+anchor,0.06451,0.0,0.3,3,0.008,0.013,True,
+overvalued,0.34437,0.0,0.6,3,0.01,0.014,True,
