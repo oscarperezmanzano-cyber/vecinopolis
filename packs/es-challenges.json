@@ -5,7 +5,7 @@
    "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.025,
+   "cut": 0.015,
    "weak": "touristAndVacancy"
   },
   "homeless": {
@@ -19,7 +19,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.03,
+   "cut": 0.025,
    "weak": "touristAndVacancy"
   },
   "homeless": {
@@ -61,7 +61,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.02,
+   "cut": 0.015,
    "weak": "supply"
   },
   "homeless": {
@@ -89,7 +89,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.025,
+   "cut": 0.02,
    "weak": "supply"
   },
   "homeless": {
@@ -103,7 +103,7 @@
    "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.02,
+   "cut": 0.015,
    "weak": "touristAndVacancy"
   },
   "homeless": {
@@ -117,7 +117,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.025,
+   "cut": 0.02,
    "weak": "supply"
   },
   "homeless": {
@@ -145,7 +145,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.03,
+   "cut": 0.025,
    "weak": "supply"
   },
   "homeless": {
@@ -173,7 +173,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.02,
+   "cut": 0.015,
    "weak": "supply"
   },
   "homeless": {
@@ -187,7 +187,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.025,
+   "cut": 0.02,
    "weak": "supply"
   },
   "homeless": {
@@ -229,7 +229,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.02,
+   "cut": 0.015,
    "weak": "supply"
   },
   "homeless": {
@@ -257,7 +257,7 @@
    "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.02,
+   "cut": 0.015,
    "weak": "touristAndVacancy"
   },
   "homeless": {
@@ -271,7 +271,7 @@
    "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.035,
+   "cut": 0.03,
    "weak": "touristAndVacancy"
   },
   "homeless": {
@@ -285,7 +285,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.02,
+   "cut": 0.015,
    "weak": "supply"
   },
   "homeless": {
@@ -299,7 +299,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.025,
+   "cut": 0.02,
    "weak": "supply"
   },
   "homeless": {
@@ -313,7 +313,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.02,
+   "cut": 0.015,
    "weak": "supply"
   },
   "homeless": {
@@ -327,7 +327,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.015,
+   "cut": 0.01,
    "weak": "supply"
   },
   "homeless": {
@@ -341,7 +341,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.02,
+   "cut": 0.015,
    "weak": "supply"
   },
   "homeless": {
@@ -355,7 +355,7 @@
    "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.025,
+   "cut": 0.02,
    "weak": "touristAndVacancy"
   },
   "homeless": {
@@ -383,7 +383,7 @@
    "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.025,
+   "cut": 0.02,
    "weak": "touristAndVacancy"
   },
   "homeless": {
@@ -397,7 +397,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.04,
+   "cut": 0.035,
    "weak": "supply"
   },
   "homeless": {
@@ -425,7 +425,7 @@
    "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.025,
+   "cut": 0.02,
    "weak": "touristAndVacancy"
   },
   "homeless": {
@@ -467,7 +467,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.025,
+   "cut": 0.02,
    "weak": "supply"
   },
   "homeless": {
@@ -481,7 +481,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.015,
+   "cut": 0.01,
    "weak": "supply"
   },
   "homeless": {
@@ -523,7 +523,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.01,
+   "cut": 0,
    "weak": "supply"
   },
   "homeless": {
@@ -551,7 +551,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.015,
+   "cut": 0.01,
    "weak": "supply"
   },
   "homeless": {
@@ -579,7 +579,7 @@
    "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.035,
+   "cut": 0.03,
    "weak": "supply"
   },
   "homeless": {
@@ -593,7 +593,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.015,
+   "cut": 0.01,
    "weak": "supply"
   },
   "homeless": {
@@ -607,7 +607,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.025,
+   "cut": 0.02,
    "weak": "supply"
   },
   "homeless": {
@@ -635,7 +635,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.015,
+   "cut": 0.01,
    "weak": "touristAndVacancy"
   },
   "homeless": {
@@ -649,7 +649,7 @@
    "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.025,
+   "cut": 0.02,
    "weak": "touristAndVacancy"
   },
   "homeless": {
@@ -663,7 +663,7 @@
    "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.025,
+   "cut": 0.02,
    "weak": "touristAndVacancy"
   },
   "homeless": {
@@ -691,7 +691,7 @@
    "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.03,
+   "cut": 0.025,
    "weak": "touristAndVacancy"
   },
   "homeless": {
@@ -705,7 +705,7 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.015,
+   "cut": 0.01,
    "weak": "supply"
   },
   "homeless": {
@@ -719,7 +719,7 @@
    "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.03,
+   "cut": 0.015,
    "weak": "touristAndVacancy"
   },
   "homeless": {

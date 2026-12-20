@@ -144,7 +144,7 @@ export function evaluateChallenge(run: Indicators[], base: Indicators[]): Goal[]
   const dF = run[Q]!.fiscal - base[Q]!.fiscal;
   return [
     { id: 'effort', label: 'Esfuerzo joven < 46 %', ok: z.youngEffort < CHALLENGE.effortMax, value: pct(z.youngEffort) },
-    { id: 'rent', label: 'Alquiler largo ≥ hoy', ok: z.stockRent >= z0.stockRent, value: `${thousands(z.stockRent)} (hoy ${thousands(z0.stockRent)})` },
+    { id: 'rent', label: 'Alquiler largo ≥ hoy', ok: longLets(z) >= longLets(z0), value: `${thousands(longLets(z))} (hoy ${thousands(longLets(z0))})` },
     { id: 'homeless', label: 'Sinhogarismo ≤ hoy', ok: z.homeless <= z0.homeless, value: `${Math.round(z.homeless)} (hoy ${Math.round(z0.homeless)})` },
     { id: 'fiscal', label: 'Coste fiscal ≤ 1.000 M€', ok: dF >= CHALLENGE.fiscalMin, value: `${dF >= 0 ? '+' : ''}${Math.round(dF / 1e6)} M€` },
   ];
@@ -185,9 +185,12 @@ export function targetFor(supply: number, touristAndVacancy: number): LocalTarge
   return { cut: cut >= least ? cut : 0, weak };
 }
 
+/** Flats let on long contracts, private and public: a public flat is as much of a home to rent as a private one. */
+export const longLets = (z: ZoneIndicators): number => z.stockRent + z.stockSoc;
+
 /** Improvement of each challenge's magnitude over doing nothing, as a share. */
 export const gainOf = (id: ChallengeId, z: ZoneIndicators, b: ZoneIndicators): number =>
-  id === 'rent' ? z.stockRent / b.stockRent - 1 : id === 'effort' ? 1 - z.youngEffort / b.youngEffort : 1 - z.homeless / b.homeless;
+  id === 'rent' ? longLets(z) / longLets(b) - 1 : id === 'effort' ? 1 - z.youngEffort / b.youngEffort : 1 - z.homeless / b.homeless;
 
 const ES_TABLE = esTable as ChallengeTable;
 
@@ -233,12 +236,12 @@ export function challengeFor(packId: string, zone: number, base: Indicators[], p
   const k = (x: ChallengeId) => (x === id ? local.cut : 0);
   const limit = { // a whole tenth, so that the figure shown is the one that counts; upwards, or it would ask for more than the rule
     effort: id === 'effort' ? Math.ceil(1000 * bz.youngEffort * (1 - k('effort')) - 1e-9) / 1000 : bz.youngEffort,
-    rent: id === 'rent' ? Math.ceil(bz.stockRent * (1 + k('rent'))) : bz.stockRent,
+    rent: id === 'rent' ? Math.ceil(longLets(bz) * (1 + k('rent'))) : longLets(bz),
     homeless: bz.homeless * (1 - k('homeless')), // asked as a percentage: small provinces have a few dozen
   };
   const ask: Record<ChallengeId, string> = {
     effort: `baja el esfuerzo de los jóvenes de ${place} por debajo del ${pct(limit.effort)} (sin hacer nada acabaría en el ${pct(bz.youngEffort)})`,
-    rent: `consigue en ${place} al menos ${grouped(limit.rent)} pisos de alquiler largo (sin hacer nada habría ${grouped(bz.stockRent)})`,
+    rent: `consigue en ${place} al menos ${grouped(limit.rent)} pisos de alquiler largo, privados o públicos (sin hacer nada habría ${grouped(longLets(bz))})`,
     homeless: `reduce en ${place} los hogares sin techo al menos un ${pct(local.cut)} (sin hacer nada serían ${grouped(bz.homeless)})`,
   };
   const rest: Record<ChallengeId, string> = {
@@ -255,7 +258,7 @@ export function challengeFor(packId: string, zone: number, base: Indicators[], p
       const dF = run[Q]!.fiscal - b[Q]!.fiscal;
       const goals: Record<ChallengeId, Goal> = {
         effort: { id: 'effort', label: id === 'effort' ? `Esfuerzo joven < ${pct(limit.effort)}` : 'Esfuerzo joven ≤ sin cambios', ok: id === 'effort' ? z.youngEffort < limit.effort : z.youngEffort <= limit.effort, value: pct(z.youngEffort) },
-        rent: { id: 'rent', label: id === 'rent' ? `Alquiler largo ≥ ${grouped(limit.rent)}` : 'Alquiler largo ≥ sin cambios', ok: z.stockRent >= limit.rent, value: `${thousands(z.stockRent)} (sin cambios ${thousands(bz.stockRent)})` },
+        rent: { id: 'rent', label: id === 'rent' ? `Alquiler largo ≥ ${grouped(limit.rent)}` : 'Alquiler largo ≥ sin cambios', ok: longLets(z) >= limit.rent, value: `${thousands(longLets(z))} (sin cambios ${thousands(longLets(bz))})` },
         homeless: { id: 'homeless', label: id === 'homeless' ? `Sin techo: −${pct(local.cut)} o más` : 'Sinhogarismo ≤ sin cambios', ok: z.homeless <= limit.homeless, value: `${grouped(z.homeless)} (sin cambios ${grouped(bz.homeless)})` },
       };
       return [goals[id], ...CHALLENGE_IDS.filter((x) => x !== id).map((x) => goals[x]),
@@ -280,10 +283,10 @@ export function headlines(run: Indicators[], base: Indicators[], q: number, zone
   const rRent = rel(z.rent, b.rent);
   add(rRent, `El alquiler de un contrato nuevo ${rRent < 0 ? 'baja' : 'sube'} un ${pctAbs(rRent)} en ${years} respecto a no hacer nada`);
   if (z.rent < z.rentShadow * 0.97) {
-    items.push({ w: rel(z.rentShadow, z.rent), text: `El tope muerde: sin él, el alquiler estaría en ${eur(z.rentShadow)}; la cola de candidatos por piso se alarga` });
+    items.push({ w: rel(z.rentShadow, z.rent), text: `El tope muerde: sin él, el alquiler estaría en ${eur(z.rentShadow)}` });
   }
-  const rStock = rel(z.stockRent, b.stockRent);
-  add(rStock, `${rStock < 0 ? 'Se pierden' : 'Se suman'} ${thousands(Math.abs(z.stockRent - b.stockRent))} pisos de alquiler largo`);
+  const rStock = rel(longLets(z), longLets(b));
+  add(rStock, `${rStock < 0 ? 'Se pierden' : 'Se suman'} ${thousands(Math.abs(longLets(z) - longLets(b)))} pisos de alquiler largo`);
   const rTemp = rel(z.stockTemp, b.stockTemp);
   add(rTemp * 0.8, `Los pisos de temporada y por habitaciones ${rTemp < 0 ? 'caen' : 'crecen'} un ${pctAbs(rTemp)}`);
   const rStr = rel(z.stockStr, b.stockStr);

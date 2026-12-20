@@ -3,7 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Vecinópolis</title>
+  <title>Vecinópolis: simulador de vivienda</title>
+  <meta name="description" content="Cambia las reglas del mercado de la vivienda en tu provincia y mira qué pasa en ocho años. Un modelo abierto que puedes discutir.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:title" content="Vecinópolis: simulador de vivienda">
+  <meta property="og:description" content="Tope, suelo, pisos turísticos, vacías, bono o vivienda pública: pruébalo en tu provincia y mira qué pasa en ocho años.">
+  <meta property="og:url" content="https://tqh.es/vecinopolis/">
+  <meta property="og:image" content="https://tqh.es/vecinopolis/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Vecinópolis, simulador de vivienda: seis medidas, 52 provincias, ocho años.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -26,6 +38,9 @@
         <span class="help">El tope, el cupo turístico y la vivienda pública actúan aquí; el resto, en todo el país.</span></label>
       <div id="levers"></div>
       <button id="reset" type="button">Volver a no hacer nada</button>
+      <button id="share" type="button">Guardar una tarjeta para compartir</button>
+      <button id="copy" type="button">Copiar el enlace a esta partida</button>
+      <p id="share-note" class="help" role="status"></p>
     </aside>
 
     <section class="stage">
@@ -43,6 +58,7 @@
         <ul id="map-legend" class="map-legend"></ul>
         <details class="map-table"><summary>Ver como tabla</summary><table id="map-table"></table></details>
       </div>
+      <figure id="section-wrap" class="section-wrap" hidden><div id="section"></div><figcaption>Si toda la provincia cupiera en un edificio de 20 pisos. Cada uno es un 5 % de sus viviendas.</figcaption></figure>
       <canvas id="diorama" width="330" height="125" aria-label="Diorama coloreado por uso de la vivienda"></canvas>
       <p id="tile-note" class="hint"></p>
       <label class="time">Línea temporal <input type="range" id="time" min="0" max="32" step="1"></label>
@@ -59,6 +75,16 @@
         <p id="verdict" class="verdict"></p>
       </div>
       <div id="cards" class="cards"></div>
+      <form id="case" class="case" hidden>
+        <h2>Tu caso</h2>
+        <p class="help">Lo que escribas no sale de tu navegador ni va en el enlace ni en la tarjeta.</p>
+        <div class="case-in">
+          <label>Ingresos netos del hogar al mes <input id="case-income" type="text" inputmode="numeric" autocomplete="off" value="2.000"></label>
+          <label>Ahorros para la entrada <input id="case-savings" type="text" inputmode="numeric" autocomplete="off" value="20.000"></label>
+          <label class="check"><input id="case-young" type="checkbox" checked> Tengo entre 18 y 34 años</label>
+        </div>
+        <div id="case-out"></div>
+      </form>
     </section>
   </main>
 
@@ -73,8 +99,13 @@
       <li>Sin efectos sobre la calidad de la vivienda, el mercado negro ni la economía general. Están en la lista para versiones futuras.</li>
     </ul>
     <p>En España, cuántos hogares hay en cada provincia no lo adivina el modelo: se supone que cada una sigue al ritmo de 2022–2025, con algunos menos si el alquiler se encarece. Nadie se muda de provincia por lo que hagas aquí. Fíate más del país en conjunto que de las diferencias entre provincias. <a href="backtest.html">El modelo contra los datos, 2008–2025</a>.</p>
-    <p>Código, ecuaciones y supuestos: abiertos. Si crees que algo está mal, el modelo está para discutirlo.</p>
+    <p>De dónde sale cada número, qué supuestos mandan y qué no sabe hacer: <a href="ficha.html">ficha técnica</a>.</p>
+    <p>Código, ecuaciones y supuestos: <a href="https://github.com/oscarperezmanzano-cyber/vecinopolis">abiertos</a>. Si crees que algo está mal, el modelo está para discutirlo.</p>
   </details>
+
+  <footer class="foot">
+    <p>Es una simulación, no un pronóstico. Sin cookies: todo se calcula en tu navegador. <a href="ficha.html">Ficha técnica</a> · <a href="backtest.html">El modelo contra los datos</a> · <span id="version"></span></p>
+  </footer>
 
   <script src="dist/app.js"></script>
 </body>

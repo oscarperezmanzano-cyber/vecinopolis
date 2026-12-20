@@ -1,12 +1,17 @@
 // The page. All numbers come from the engine, which runs in a worker; this file only wires levers, asks for runs
 // and renders what comes back.
 import {
-  CHALLENGE, CHALLENGE_IDS, CHALLENGE_NAMES, DEFAULT_LEVERS, challengeFor, clampLevers, eur, headlines, leverRanges, parseScenario, pct, thousands,
+  CHALLENGE, CHALLENGE_IDS, CHALLENGE_NAMES, DEFAULT_LEVERS, challengeFor, clampLevers, eur, headlines, leverRanges, longLets, parseScenario, pct, thousands,
   type ChallengeChoice, type LeverRanges, type Levers,
 } from '../src/game';
+import { OVERBURDEN, bonoLimit, caseYear, parseAmount, type CaseYear, type Household } from '../src/case';
 import type { Indicators, ZoneIndicators } from '../src/indicators';
+import type { Pack } from '../src/types';
+import { MODEL } from '../src/version';
 import { USE_COLORS, USE_LABELS, drawDiorama, type UseKey } from './diorama';
 import { DEFAULT_PACK, PACKS, packEntry } from './packs';
+import { sectionSvg } from './section';
+import { cardFor, drawCard } from './share';
 import { TILE_GRIDS } from './tilegrid';
 import { tileMapSvg } from './tilemap';
 import type { SimReply, SimRequest } from './worker';
@@ -19,6 +24,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};
 // ---- state -------------------------------------------------------------------------------------------------------
 let packId = DEFAULT_PACK;
 let zones: { id: string; name: string }[] = [];
+let pack: Pack | null = null;
 let governed = 0; // zone the local levers act on
 let viewed = 0; // zone shown in the cards and the diorama
 let quarter = Q;
@@ -156,7 +162,8 @@ function loadPack(id: string, zoneId: string | undefined, wanted: Partial<Levers
     const zi = zones.findIndex((z) => z.id === (zoneId ?? entry.defaultZone));
     governed = zi >= 0 ? zi : 0;
     viewed = governed;
-    ranges = leverRanges(entry.load(), base[0]!.zones[governed]!);
+    pack = entry.load();
+    ranges = leverRanges(pack, base[0]!.zones[governed]!);
     levers = clampLevers({ ...DEFAULT_LEVERS, ...wanted }, ranges);
     buildGoverned();
     buildLevers();
@@ -183,7 +190,7 @@ const CARDS: CardDef[] = [
   { id: 'rent', label: 'Alquiler, contrato nuevo', get: (z) => z.rent, fmt: eur, better: -1, note: 'Lo que se firma hoy por un piso medio de alquiler largo.', map: true },
   { id: 'effort', label: 'Esfuerzo de un joven', get: (z) => z.youngEffort, fmt: pct, better: -1, note: 'Alquiler (menos el bono) sobre el ingreso medio de un hogar de 18-34 años.', map: true },
   { id: 'eman', label: 'Jóvenes emancipados', get: (z) => z.youngEmancipation, fmt: pct, better: 1, note: 'Hogares de 18-34 años con casa propia, de alquiler o pública.', map: true },
-  { id: 'stock', label: 'Pisos de alquiler largo', get: (z) => z.stockRent, fmt: thousands, better: 1, note: 'Viviendas dedicadas a contratos de vivienda habitual.', map: true },
+  { id: 'stock', label: 'Pisos de alquiler largo', get: longLets, fmt: thousands, better: 1, note: 'Viviendas con contrato de vivienda habitual, privadas o públicas.', map: true },
   { id: 'homeless', label: 'Hogares sin techo', get: (z) => z.homeless, fmt: (v) => Math.round(v).toLocaleString('es-ES'), better: -1, note: 'Hogares que no encuentran nada asequible y caen en la calle o en albergues.', map: true },
   { id: 'fiscal', label: 'Cuenta pública vs. no hacer nada', get: (_z, s) => s.fiscal, fmt: (v) => `${v >= 0 ? '+' : ''}${Math.round(v / 1e6).toLocaleString('es-ES')} M€`, better: 1, note: 'Impuestos ganados menos ayudas y obra pública, acumulado.' },
 ];
@@ -202,6 +209,7 @@ function render(): void {
   const entry = packEntry(packId)!;
 
   renderStage(s);
+  renderCase();
 
   $('#year').textContent = `Año ${(quarter / 4).toFixed(quarter % 4 ? 1 : 0)}`;
   $('#zone-name').textContent = zones[viewed]!.name;
@@ -259,6 +267,7 @@ function renderStage(s: Indicators): void {
   const grid = TILE_GRIDS[packId];
   const cv = $<HTMLCanvasElement>('#diorama');
   $('#map-wrap').hidden = !grid;
+  $('#section-wrap').hidden = !grid;
   if (!grid) {
     // Lab: all zones side by side in one diorama.
     cv.width = 330; cv.height = 125;
@@ -304,11 +313,69 @@ function renderStage(s: Indicators): void {
     .map((d) => `<tr><td>${esc(d.name)}</td><td>${esc(d.label)}</td></tr>`).join('');
 
   const zz = s.zones[viewed]!;
+  $('#section').innerHTML = sectionSvg(zz, esc(zones[viewed]!.name));
   const perTile = Math.max(500, Math.round(zz.stock / 160 / 500) * 500);
   cv.width = 200; cv.height = 125;
   drawDiorama(cv, [{ name: zones[viewed]!.name, z: zz, floors: [2, 5] }], 0, perTile);
   cv.onclick = null;
   $('#tile-note').textContent = `Cada bloque del dibujo son unas ${perTile.toLocaleString('es-ES')} viviendas.`;
+}
+
+// ---- your case: what the policy means for one household. Nothing of it is stored, sent or put in the link ------------
+function renderCase(): void {
+  $('#case').hidden = packId === 'lab' || !pack;
+  if (packId === 'lab' || !pack) return;
+  const out = $('#case-out');
+  const income = parseAmount($<HTMLInputElement>('#case-income').value, 100_000);
+  const savings = parseAmount($<HTMLInputElement>('#case-savings').value, 10_000_000);
+  if (!income || income < 100 || savings === null) {
+    out.innerHTML = '<p class="help">Escribe unos ingresos y unos ahorros en euros, por ejemplo 1.800 y 15.000.</p>';
+    return;
+  }
+  const h: Household = { income, savings, young: $<HTMLInputElement>('#case-young').checked };
+  const at = (s: Indicators, bono: number) => caseYear(h, s.zones[viewed]!, pack!, viewed, bono);
+  const cols: [string, CaseYear][] = [['Hoy', at(base[0]!, 0)], ['Año 8 sin cambios', at(base[Q]!, 0)], ['Año 8 con tus medidas', at(run[Q]!, levers.bono)]];
+  const buys = { savings: 'No: faltan ahorros', income: 'No: la cuota es muy alta', both: 'No: ni ahorros ni cuota' };
+  const line = (label: string, f: (c: CaseYear) => string) => `<tr><th scope="row">${label}</th>${cols.map(([, c]) => `<td>${f(c)}</td>`).join('')}</tr>`;
+  const bono = h.young && levers.bono > 0
+    ? `<p class="help">${income <= bonoLimit(pack, viewed) ? 'El alquiler ya descuenta el bono joven.' : `Con esos ingresos no te toca el bono: en ${esc(zones[viewed]!.name)} llega hasta unos ${eur(Math.round(bonoLimit(pack, viewed) / 50) * 50)} al mes por hogar.`}</p>` : '';
+  out.innerHTML = `<div class="scroll"><table class="case-table"><tr><td></td>${cols.map(([t]) => `<th scope="col">${t}</th>`).join('')}</tr>
+    ${line('Alquiler medio', (c) => eur(c.rent))}
+    ${line('De tus ingresos', (c) => `<b class="${c.rentShare > OVERBURDEN ? 'bad' : ''}">${pct(c.rentShare)}</b>`)}
+    ${line('Entrada e impuestos', (c) => eur(Math.round(c.down / 100) * 100))}
+    ${line('Cuota de la hipoteca', (c) => eur(c.instalment))}
+    ${line('¿Podrías comprar?', (c) => (c.buyBlock ? buys[c.buyBlock] : 'Sí'))}</table></div>
+    <p class="help">En ${esc(zones[viewed]!.name)}, una vivienda media, en euros de hoy y con los mismos ingresos y ahorros. Por encima del 40 % de los ingresos, las estadísticas europeas hablan de sobrecarga.</p>${bono}`;
+}
+
+const renderCaseIfReady = () => { if (!loading && run.length) renderCase(); };
+
+// ---- sharing -------------------------------------------------------------------------------------------------------
+async function shareCard(): Promise<void> {
+  if (loading || !run.length) return;
+  const note = $('#share-note');
+  const cv = document.createElement('canvas');
+  const place = zones[governed]!.name;
+  const card = cardFor(levers, place, packId === 'lab', run[Q]!.zones[governed]!, base[Q]!.zones[governed]!, run[Q]!.fiscal - base[Q]!.fiscal);
+  drawCard(cv, card, (location.host + location.pathname).replace(/(index\.html|\/)$/, '').replace(/\/$/, ''));
+  const blob = await new Promise<Blob | null>((ok) => cv.toBlob(ok, 'image/png'));
+  if (!blob) { note.textContent = 'Este navegador no ha podido crear la imagen.'; return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `vecinopolis-${zones[governed]!.id}.png`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  note.textContent = 'Tarjeta guardada. Lleva los supuestos y la versión del modelo.';
+}
+async function copyLink(): Promise<void> {
+  writeHash();
+  const note = $('#share-note');
+  try {
+    await navigator.clipboard.writeText(location.href);
+    note.textContent = 'Enlace copiado: abre esta misma partida.';
+  } catch {
+    note.textContent = 'No se ha podido copiar. El enlace es el de la barra de direcciones.';
+  }
 }
 
 /** Signed number with a typographic minus. */
@@ -336,7 +403,7 @@ function writeHash(): void {
   const diff: Record<string, unknown> = Object.fromEntries(Object.entries(levers).filter(([k, v]) => DEFAULT_LEVERS[k as keyof Levers] !== v));
   if (packId !== DEFAULT_PACK) diff.pack = packId;
   if (challenge !== 'effort') diff.challenge = challenge;
-  if (packId !== DEFAULT_PACK && zones[governed] && zones[governed]!.id !== packEntry(packId)!.defaultZone) diff.zone = zones[governed]!.id;
+  if (zones[governed] && zones[governed]!.id !== packEntry(packId)!.defaultZone) diff.zone = zones[governed]!.id;
   history.replaceState(null, '', Object.keys(diff).length ? '#' + encodeURIComponent(JSON.stringify(diff)) : location.pathname);
 }
 
@@ -382,6 +449,15 @@ export function startPage(bundleUrl: string): void {
   t.addEventListener('input', () => { quarter = Number(t.value); render(); });
   $('#reset').addEventListener('click', () => { levers = { ...DEFAULT_LEVERS }; buildLevers(); rerun(); });
 
+  for (const id of ['#case-income', '#case-savings']) $(id).addEventListener('input', renderCaseIfReady);
+  $('#case-young').addEventListener('change', renderCaseIfReady);
+  $('#case').addEventListener('submit', (e) => e.preventDefault());
+  $('#share').addEventListener('click', () => void shareCard());
+  $('#copy').addEventListener('click', () => void copyLink());
+  $('#version').textContent = `modelo ${MODEL.version}`;
+
+  // A link to another game pasted over this one only changes the hash (writeHash does not fire this event).
+  window.addEventListener('hashchange', () => location.reload());
   const sc = parseScenario(location.hash);
   challenge = sc.challenge ?? 'effort';
   chSel.value = challenge;

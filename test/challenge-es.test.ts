@@ -79,6 +79,21 @@ describe('Spain challenges', () => {
     checkNeutrality(id);
   }, 60_000);
 
+  it('counts a public flat for rent as a flat for rent', () => {
+    const z = base[Q]!.zones[zi('madrid')]!;
+    expect(gainOf('rent', { ...z, stockSoc: z.stockSoc + 1000 }, z)).toBeGreaterThan(0);
+    const run = [...base.slice(0, Q), { ...base[Q]!, zones: base[Q]!.zones.map((x) => ({ ...x, stockRent: x.stockRent - 500, stockSoc: x.stockSoc + 1000 })) }];
+    expect(challengeFor('es', zi('madrid'), base, 'Madrid')!.evaluate(run, base).find((g) => g.id === 'rent')!.ok).toBe(true);
+  });
+
+  it.skipIf(!process.env.VECINOPOLIS_SLOW)('can be won with public housing alone in most provinces, as the technical sheet says', () => {
+    const won = es.zones.filter((z, i) => {
+      const ch = challengeFor('es', i, base, z.name)!;
+      return ch.offered && ch.evaluate(runs('publicHousing', i), base).every((g) => g.ok);
+    });
+    expect(won.length).toBeGreaterThan(es.zones.length / 2);
+  }, 900_000);
+
   it('offers no challenge where only one route works, and says why', () => {
     for (const c of CHALLENGE_IDS) {
       for (const id of ids(c, false)) {
