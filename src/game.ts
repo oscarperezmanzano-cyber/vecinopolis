@@ -192,8 +192,8 @@ export const gainOf = (id: ChallengeId, z: ZoneIndicators, b: ZoneIndicators): n
 const ES_TABLE = esTable as ChallengeTable;
 
 const WHY: Record<WeakRoute, string> = {
-  supply: 'Aquí liberar suelo cambia menos las cosas que en el resto de España, porque se construye poco o llega poca gente',
-  touristAndVacancy: 'Aquí el cupo y el recargo cambian menos las cosas que en el resto de España, porque hay pocas viviendas vacías y turísticas que recuperar',
+  supply: 'construir más',
+  touristAndVacancy: 'el cupo turístico con el recargo a las vacías',
 };
 
 export interface Challenge {
@@ -227,7 +227,7 @@ export function challengeFor(packId: string, zone: number, base: Indicators[], p
   if (!local) return null;
   const title = TITLES[id](place);
   if (local.cut === 0) {
-    return { id, title, offered: false, text: `En ${place} este reto no se ofrece. ${WHY[local.weak]}, y no sería justo pedir algo que solo se consigue por un camino. Puedes probar las palancas igual o elegir otra provincia.`, evaluate: () => [] };
+    return { id, title, offered: false, text: `En ${place} este reto no se ofrece: ${WHY[local.weak]} apenas cambia las cosas, y no sería justo pedir algo que solo se consigue por un camino. Puedes probar las palancas igual o elegir otra provincia.`, evaluate: () => [] };
   }
   const budget = grouped(-ES_CHALLENGE.fiscalMin / 1e6);
   const k = (x: ChallengeId) => (x === id ? local.cut : 0);
@@ -246,7 +246,7 @@ export function challengeFor(packId: string, zone: number, base: Indicators[], p
     rent: 'sin que suba el esfuerzo de los jóvenes ni haya más hogares sin techo',
     homeless: 'sin que suba el esfuerzo de los jóvenes ni se pierdan pisos de alquiler largo',
   };
-  const why = local.cut >= ES_CHALLENGE.national ? '' : ` ${WHY[local.weak]}: se pide mejorar un ${pct(local.cut)}, y no el ${pct(ES_CHALLENGE.national)} de otras provincias.`;
+  const why = local.cut >= ES_CHALLENGE.national ? '' : ` Se pide mejorar un ${pct(local.cut)} porque es lo que aquí se puede conseguir por dos caminos opuestos. El que menos consigue es ${WHY[local.weak]}.`;
   return {
     id, title, offered: true,
     text: `En 8 años, ${ask[id]}, ${rest[id]} respecto a no hacer nada, y sin que la cuenta pública del Estado empeore más de ${budget} M€.${why}`,
@@ -304,6 +304,6 @@ export function headlines(run: Indicators[], base: Indicators[], q: number, zone
 export const pct = (x: number) => `${(100 * x).toFixed(1).replace('.', ',')} %`;
 const pctAbs = (x: number) => `${Math.abs(100 * x).toFixed(0)} %`;
 export const eur = (x: number) => `${Math.round(x).toLocaleString('es-ES')} €`;
-export const thousands = (x: number) => (Math.abs(x) >= 10_000 ? `${(x / 1000).toFixed(0)} mil` : Math.round(x).toLocaleString('es-ES'));
+export const thousands = (x: number) => (Math.abs(x) >= 10_000 ? `${(x / 1000).toFixed(0)} mil` : grouped(x));
 
 export type { ZoneIndicators };

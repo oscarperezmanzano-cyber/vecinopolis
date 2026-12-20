@@ -145,8 +145,10 @@ El detalle está en el informe de revisión, §3.
 - El pack `es` usa los parámetros del ajuste y el ritmo de hogares de 2022–2025. `formRent` y `homelessRent` son supuestos con fuente.
 - **Hallazgo:** con un `kappaR` alto el alquiler subía y bajaba un 6 % cada trimestre, y el dato anual no lo veía. El motor frena ahora el
   alquiler que se da la vuelta. Todo se reajustó después.
-- Coste 1,43 → 1,49 y 8 de las 10 comprobaciones: se pierde la caída hasta 2013 (24,2 %, límite 25 %).
+- Coste 1,43 → 1,49 y 8 de las 10 comprobaciones: se pierde la caída hasta 2013 (24,1 %, límite 25 %).
 - Tres retos con el objetivo calculado por provincia (`packs/es-challenges.json`).
+- La revisión encontró dos medidas mal de tamaño: el recargo a vacías se calculaba sobre un IBI tres veces mayor que el real, y el bono formaba hogares de
+  todas las edades. Corregidas; la línea base y el ajuste no cambian.
 
 - Parámetros libres: los del §6.6 sin dato (`κ`, `λ`, `ω`, `θL`, `βc`, `γ_k`, `μ_k`, `rhoYS`, escala del ahorro, `ε` por
   grupos de provincias). Priors del §6.6.

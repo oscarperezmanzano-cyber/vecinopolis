@@ -86,15 +86,20 @@ export function step(prev: WorldState, pack: Pack, pol: Policy, sh: Shock, opts:
   w.zones.forEach((z, zi) => demography(z, pack, sh, led, counted[zi]!));
   if (sh.forced && pack.params.forcedShare > 0) w.zones.forEach((z, zi) => repossess(z, pack.params.forcedShare * sh.forced![zi]!, sh.natural === undefined ? null : counted[zi]!));
   if (sh.arrivals) w.zones.forEach((z, zi) => arrive(z, pack, sh.arrivals![zi]!, led, counted[zi]!));
-  const burden = w.zones.map((z, zi) => youngBurden(z, zi, pol) / z.calib.burdenRef);
+  // What rents ask of every household, and what a bono takes off it: only the young get one, so only they respond to it.
+  const response = (z: ZoneState, zi: number, elasticity: number) => {
+    const market = youngBurden(z, zi, { ...pol, bono: 0 });
+    const young = sum(z.H.map((h, c) => (c % N_A === 0 ? sum(h) - h[T.nohh]! : 0))) / housedIn(z);
+    return (market / z.calib.burdenRef) ** elasticity * (1 + young * ((youngBurden(z, zi, pol) / market) ** elasticity - 1));
+  };
   const quit = w.zones.map((z, zi) => {
     if (z.due === null || pack.params.formRent === 0) return 0;
-    const r = afford(z, z.due * burden[zi]! ** -pack.params.formRent, counted[zi]!);
+    const r = afford(z, z.due * response(z, zi, -pack.params.formRent), counted[zi]!);
     queue[zi] = r.queue;
     return r.quit;
   });
   const seekers = w.zones.map((z, zi) => leaveForSearch(z, pack, sh.natural === undefined ? null : counted[zi]!, queue[zi]!, quit[zi]!));
-  if (pack.params.homelessRent > 0) w.zones.forEach((z, zi) => { if (z.due !== null) evict(z, pack, burden[zi]! ** pack.params.homelessRent, counted[zi]!); });
+  if (pack.params.homelessRent > 0) w.zones.forEach((z, zi) => { if (z.due !== null) evict(z, pack, response(z, zi, pack.params.homelessRent), counted[zi]!); });
   if (!sh.arrivals) migrate(w, pack, pol, seekers, sh, led, counted);
   w.zones.forEach((z, zi) => landlords(z, zi, pack, pol, sh));
   const stats = w.zones.map((z, zi) => chooseAndMatch(w, z, zi, pack, pol, sh, seekers[zi]!, counted[zi]!));

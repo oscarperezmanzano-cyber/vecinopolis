@@ -51,6 +51,8 @@ ASSUMPTIONS: dict[str, dict] = {
     "min_vacancy_share": {"value": 0.01, "why": "Floor of the empty stock when rolling the census forward leaves too few empty dwellings."},
     "mortgage_rate": {"value": 0.03, "why": "Annual mortgage rate of the base scenario."},
     "completion_years": {"value": 4, "why": "Years of MIVAU completions (free plus protected) whose median sets each province's building rate: starts at t0 equal recent completions, so the pipeline is in steady state."},
+    "property_tax_rate": {"value": 0.002, "why": "Property tax (IBI) bill over the market price; the surcharge on empty homes multiplies it. Average bills of 2024: 646 EUR in the city of Madrid and 640 in Barcelona (Catastro, quoted by the OCU), 0.18 % and 0.22 % of the prices of this pack. The legal rates (0.4-1.1 %) apply to the cadastral value, well below the market's. Range to test 0.0015-0.003."},
+    "upkeep_rate": {"value": 0.012, "why": "Maintenance, community fees and insurance of an owned home over its price, per year. With the property tax, 1.4 %."},
     "savings_years_profile": {"value": {"age": [0.3, 1.2, 2.5, 3.5], "q": [0.2, 0.5, 1, 1.6, 2.8]}, "why": "Median savings of each age band and income quintile, in years of income, before the scale below."},
     "savings_scale": {"value": 2.5, "why": "Scales savings_years_profile into the money a household can put down, family help included. Smallest value (steps of 0.5) with which the tenure calibration fits every province at income_savings_correlation; Malaga binds (own demand at 97% of what its households can pay) and Madrid, Gipuzkoa follow. Above the financial assets of the EFF (Banco de Espana), which is the point: Spanish first purchases lean on family money. F3 refits it against the 2008-2025 sales (spec F3, B3)."},
     "income_savings_correlation": {"value": 0.5, "why": "Within-cohort correlation of log income and log savings (engine rhoYS), centre of the 0.3-0.7 prior of the F3 spec; to read from the EFF microdata."},
@@ -582,7 +584,7 @@ def build_pack(raw: Path = RAW, geo: Geo | None = None, inputs: PackInputs | Non
                 "q": [round(x * A("savings_scale"), 4) for x in A("savings_years_profile")["q"]],
             },
         },
-        "params": {"rhoYS": A("income_savings_correlation"), **inp.behaviour},
+        "params": {"rhoYS": A("income_savings_correlation"), "ibiRate": A("property_tax_rate"), "maintRate": A("upkeep_rate"), **inp.behaviour},
         "baseShock": {
             "gY": 0, "i": inp.mortgage_rate,
             "str": [round(12 * z["R"] * A("str_revenue_over_annual_rent")) for z in zones],

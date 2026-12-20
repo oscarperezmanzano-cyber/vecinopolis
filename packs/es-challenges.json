@@ -1,16 +1,16 @@
 {
  "araba": {
   "effort": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.035,
+   "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.025,
+   "weak": "touristAndVacancy"
   },
   "homeless": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.035,
+   "weak": "touristAndVacancy"
   }
  },
  "albacete": {
@@ -19,8 +19,8 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.035,
-   "weak": "supply"
+   "cut": 0.03,
+   "weak": "touristAndVacancy"
   },
   "homeless": {
    "cut": 0.025,
@@ -33,8 +33,8 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.025,
-   "weak": "supply"
+   "cut": 0.02,
+   "weak": "touristAndVacancy"
   },
   "homeless": {
    "cut": 0.035,
@@ -47,8 +47,8 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.02,
-   "weak": "supply"
+   "cut": 0.015,
+   "weak": "touristAndVacancy"
   },
   "homeless": {
    "cut": 0.025,
@@ -99,16 +99,16 @@
  },
  "barcelona": {
   "effort": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.04,
+   "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.035,
-   "weak": "supply"
+   "cut": 0.02,
+   "weak": "touristAndVacancy"
   },
   "homeless": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.045,
+   "weak": "touristAndVacancy"
   }
  },
  "burgos": {
@@ -253,12 +253,12 @@
  },
  "guadalajara": {
   "effort": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.04,
+   "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.03,
-   "weak": "supply"
+   "cut": 0.02,
+   "weak": "touristAndVacancy"
   },
   "homeless": {
    "cut": 0.05,
@@ -268,11 +268,11 @@
  "gipuzkoa": {
   "effort": {
    "cut": 0.05,
-   "weak": "supply"
+   "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.045,
-   "weak": "supply"
+   "cut": 0.035,
+   "weak": "touristAndVacancy"
   },
   "homeless": {
    "cut": 0.05,
@@ -351,12 +351,12 @@
  },
  "la-rioja": {
   "effort": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.04,
+   "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.03,
-   "weak": "supply"
+   "cut": 0.025,
+   "weak": "touristAndVacancy"
   },
   "homeless": {
    "cut": 0.04,
@@ -379,16 +379,16 @@
  },
  "madrid": {
   "effort": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.04,
+   "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.025,
+   "weak": "touristAndVacancy"
   },
   "homeless": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.04,
+   "weak": "touristAndVacancy"
   }
  },
  "malaga": {
@@ -407,30 +407,30 @@
  },
  "murcia": {
   "effort": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.035,
+   "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.03,
-   "weak": "supply"
+   "cut": 0.02,
+   "weak": "touristAndVacancy"
   },
   "homeless": {
    "cut": 0.035,
-   "weak": "supply"
+   "weak": "touristAndVacancy"
   }
  },
  "navarra": {
   "effort": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.04,
+   "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.025,
+   "weak": "touristAndVacancy"
   },
   "homeless": {
    "cut": 0.05,
-   "weak": "supply"
+   "weak": "touristAndVacancy"
   }
  },
  "ourense": {
@@ -561,22 +561,22 @@
  },
  "sevilla": {
   "effort": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.04,
+   "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.045,
-   "weak": "supply"
+   "cut": 0.025,
+   "weak": "touristAndVacancy"
   },
   "homeless": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.045,
+   "weak": "touristAndVacancy"
   }
  },
  "soria": {
   "effort": {
-   "cut": 0.04,
-   "weak": "supply"
+   "cut": 0.035,
+   "weak": "touristAndVacancy"
   },
   "rent": {
    "cut": 0.035,
@@ -618,11 +618,11 @@
  "toledo": {
   "effort": {
    "cut": 0.035,
-   "weak": "supply"
+   "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.025,
-   "weak": "supply"
+   "cut": 0.015,
+   "weak": "touristAndVacancy"
   },
   "homeless": {
    "cut": 0.03,
@@ -635,8 +635,8 @@
    "weak": "supply"
   },
   "rent": {
-   "cut": 0.025,
-   "weak": "supply"
+   "cut": 0.015,
+   "weak": "touristAndVacancy"
   },
   "homeless": {
    "cut": 0.03,
@@ -645,30 +645,30 @@
  },
  "valladolid": {
   "effort": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.035,
+   "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.04,
-   "weak": "supply"
+   "cut": 0.025,
+   "weak": "touristAndVacancy"
   },
   "homeless": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.04,
+   "weak": "touristAndVacancy"
   }
  },
  "bizkaia": {
   "effort": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.035,
+   "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.04,
-   "weak": "supply"
+   "cut": 0.025,
+   "weak": "touristAndVacancy"
   },
   "homeless": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.04,
+   "weak": "touristAndVacancy"
   }
  },
  "zamora": {
@@ -687,12 +687,12 @@
  },
  "zaragoza": {
   "effort": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.04,
+   "weak": "touristAndVacancy"
   },
   "rent": {
    "cut": 0.03,
-   "weak": "supply"
+   "weak": "touristAndVacancy"
   },
   "homeless": {
    "cut": 0.04,
@@ -715,16 +715,16 @@
  },
  "melilla": {
   "effort": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.035,
+   "weak": "touristAndVacancy"
   },
   "rent": {
-   "cut": 0.05,
-   "weak": "supply"
+   "cut": 0.03,
+   "weak": "touristAndVacancy"
   },
   "homeless": {
    "cut": 0.05,
-   "weak": "supply"
+   "weak": "touristAndVacancy"
   }
  }
 }
