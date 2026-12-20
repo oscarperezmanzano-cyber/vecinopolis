@@ -5,6 +5,7 @@ import { KEYS, REPORT, SERIES, SPANS, change, percent, provinces, signed, type S
 import { TILE_GRIDS } from './tilegrid';
 import { tileMapSvg } from './tilemap';
 
+import { carryGame } from './links';
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const R = REPORT;
 const codeOf = new Map(Object.entries(R.ids).map(([code, id]) => [id, code]));
@@ -224,3 +225,5 @@ for (const [box, read] of [['#map', (id: string) => codeOf.get(id)], ['#dots', (
 }
 renderFixed();
 renderZone();
+
+carryGame(['index.html']); // back to the same game

@@ -73,9 +73,9 @@ describe('Spain challenges', () => {
 
   it('is neutral where the target is lower, and the page says why', () => {
     const id = ids('effort', true).find((x) => table[x]!.effort.cut < ES_CHALLENGE.national)!;
-    expect(challengeFor('es', zi(id), base, id)!.text).toContain(`El que menos consigue es ${table[id]!.effort.weak === 'supply' ? 'construir más' : 'el cupo turístico'}`);
+    expect(challengeFor('es', zi(id), base, id)!.text).toContain(`es lo que alcanza aquí ${table[id]!.effort.weak === 'supply' ? 'construir más' : 'el cupo turístico'}`);
     const full = ids('effort', true).find((x) => table[x]!.effort.cut === ES_CHALLENGE.national)!;
-    expect(challengeFor('es', zi(full), base, full)!.text).not.toContain('El que menos consigue');
+    expect(challengeFor('es', zi(full), base, full)!.text).not.toContain('por más de un camino');
     checkNeutrality(id);
   }, 60_000);
 

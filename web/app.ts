@@ -1,7 +1,7 @@
 // The page. All numbers come from the engine, which runs in a worker; this file only wires levers, asks for runs
 // and renders what comes back.
 import {
-  CHALLENGE, CHALLENGE_IDS, CHALLENGE_NAMES, DEFAULT_LEVERS, challengeFor, clampLevers, eur, grouped, headlines, inYears, leverRanges, longLets, parseScenario, pct, thousands,
+  CHALLENGE, CHALLENGE_IDS, CHALLENGE_NAMES, DEFAULT_LEVERS, challengeFor, clampLevers, eur, grouped, headlines, inYears, publicAccount, leverRanges, longLets, parseScenario, pct, thousands,
   type ChallengeChoice, type LeverRanges, type Levers,
 } from '../src/game';
 import { OVERBURDEN, bonoLimit, caseYear, parseAmount, type CaseYear, type Household } from '../src/case';
@@ -12,6 +12,7 @@ import { USE_COLORS, USE_LABELS, drawDiorama, type UseKey } from './diorama';
 import { DEFAULT_PACK, PACKS, packEntry } from './packs';
 import { sectionSvg } from './section';
 import { cardFor, drawCard } from './share';
+import { carryGame } from './links';
 import type { TourView } from './tour';
 import { Tour } from './tour-panel';
 import { TILE_GRIDS } from './tilegrid';
@@ -95,7 +96,7 @@ function buildLevers(): void {
         <label for="lv-${d.key}">${esc(d.label(place))}</label>
         ${d.optional ? `<label class="toggle"><input type="checkbox" id="on-${d.key}" aria-label="Activar: ${esc(d.label(place))}" ${on ? 'checked' : ''}> activar</label>` : ''}
       </div>
-      <input type="range" id="lv-${d.key}" min="${r.min}" max="${r.max}" step="${r.step}" ${on || !d.optional ? '' : 'disabled'}>
+      <input type="range" id="lv-${d.key}" min="${r.min}" max="${r.max}" step="${r.step}" class="${on || !d.optional ? '' : 'off'}">
       <div class="lever-val" id="val-${d.key}"></div>
       <p class="help">${esc(d.help)}</p>`;
     host.appendChild(row);
@@ -104,13 +105,13 @@ function buildLevers(): void {
     const toggle = row.querySelector('input[type=checkbox]') as HTMLInputElement | null;
     const sync = () => {
       const active = !toggle || toggle.checked;
-      slider.disabled = !active;
+      slider.classList.toggle('off', !active);
       (levers as unknown as Record<string, number | null>)[d.key] = active ? Number(slider.value) : null;
-      const text = active ? d.fmt(Number(slider.value)) : (d.offLabel ?? '—');
+      const text = active ? d.fmt(Number(slider.value)) : `${d.offLabel ?? '—'}: mueve la barra para ponerlo`;
       $('#val-' + d.key).textContent = text;
       slider.setAttribute('aria-valuetext', text);
     };
-    slider.addEventListener('input', () => { sync(); rerun(); });
+    slider.addEventListener('input', () => { if (toggle && !toggle.checked) toggle.checked = true; sync(); rerun(); });
     toggle?.addEventListener('change', () => { sync(); rerun(); });
     sync();
   }
@@ -219,6 +220,8 @@ function render(): void {
   $('#year').textContent = `Año ${inYears(quarter)}`;
   $('#time').setAttribute('aria-valuetext', `Año ${inYears(quarter)}`);
   $('#zone-name').textContent = zones[viewed]!.name;
+  $('#time-year').textContent = `Año ${inYears(quarter)}`;
+  $('#cards-title').textContent = `Cifras de ${zones[viewed]!.name}, año ${inYears(quarter)}`;
 
   // Cards with sparkline: grey = no change, blue = your policy.
   $('#cards').innerHTML = CARDS.map((c) => {
@@ -230,7 +233,8 @@ function render(): void {
     const series = run.map((x, i) => (isFiscal ? x.fiscal - base[i]!.fiscal : c.get(x.zones[viewed]!, x)));
     const bseries = base.map((x) => (isFiscal ? 0 : c.get(x.zones[viewed]!, x)));
     const same = Math.abs(delta) < 1e-9 * Math.max(1, Math.abs(bv));
-    const deltaText = same ? 'igual que sin cambios' : isFiscal ? `acumulado en 8 años, ${entry.whole}` : `${deltaLabel(c.id, delta, c.fmt)}${bv !== 0 ? ` (${signed(Math.round((100 * delta) / Math.abs(bv)))} %)` : ''} vs. sin cambios`;
+    const account = publicAccount(v);
+    const deltaText = same || (isFiscal && account === 'igual') ? 'igual que sin cambios' : isFiscal ? `el Estado ${account} hasta el año ${inYears(quarter)}, en ${entry.whole}` : `${deltaLabel(c.id, delta, c.fmt)}${bv !== 0 ? ` (${signed(Math.round((100 * delta) / Math.abs(bv)))} %)` : ''} vs. sin cambios`;
     return `<article class="card" id="card-${c.id}" title="${esc(c.note)}">
       <h3>${esc(c.label)}</h3>
       <div class="big">${esc(c.fmt(v))}</div>
@@ -251,6 +255,7 @@ function render(): void {
     $('#goals').innerHTML = '';
     $('#verdict').textContent = '';
     $('#challenge').classList.remove('won');
+    $('#peek').hidden = true;
   } else {
     $('#challenge-title').textContent = ch.title;
     $('#challenge-text').textContent = ch.text;
@@ -258,7 +263,10 @@ function render(): void {
     const won = ch.offered && goals.every((g) => g.ok);
     $('#goals').innerHTML = goals.map((g) => `<li class="${g.ok ? 'ok' : 'ko'}"><b><span>${g.ok ? '✓' : '✗'}</span> ${esc(g.label)}</b> <em>${esc(g.value)}</em></li>`).join('');
     $('#challenge').classList.toggle('won', won);
-    $('#verdict').textContent = !ch.offered ? '' : won ? '¡Reto superado! Prueba otra ruta: hay más de una.' : 'Aún no. Mira qué casilla falla y por qué.';
+    $('#verdict').textContent = !ch.offered ? '' : (won ? '¡Reto superado! Prueba otra ruta: hay más de una.' : 'Aún no: falta lo marcado con ✗. Prueba otra medida, o la misma con más o menos fuerza.')
+      + (quarter === Q ? '' : ' El reto se mide en el año 8, mires el año que mires.');
+    $('#peek').hidden = false;
+    $('#peek').textContent = `Reto: ${won ? 'superado' : `${goals.filter((g) => g.ok).length} de ${goals.length}`} · ver`;
   }
 
   $('#press').innerHTML = headlines(run, base, quarter, viewed).map((h) => `<li>${esc(h)}</li>`).join('');
@@ -291,7 +299,8 @@ function renderStage(s: Indicators): void {
   }
 
   // Real pack: tile map of all zones, diorama of the one being viewed.
-  $('#stage-hint').textContent = 'Pulsa una provincia para ver sus cifras.';
+  $('#stage-hint').textContent = viewed === governed ? 'Pulsa una provincia para ver sus cifras.'
+    : `Estás mirando ${zones[viewed]!.name}. Sigues gobernando en ${zones[governed]!.name}: el reto y tus medidas locales son de allí.`;
   const m = MAP_METRICS.find((x) => x.id === mapMetric) ?? MAP_METRICS[0]!;
   const b = base[quarter]!;
   const data = s.zones.map((zz, i) => {
@@ -429,6 +438,7 @@ function writeHash(): void {
   if (challenge !== 'effort') diff.challenge = challenge;
   if (zones[governed] && zones[governed]!.id !== packEntry(packId)!.defaultZone) diff.zone = zones[governed]!.id;
   history.replaceState(null, '', Object.keys(diff).length ? '#' + encodeURIComponent(JSON.stringify(diff)) : location.pathname);
+  carryGame(['ficha.html', 'backtest.html']);
 }
 
 // ---- start -------------------------------------------------------------------------------------------------------
@@ -479,6 +489,9 @@ export function startPage(bundleUrl: string): void {
   $('#share').addEventListener('click', () => void shareCard());
   $('#copy').addEventListener('click', () => void copyLink());
   tour = new Tour(tourView);
+  $('#peek').addEventListener('click', () => $('#challenge').scrollIntoView({ block: 'start' }));
+  new IntersectionObserver(([e]) => document.body.classList.toggle('see-challenge', e!.isIntersecting)).observe($('#challenge'));
+  carryGame(['ficha.html', 'backtest.html']);
   $('#tour-start').addEventListener('click', () => tour!.start($('#tour-start')));
   $('#version').textContent = `modelo ${MODEL.version}`;
 

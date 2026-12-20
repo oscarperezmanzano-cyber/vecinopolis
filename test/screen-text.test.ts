@@ -18,3 +18,17 @@ describe('what the page writes', () => {
     expect(svg).not.toMatch(/<text(?![^>]*aria-hidden)/);
   });
 });
+
+describe('words a newcomer reads', () => {
+  it('says whether the State spends or takes in, instead of a sign', async () => {
+    const { publicAccount } = await import('../src/game');
+    expect([publicAccount(-23_197e6), publicAccount(1_553e6), publicAccount(1e5)]).toEqual(['gasta 23.197 M€ más', 'ingresa 1.553 M€ más', 'igual']);
+  });
+  it('keeps the game when going to the technical sheet and back', async () => {
+    const { withGame } = await import('../web/links');
+    const game = '#%7B%22supply%22%3A1.8%7D';
+    expect(withGame('ficha.html', game)).toBe('ficha.html' + game);
+    expect(withGame('ficha.html', '')).toBe('ficha.html');
+    expect(withGame('index.html', '#ident')).toBe('index.html'); // an anchor of the sheet is not a game
+  });
+});

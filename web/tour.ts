@@ -28,7 +28,7 @@ const trend = (a: number, b: number) => (Math.abs(b / a - 1) < 0.005 ? 'seguirá
 export const STEPS: TourStep[] = [
   {
     id: 'place', target: '#governed-wrap', title: 'Elige dónde gobiernas',
-    body: (v) => [`Ahora mismo es ${v.place}. Cambia de provincia si quieres: todo lo demás se ajusta a ella.`],
+    body: (v) => [`Gobiernas una provincia durante 8 años: cambias las reglas de la vivienda y comparas con lo que pasaría sin hacer nada.`, `Ahora es ${v.place}. Si quieres otra, cámbiala aquí.`],
   },
   {
     id: 'nothing', target: '#card-rent', title: 'Qué pasa si no haces nada',
@@ -46,7 +46,7 @@ export const STEPS: TourStep[] = [
   {
     id: 'move', target: '#levers', title: 'Mueve una medida, la que quieras',
     body: (v) => (v.moved.length === 0
-      ? ['Aquí no hay una respuesta buena. Prueba la que te parezca mejor, o la que te parezca peor, y mira qué pasa.']
+      ? ['Aquí no hay una respuesta buena. Prueba la que te parezca mejor, o la que te parezca peor, y mira qué pasa.', 'Unas medidas actúan solo en tu provincia y otras en todo el país: lo dice cada una.']
       : [`Has movido ${list(v.moved.map((m) => `«${m}»`))}. ${v.headline}.`, 'Puedes mover más de una a la vez.']),
     done: (v) => v.moved.length > 0,
   },
@@ -65,7 +65,7 @@ export const STEPS: TourStep[] = [
   },
   {
     id: 'map', target: '#map-wrap', title: 'Qué pasa en el resto',
-    body: () => ['Pulsa una provincia para ver sus cifras. Marca «diferencia con no hacer nada» para ver dónde cambian las cosas con lo que has hecho.'],
+    body: (v) => [`Pulsa una provincia para ver sus cifras. Solo la miras: sigues gobernando en ${v.place}.`, 'Marca «diferencia con no hacer nada» para ver dónde cambian las cosas con lo que has hecho.'],
   },
   {
     id: 'case', target: '#case', title: 'Y a ti, ¿qué te toca?',
@@ -73,6 +73,6 @@ export const STEPS: TourStep[] = [
   },
   {
     id: 'trust', target: '#simplify', title: 'No te lo creas del todo',
-    body: () => ['Es una simulación, no un pronóstico. Sirve para discutir qué empuja cada medida y cuánto, no para saber qué alquiler habrá.', 'La ficha técnica cuenta de dónde sale cada número y en qué falla.'],
+    body: () => ['Es una simulación, no un pronóstico: sirve para discutir qué empuja cada medida y cuánto, no para saber qué alquiler habrá. La ficha técnica cuenta de dónde sale cada número y en qué falla.', '«Copiar el enlace» guarda esta partida para enseñarla o seguir otro día.'],
   },
 ];

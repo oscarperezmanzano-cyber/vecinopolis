@@ -10,6 +10,7 @@ export class Tour {
   private steps: TourStep[] = []; // those whose target the page shows now: the lab has no map
   private opener: HTMLElement | null = null;
   private said = '';
+  private wanted: HTMLElement | null = null; // asked for before the first run was in
   constructor(private view: () => TourView | null) {
     $('#tour-next').addEventListener('click', () => this.go(this.at + 1));
     $('#tour-back').addEventListener('click', () => this.go(this.at - 1));
@@ -18,7 +19,8 @@ export class Tour {
   }
 
   start(opener: HTMLElement): void {
-    if (!this.view()) return; // still computing the first run
+    if (!this.view()) { this.wanted = opener; return; } // still computing the first run: starts when it arrives
+    this.wanted = null;
     this.steps = STEPS.filter((s) => document.querySelector(s.target)?.getClientRects().length);
     this.opener = opener;
     $('#press').setAttribute('aria-live', 'off'); // the tour reads the headline itself
@@ -35,7 +37,10 @@ export class Tour {
   }
 
   /** The game changed: what the step says may have changed too. */
-  refresh(): void { if (this.at >= 0) { this.mark(); this.write(); } }
+  refresh(): void {
+    if (this.wanted && this.view()) { this.start(this.wanted); return; }
+    if (this.at >= 0) { this.mark(); this.write(); }
+  }
 
   private go(i: number): void {
     const v = this.view();
