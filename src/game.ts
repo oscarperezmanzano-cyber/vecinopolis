@@ -1,5 +1,6 @@
 // Player-facing layer of the lab prototype: levers -> Policy, the challenge, and headlines.
 // Pure functions: the web page only renders what this module decides.
+import esTable from '../packs/es-challenges.json';
 import type { Indicators, ZoneIndicators } from './indicators';
 import type { Pack, Policy } from './types';
 
@@ -91,7 +92,7 @@ export function leversToPolicy(l: Levers, pack: Pack, zone = 0): Partial<Policy>
   };
 }
 
-export interface Scenario { pack?: string; zone?: string; levers: Partial<Levers> }
+export interface Scenario { pack?: string; zone?: string; challenge?: ChallengeChoice; levers: Partial<Levers> }
 
 const ID = /^[a-z][a-z0-9-]{0,39}$/;
 const OPTIONAL: (keyof Levers)[] = ['rentCap', 'strQuota'];
@@ -114,6 +115,7 @@ export function parseScenario(hash: string): Scenario {
   const out: Scenario = { levers: {} };
   const own = (k: string) => Object.prototype.hasOwnProperty.call(o, k);
   if (own('pack') && typeof o.pack === 'string' && ID.test(o.pack)) out.pack = o.pack;
+  if (own('challenge') && typeof o.challenge === 'string' && Object.hasOwn(CHALLENGE_NAMES, o.challenge)) out.challenge = o.challenge as ChallengeChoice;
   if (own('zone') && typeof o.zone === 'string' && ID.test(o.zone)) out.zone = o.zone;
   for (const k of Object.keys(DEFAULT_LEVERS) as (keyof Levers)[]) {
     if (!own(k)) continue;
@@ -149,49 +151,57 @@ export function evaluateChallenge(run: Indicators[], base: Indicators[]): Goal[]
 }
 
 /**
- * Spain challenge, played in the governed province. Calibrated on 2026-12-13 over the 52 provinces
- * (test/challenge-es.test.ts, VECINOPOLIS_SLOW=1 for all of them):
- * - Targets are against doing nothing in year 8, not against today: in Spain the baseline moves on its own
- *   (migration adds 20 % of long rental stock in eight years), so "no less rental stock than today" would be free.
- * - Effort: 5 % below the province's own baseline. Recalibrated on 2026-12-14 twice: when each province got its
- *   building rate from MIVAU completions, and with F3 block B1 (province income, correlated income and savings,
- *   savings scale). Supply x2.5 lowers effort 3.2-19.2 % and the tourist quota (30 % of t0) plus the full vacancy
- *   surcharge 5.4-19.4 %. Rule: the national 5 % where both routes beat it by half a point or more (Leon, the
- *   tightest, at 5.51 %); elsewhere 85 % of the weaker route, rounded down to half a point (localCut). Three
- *   provinces fall short on supply because they build least (Lugo, Ourense, Zamora: 0.07-0.11 % of the stock a
- *   year) and one on the tourist and vacancy route because it has the fewest empty homes of all 52 (Bizkaia, 5.9 %
- *   of the stock against a median of 15 %). The page says which and why. The slow test checks the rule in all 52.
- * - Public account: national, because the bono, the surcharge and land policy are national. 2,000 M EUR in eight
- *   years is about 250 M EUR a year, the order of magnitude of the real Bono Alquiler Joven. A 300 EUR bono alone
- *   costs about 25,200 M EUR and loses; a rent cap alone loses 6-53 % of the province's long rental stock where it
- *   binds (in Ceuta rents fall in the baseline, a cap at 85 % barely binds and it loses on effort instead).
+ * Spain challenges, played in the governed province. Each asks for one thing to be clearly better than doing nothing in
+ * year 8, and for the other two and the public account not to be worse. Against doing nothing, not against today: the
+ * baseline moves on its own, so "no worse than today" would be free in some provinces and impossible in others.
+ *
+ * The targets are not chosen by hand. packs/es-challenges.json (npm run challenges) holds, for each province, what two
+ * routes achieve: more land and faster permits (supply x2.5), and a quota on tourist flats (30 % of t0) with the full
+ * surcharge on empty homes. The target is the national 5 % where both routes beat it by half a point or more, and 85 % of
+ * the weaker route, rounded down to half a point, where they do not; under 1 % there is no challenge and the page says why.
+ * So the same rule leaves both routes open everywhere, and a rent cap alone or a subsidy alone never wins
+ * (test/challenge-es.test.ts, VECINOPOLIS_SLOW=1 for all the provinces).
+ *
+ * Public account: national, because the bono, the surcharge and land policy are national. 2,000 M EUR in eight years is
+ * about 250 M EUR a year, the order of magnitude of the real Bono Alquiler Joven.
  */
 export type WeakRoute = 'supply' | 'touristAndVacancy';
-export const ES_CHALLENGE: {
-  effortCut: number;
-  fiscalMin: number;
-  localCut: Readonly<Record<string, { cut: number; weak: WeakRoute }>>;
-} = {
-  effortCut: 0.05,
-  fiscalMin: -2_000e6,
-  localCut: Object.freeze(Object.assign(Object.create(null), {
-    lugo: { cut: 0.03, weak: 'supply' },
-    ourense: { cut: 0.025, weak: 'supply' },
-    zamora: { cut: 0.04, weak: 'supply' },
-    bizkaia: { cut: 0.045, weak: 'touristAndVacancy' },
-  })),
+export type ChallengeId = 'effort' | 'rent' | 'homeless';
+export const CHALLENGE_IDS: readonly ChallengeId[] = ['effort', 'rent', 'homeless'];
+export type ChallengeChoice = ChallengeId | 'none';
+export const CHALLENGE_NAMES: Record<ChallengeChoice, string> = {
+  effort: 'Que emanciparse sea posible', rent: 'Más pisos en alquiler', homeless: 'Menos gente en la calle', none: 'Sin reto, a mi aire',
 };
+export interface LocalTarget { cut: number; weak: WeakRoute }
+export type ChallengeTable = Record<string, Record<ChallengeId, LocalTarget>>;
+export const ES_CHALLENGE = { national: 0.05, margin: 0.005, share: 0.85, least: 0.01, fiscalMin: -2_000e6 } as const;
+
+/** The target the rule gives to a route pair: gains are relative improvements over doing nothing (positive = better). */
+export function targetFor(supply: number, touristAndVacancy: number): LocalTarget {
+  const weak: WeakRoute = supply <= touristAndVacancy ? 'supply' : 'touristAndVacancy';
+  const gain = Math.min(supply, touristAndVacancy);
+  const { national, margin, share, least } = ES_CHALLENGE;
+  const cut = gain >= national + margin ? national : Math.floor(200 * share * gain + 1e-9) / 200;
+  return { cut: cut >= least ? cut : 0, weak };
+}
+
+/** Improvement of each challenge's magnitude over doing nothing, as a share. */
+export const gainOf = (id: ChallengeId, z: ZoneIndicators, b: ZoneIndicators): number =>
+  id === 'rent' ? z.stockRent / b.stockRent - 1 : id === 'effort' ? 1 - z.youngEffort / b.youngEffort : 1 - z.homeless / b.homeless;
+
+const ES_TABLE = esTable as ChallengeTable;
 
 const WHY: Record<WeakRoute, string> = {
-  supply: 'Aquí se construye poco, así que liberar suelo baja menos el esfuerzo',
-  touristAndVacancy: 'Aquí hay pocas viviendas vacías y turísticas que recuperar, así que el cupo y el recargo bajan menos el esfuerzo',
+  supply: 'construir más',
+  touristAndVacancy: 'el cupo turístico con el recargo a las vacías',
 };
 
 export interface Challenge {
+  id: ChallengeId;
   title: string;
   text: string;
-  /** Effort the governed zone must end below (share of income). */
-  effortTarget: number;
+  /** False where the province gives no room for it: `text` says why and there is nothing to evaluate. */
+  offered: boolean;
   evaluate: (run: Indicators[], base: Indicators[]) => Goal[];
 }
 
@@ -199,32 +209,57 @@ export interface Challenge {
 const grouped = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const signedMeur = (x: number) => `${x >= 0 ? '+' : '\u2212'}${grouped(Math.abs(x / 1e6))} M€`;
 
-/** The challenge of a pack, for the zone the player governs; null if the pack has none. */
-export function challengeFor(packId: string, zone: number, base: Indicators[], place: string): Challenge | null {
+const TITLES: Record<ChallengeId, (place: string) => string> = {
+  effort: (p) => `Que emanciparse sea posible en ${p}`,
+  rent: (p) => `Más pisos en alquiler en ${p}`,
+  homeless: (p) => `Menos gente en la calle en ${p}`,
+};
+
+/** The challenge `id` of a pack, for the zone the player governs; null if the pack does not have it. */
+export function challengeFor(packId: string, zone: number, base: Indicators[], place: string, id: ChallengeId = 'effort', table: ChallengeTable = ES_TABLE): Challenge | null {
   const Q = CHALLENGE.quarters;
   if (packId === 'lab') {
-    return { title: CHALLENGE.title, text: CHALLENGE.text, effortTarget: CHALLENGE.effortMax, evaluate: evaluateChallenge };
+    return id === 'effort' ? { id, title: CHALLENGE.title, text: CHALLENGE.text, offered: true, evaluate: evaluateChallenge } : null;
   }
-  if (packId !== 'es' || !base[Q]?.zones[zone]) return null;
-  const eB = base[Q]!.zones[zone]!.youngEffort;
-  const own = ES_CHALLENGE.localCut[base[Q]!.zones[zone]!.id];
-  const target = Math.floor(1000 * eB * (1 - (own?.cut ?? ES_CHALLENGE.effortCut))) / 1000;
-  const why = own === undefined ? '' : ` ${WHY[own.weak]}: el objetivo es un ${pct(own.cut)} menos que sin hacer nada, y no el ${pct(ES_CHALLENGE.effortCut)} del resto de España.`;
+  const bz = base[Q]?.zones[zone];
+  if (packId !== 'es' || !bz) return null;
+  const local = Object.hasOwn(table, bz.id) ? table[bz.id]![id] : undefined;
+  if (!local) return null;
+  const title = TITLES[id](place);
+  if (local.cut === 0) {
+    return { id, title, offered: false, text: `En ${place} este reto no se ofrece: ${WHY[local.weak]} apenas cambia las cosas, y no sería justo pedir algo que solo se consigue por un camino. Puedes probar las palancas igual o elegir otra provincia.`, evaluate: () => [] };
+  }
   const budget = grouped(-ES_CHALLENGE.fiscalMin / 1e6);
+  const k = (x: ChallengeId) => (x === id ? local.cut : 0);
+  const limit = { // a whole tenth, so that the figure shown is the one that counts; upwards, or it would ask for more than the rule
+    effort: id === 'effort' ? Math.ceil(1000 * bz.youngEffort * (1 - k('effort')) - 1e-9) / 1000 : bz.youngEffort,
+    rent: id === 'rent' ? Math.ceil(bz.stockRent * (1 + k('rent'))) : bz.stockRent,
+    homeless: bz.homeless * (1 - k('homeless')), // asked as a percentage: small provinces have a few dozen
+  };
+  const ask: Record<ChallengeId, string> = {
+    effort: `baja el esfuerzo de los jóvenes de ${place} por debajo del ${pct(limit.effort)} (sin hacer nada acabaría en el ${pct(bz.youngEffort)})`,
+    rent: `consigue en ${place} al menos ${grouped(limit.rent)} pisos de alquiler largo (sin hacer nada habría ${grouped(bz.stockRent)})`,
+    homeless: `reduce en ${place} los hogares sin techo al menos un ${pct(local.cut)} (sin hacer nada serían ${grouped(bz.homeless)})`,
+  };
+  const rest: Record<ChallengeId, string> = {
+    effort: 'sin perder pisos de alquiler largo ni sumar hogares sin techo',
+    rent: 'sin que suba el esfuerzo de los jóvenes ni haya más hogares sin techo',
+    homeless: 'sin que suba el esfuerzo de los jóvenes ni se pierdan pisos de alquiler largo',
+  };
+  const why = local.cut >= ES_CHALLENGE.national ? '' : ` Se pide mejorar un ${pct(local.cut)} porque es lo que aquí se puede conseguir por dos caminos opuestos. El que menos consigue es ${WHY[local.weak]}.`;
   return {
-    title: `Que emanciparse sea posible en ${place}`,
-    text: `En 8 años, baja el esfuerzo de los jóvenes de ${place} por debajo del ${pct(target)} (sin hacer nada acabaría en el ${pct(eB)}), sin perder pisos de alquiler largo ni sumar hogares sin techo respecto a no hacer nada, y sin que la cuenta pública del Estado empeore más de ${budget} M€.${why}`,
-    effortTarget: target,
+    id, title, offered: true,
+    text: `En 8 años, ${ask[id]}, ${rest[id]} respecto a no hacer nada, y sin que la cuenta pública del Estado empeore más de ${budget} M€.${why}`,
     evaluate: (run, b) => {
       const z = run[Q]!.zones[zone]!;
-      const bz = b[Q]!.zones[zone]!;
       const dF = run[Q]!.fiscal - b[Q]!.fiscal;
-      return [
-        { id: 'effort', label: `Esfuerzo joven < ${pct(target)}`, ok: z.youngEffort < target, value: pct(z.youngEffort) },
-        { id: 'rent', label: 'Alquiler largo ≥ sin cambios', ok: z.stockRent >= bz.stockRent, value: `${thousands(z.stockRent)} (sin cambios ${thousands(bz.stockRent)})` },
-        { id: 'homeless', label: 'Sinhogarismo ≤ sin cambios', ok: z.homeless <= bz.homeless, value: `${Math.round(z.homeless)} (sin cambios ${Math.round(bz.homeless)})` },
-        { id: 'fiscal', label: `Coste fiscal ≤ ${budget} M€`, ok: dF >= ES_CHALLENGE.fiscalMin, value: signedMeur(dF) },
-      ];
+      const goals: Record<ChallengeId, Goal> = {
+        effort: { id: 'effort', label: id === 'effort' ? `Esfuerzo joven < ${pct(limit.effort)}` : 'Esfuerzo joven ≤ sin cambios', ok: id === 'effort' ? z.youngEffort < limit.effort : z.youngEffort <= limit.effort, value: pct(z.youngEffort) },
+        rent: { id: 'rent', label: id === 'rent' ? `Alquiler largo ≥ ${grouped(limit.rent)}` : 'Alquiler largo ≥ sin cambios', ok: z.stockRent >= limit.rent, value: `${thousands(z.stockRent)} (sin cambios ${thousands(bz.stockRent)})` },
+        homeless: { id: 'homeless', label: id === 'homeless' ? `Sin techo: −${pct(local.cut)} o más` : 'Sinhogarismo ≤ sin cambios', ok: z.homeless <= limit.homeless, value: `${grouped(z.homeless)} (sin cambios ${grouped(bz.homeless)})` },
+      };
+      return [goals[id], ...CHALLENGE_IDS.filter((x) => x !== id).map((x) => goals[x]),
+        { id: 'fiscal', label: `Coste fiscal ≤ ${budget} M€`, ok: dF >= ES_CHALLENGE.fiscalMin, value: signedMeur(dF) }];
     },
   };
 }
@@ -269,6 +304,6 @@ export function headlines(run: Indicators[], base: Indicators[], q: number, zone
 export const pct = (x: number) => `${(100 * x).toFixed(1).replace('.', ',')} %`;
 const pctAbs = (x: number) => `${Math.abs(100 * x).toFixed(0)} %`;
 export const eur = (x: number) => `${Math.round(x).toLocaleString('es-ES')} €`;
-export const thousands = (x: number) => (Math.abs(x) >= 10_000 ? `${(x / 1000).toFixed(0)} mil` : Math.round(x).toLocaleString('es-ES'));
+export const thousands = (x: number) => (Math.abs(x) >= 10_000 ? `${(x / 1000).toFixed(0)} mil` : grouped(x));
 
 export type { ZoneIndicators };

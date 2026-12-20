@@ -138,7 +138,17 @@ El detalle está en el informe de revisión, §3.
 - Precio por provincia desde 2013: la correlación con el dato pasa de −0,33 a 0,65. Coste 1,97 → 1,43 y 9 de las 10 comprobaciones.
   «La provincia hace lo mismo que el país» empata en precio y gana en alquiler y compraventas.
 - **Hallazgo:** los hogares con casa crecen un 4,5 % de 2008 a 2025, y en el dato, un 17 %. Quedan esperando aunque haya viviendas vacías.
-- **B3f, propuesto, antes que B5:** aclarar esa cola y dar al pack `es` el crecimiento y el reparto de hogares hacia delante. Mueve el reto.
+
+**B3f, hecho (2026-12-20): los hogares encuentran casa, y el futuro sale del mismo ajuste.** Resultado en
+`docs/review/2026-12-20-hogares-b3f.md`.
+- Con el número de hogares como dato, nadie renuncia a buscar: los hogares con casa cuadran con la EPA (19,95 millones en 2025). Es un dato, no un resultado.
+- El pack `es` usa los parámetros del ajuste y el ritmo de hogares de 2022–2025. `formRent` y `homelessRent` son supuestos con fuente.
+- **Hallazgo:** con un `kappaR` alto el alquiler subía y bajaba un 6 % cada trimestre, y el dato anual no lo veía. El motor frena ahora el
+  alquiler que se da la vuelta. Todo se reajustó después.
+- Coste 1,43 → 1,49 y 8 de las 10 comprobaciones: se pierde la caída hasta 2013 (24,1 %, límite 25 %).
+- Tres retos con el objetivo calculado por provincia (`packs/es-challenges.json`).
+- La revisión encontró dos medidas mal de tamaño: el recargo a vacías se calculaba sobre un IBI tres veces mayor que el real, y el bono formaba hogares de
+  todas las edades. Corregidas; la línea base y el ajuste no cambian.
 
 - Parámetros libres: los del §6.6 sin dato (`κ`, `λ`, `ω`, `θL`, `βc`, `γ_k`, `μ_k`, `rhoYS`, escala del ahorro, `ε` por
   grupos de provincias). Priors del §6.6.

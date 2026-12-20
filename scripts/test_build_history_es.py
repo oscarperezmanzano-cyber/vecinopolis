@@ -304,6 +304,18 @@ class Rollback(unittest.TestCase):
         self.assertAlmostEqual(r["nonmain"], 330)
         self.assertAlmostEqual(r["vacant"], 330 - 150 - 10)
 
+    def test_fewer_households_where_the_household_shrank_afterwards(self):
+        r = h.stock_rollback(1000, 600, 150, 950, 1000, 100, 10, size=0.96)
+        self.assertAlmostEqual(r["main"], 570 * 0.96)
+        self.assertAlmostEqual(r["vacant"], 330 + 570 * 0.04 - 150 - 10)  # the homes they do not fill are empty
+
+    def test_size_factor_brings_the_total_to_the_epa(self):
+        count = {(2007, 4): 90.0, (2008, 1): 92.0, (2011, 4): 100.0}
+        main = {"01": 60.0, "02": 40.0}
+        ratio = {"01": 1.0, "02": 0.9}  # population of 2008 over that of the census
+        k = h.household_size_factor(count, main, ratio)
+        self.assertAlmostEqual(k * (60 + 36) / 100, 91 / 100)
+
     def test_empty_stock_is_never_negative(self):
         r = h.stock_rollback(1000, 800, 190, 1000, 1000, 50, 5)
         self.assertEqual(r["vacant"], 0.0)
@@ -375,6 +387,13 @@ class FullHistory(unittest.TestCase):
                 self.assertEqual(len(zones - {"es"}), 52)
                 self.assertFalse(df["value"].isna().any())
 
+    def test_household_target_ends_at_the_count_of_the_ine(self):
+        df = self.targets["households"]
+        es = df[df.zone == "es"].set_index("period")["value"]
+        self.assertEqual((len(set(df.zone)), len(es)), (53, 72))
+        self.assertAlmostEqual(es["2025Q4"] / 19_709_515, 1, delta=0.02)  # ECP, 1 October 2025; ours comes from census and EPA
+        self.assertAlmostEqual(es["2008Q1"] / 17.0e6, 1, delta=0.01)
+
     def test_rent_lacks_only_foral_provinces(self):
         zones = set(self.targets["rent_serpavi"]["zone"])
         self.assertGreaterEqual(len(zones), 48)
@@ -386,7 +405,7 @@ class FullHistory(unittest.TestCase):
         stock = sum(sum(z["D"].values()) for z in pack["zones"])
         hh = sum(z["D"]["ownocc"] + sum(z["occupied"].values()) for z in pack["zones"])
         self.assertTrue(23e6 < stock < 25.2e6, stock)  # below the 25.2 M dwellings of the 2011 census
-        self.assertTrue(16e6 < hh < 18.1e6, hh)  # below the 18.1 M households of 2011
+        self.assertTrue(16.8e6 < hh < 17.1e6, hh)  # EPA: 16.9 M around 1 January 2008, 1.1 M fewer than at the census
         madrid = next(z for z in pack["zones"] if z["id"] == "madrid")
         self.assertTrue(250_000 < madrid["P"] < 350_000, madrid["P"])  # 2008Q1 appraisal x 90 m2
         self.assertEqual(pack["baseShock"]["i"], self.shocks["quarters"][0]["i"])

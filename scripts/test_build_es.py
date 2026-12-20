@@ -2,6 +2,7 @@
 Run: .venv/Scripts/python.exe -m unittest scripts/test_build_es.py"""
 from __future__ import annotations
 
+import json
 import sys
 import unittest
 import warnings
@@ -192,6 +193,21 @@ class FullBuild(unittest.TestCase):
         self.assertGreater(z["28"]["P"], z["13"]["P"])  # Madrid dearer than Ciudad Real
         self.assertGreater(z["07"]["R"], z["49"]["R"])  # Balears dearer than Zamora
         self.assertGreater(z["29"]["D"]["str"], z["42"]["D"]["str"])  # more tourist flats in Malaga than Soria
+
+    def test_households_grow_at_the_recent_pace_of_each_province(self):
+        base, zs = self.pack["baseShock"], self.pack["zones"]
+        hh = {z["code"]: z["D"]["ownocc"] + sum(z["occupied"].values()) for z in zs}
+        gain = {z["code"]: base["natural"] * hh[z["code"]] + a for z, a in zip(zs, base["arrivals"])}
+        yearly = 4 * sum(gain.values())
+        self.assertTrue(180_000 < yearly < 280_000, yearly)  # ECP: 19.03 to 19.97 million from late 2022 to late 2026
+        self.assertGreater(gain["29"] / hh["29"], gain["49"] / hh["49"])  # Malaga gains, Zamora does not
+        self.assertEqual(base["intl"], round(sum(base["arrivals"])))
+
+    def test_plays_with_the_parameters_the_backtest_checks(self):
+        theta = json.loads((b.ROOT / "data" / "fit" / "es" / b.A("behaviour") / "mode.json").read_text(encoding="utf-8"))["theta"]
+        for k in b.FITTED_PARAMS:
+            self.assertAlmostEqual(self.pack["params"][k], theta[k], places=4)
+        self.assertNotIn("overvalued", self.pack["params"])  # a fact about 2008, not behaviour
 
     def test_building_rate_from_completions(self):
         """starts0 is recent completions (free + protected) per quarter over the stock; the national flow is

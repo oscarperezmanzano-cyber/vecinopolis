@@ -17,11 +17,16 @@ export const cix = (q: number, a: number): number => q * N_A + a;
 export const cq = (c: number): number => Math.floor(c / N_A);
 export const ca = (c: number): number => c % N_A;
 
+export interface Damping { last: number; share: number }
+
 export interface ZoneState {
   id: string;
   /** Households by cohort and tenure: H[c][T.own..T.nohh]. */
   H: number[][];
   homeless: number;
+  /** Households the path says there are while the shocks carry `natural`, else null: those without a home yet keep
+   * searching. */
+  due: number | null;
   D: Stock;
   /** Private completions due in 1..L quarters (index 0 completes next). */
   pipe: number[];
@@ -30,6 +35,9 @@ export interface ZoneState {
   RT: number; // seasonal/room rent, EUR/month per slot
   P: number; // sale price, EUR/dwelling
   Eg: number; // expected quarterly price growth
+  /** Damping of each rent: the last change (logs) and the share of the next one that goes through. A rent that turned
+   *  back this quarter was moving too fast for its market; without this it swings by maxStep every quarter. */
+  damp: { R: Damping; RT: Damping };
   Y: number[]; // monthly household income per cohort
   S: number[]; // liquid savings per cohort (EUR)
   calib: ZoneCalib;
@@ -44,6 +52,8 @@ export interface ZoneCalib {
   Pref: number;
   Yref: number; // income of the first cohort at t0 (the income of every cohort grows alike)
   iref: number; // mortgage rate at t0
+  burdenRef: number; // rent over income of the young at t0 (youngBurden)
+  homelessRef: number;
   homesRef: number; // dwellings per household, formed or not, in the first quarter
 }
 
@@ -100,6 +110,11 @@ export interface Params {
    *  (1996, eq. 10.4 with the values of their example, a market of homes for owners) give 2.3. A prior, not an estimate:
    *  annual data for Spain do not identify it. */
   anchorStock: number;
+  /** With the count of households in the path: fall of the households there would be per log point of the rent burden of
+   * the young over its t0 level. 0 = the count stands whatever the rent, as in the 2008-2025 path, which is what happened. */
+  formRent: number;
+  /** Same case: rise of the households losing their home to the street per log point of that burden. 0 = off. */
+  homelessRent: number;
   /** Defaults for zones that do not carry their own supply (ZoneInit.starts0, ZoneInit.eps). */
   starts0: number; eps: number; L: number; Ls: number; ruin: number; socUnitCost: number;
 }

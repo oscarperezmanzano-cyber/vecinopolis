@@ -185,15 +185,15 @@ function renderFixed(): void {
     return `<tr><td>${esc(name)}</td><td>${esc(v)}</td><td>${esc(limit)}</td><td class="${c.ok ? 'ok' : 'ko'}">${c.ok ? '✓ cumple' : '✗ no cumple'}</td></tr>`;
   }).join('');
 
-  const built = es.completions!.last!, sold = es.sales!.last!, rent = es.rent!.last!;
-  const ppl = apart('people', '2014');
+  const off = (bias: number) => (bias > 0 ? `se pasa un ${percent(bias, 0)}` : `se queda un ${percent(-bias, 0)} corto`);
   $('#misses').innerHTML = [
-    `<b>Cuánto se separan las provincias.</b> En precio, se queda corto. En compraventas ni siquiera acierta el orden (correlación ${corr(apart('sales', '2013').r)}).`,
-    `<b>Hogares que encuentran casa.</b> El modelo recibe los hogares que hubo, pero deja a muchos esperando aunque haya pisos vacíos. Por eso los hogares con casa crecen menos que en la realidad, y en 2014–2021 siguen a la población solo a medias (correlación ${corr(ppl.r)}).`,
-    `<b>El precio reciente.</b> De 2020 a 2025 se pasa un ${percent(es.price!.last!.bias, 0)}.`,
-    `<b>La obra reciente.</b> De 2020 a 2025 el modelo termina un ${percent(-built.bias, 0)} menos de viviendas de las que se acabaron.`,
-    `<b>El alquiler reciente.</b> De 2020 a 2024 se queda un ${percent(-rent.bias, 0)} por debajo.`,
-    `<b>Las compraventas desde 2020</b>, un ${percent(sold.bias, 0)} por encima del dato. El modelo no tiene el confinamiento ni las ventas entre propietarios.`,
+    `<b>Cuánto se separan las provincias.</b> En precio, ${percent(apart('price', '2013').sd_model, 0).replace(' %', '')} puntos frente a los ${percent(apart('price', '2013').sd_data, 0).replace(' %', '')} reales desde 2013. En alquiler, ${percent(apart('rent', '2011').sd_model, 0).replace(' %', '')} frente a ${percent(apart('rent', '2011').sd_data, 0).replace(' %', '')}. En compraventas apenas acierta el orden (correlación ${corr(apart('sales', '2013').r)}).`,
+    `<b>Cuántos hogares hay.</b> No lo calcula: se lo damos. Que coincida con la realidad no es un acierto.`,
+    `<b>El precio reciente.</b> De 2020 a 2025 ${off(es.price!.last!.bias)}.`,
+    `<b>La obra reciente.</b> De 2020 a 2025, las viviendas terminadas: ${off(es.completions!.last!.bias)}.`,
+    `<b>El alquiler de 2014 a 2019</b> ${off(es.rent!.recovery!.bias)}.`,
+    `<b>Las compraventas de 2014 a 2019</b>: ${off(es.sales!.recovery!.bias)}. El modelo no tiene las ventas entre propietarios.`,
+    `<b>La caída del precio de 2008 a 2013</b> es del ${percent(-Number(t.price_fall_2008_2013!.model))}. Se pedía entre el 25 % y el 45 %.`,
     `<b>El mínimo del precio</b> llega en ${String(t.price_trough!.model).replace('Q', 'T')}, y en la realidad fue en 2014T3.`,
     `<b>La burbuja.</b> El modelo arranca con los precios de 2008 ya por encima de lo sostenible: describe la caída, no por qué se infló.`,
   ].map((s) => `<li>${s}</li>`).join('');

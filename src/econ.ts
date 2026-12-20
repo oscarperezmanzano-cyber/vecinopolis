@@ -31,8 +31,16 @@ export function landlordWeights(y: Record<LandlordUse, number>, z: ZoneState, p:
   ];
 }
 
+/** Rent of a new long contract, net of the subsidy, over income: mean of the cohorts aged 18-34. */
+export function youngBurden(z: ZoneState, zi: number, pol: Policy): number {
+  const r = postedRent(z, pol.rentCap[zi] ?? null);
+  const young = Array.from({ length: z.Y.length }, (_, c) => c).filter((c) => ca(c) === 0);
+  return young.reduce((a, c) => a + Math.max(r - bonoFor(c, pol), 0.05 * r) / z.Y[c]!, 0) / young.length;
+}
+
 export interface Options {
   u: number[]; // utility per tenure (T index), -Infinity if not available
+  firm: number[]; // the same for a household that will have a home: renting above costMax hurts but is not ruled out
   cost: number[]; // monthly cost per tenure
   ownShare: number; // share of the cohort able to buy
 }
@@ -69,27 +77,38 @@ export function tenureOptions(z: ZoneState, zi: number, c: number, p: Params, po
   const userCost = Math.max(cost[T.own]! - (p.expGain * z.Eg * z.P) / 3, 0.1 * cost[T.own]!);
   u[T.own] = ownShare > 0 ? util(T.own, userCost / Y) : -Infinity;
 
+  const firm = [u[T.own]!, 0, 0, -Infinity, 0];
   const posted = postedRent(z, pol.rentCap[zi] ?? null);
   cost[T.rent] = Math.max(posted - bonoFor(c, pol), 0.05 * posted);
   cost[T.temp] = z.RT;
   for (const k of [T.rent, T.temp]) {
     const s = cost[k]! / Y;
-    u[k] = s > p.costMax ? -Infinity : util(k, s);
+    firm[k] = util(k, s);
+    u[k] = s > p.costMax ? -Infinity : firm[k]!;
   }
-  if (pol.legalT <= 0) u[T.temp] = -Infinity;
+  if (pol.legalT <= 0) u[T.temp] = firm[T.temp] = -Infinity;
 
   cost[T.soc] = p.socRentShare * Y;
   u[T.soc] = -Infinity; // social housing is allocated from a waiting list, not chosen in a market (step.ts)
 
   cost[T.nohh] = p.nohhCostShare * Y;
-  u[T.nohh] = util(T.nohh, p.nohhCostShare);
-  return { u, cost, ownShare };
+  u[T.nohh] = firm[T.nohh] = util(T.nohh, p.nohhCostShare);
+  return { u, firm, cost, ownShare };
 }
 
-/** Tenure shares of a searching cohort: those who can buy choose among all options, the rest without buying. */
-export function tenureShares(o: Options): number[] {
-  const withOwn = softmax(o.u);
-  const noOwn = softmax(o.u.map((x, k) => (k === T.own ? -Infinity : x)));
+/** Takes staying put out of the options, unless it is the only one left. */
+export function settle(u: number[]): number[] {
+  if (u.some((x, k) => k !== T.nohh && x > -Infinity)) u[T.nohh] = -Infinity;
+  return u;
+}
+
+/** Tenure shares of a searching cohort: those who can buy choose among all options, the rest without buying. `firm`
+ * searchers do not choose to stay put (settle) nor give up over the rent. */
+export function tenureShares(o: Options, firm = false): number[] {
+  const among = (u: number[]) => softmax(firm ? settle(u) : u);
+  const all = firm ? o.firm : o.u;
+  const withOwn = among([...all]);
+  const noOwn = among(all.map((x, k) => (k === T.own ? -Infinity : x)));
   return withOwn.map((x, k) => o.ownShare * x + (1 - o.ownShare) * noOwn[k]!);
 }
 

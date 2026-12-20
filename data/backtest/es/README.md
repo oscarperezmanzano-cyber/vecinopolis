@@ -51,10 +51,11 @@ serie para leerla en una hoja de cálculo.
 | `rent_serpavi.csv` | `rent_serpavi`: EUR/mes | 50 | 2011–2024, anual | MIVAU, SERPAVI (IRPF) | Mediana del alquiler de los contratos vigentes que se declaran a Hacienda |
 | `rent_cpi.csv` | `rent_cpi`, base 2021 = 100 | `es` | 2008Q1–2025Q4, trimestral | INE, IPC, alquiler de vivienda (24079) | Alquileres en vigor, no contratos nuevos |
 | `population.csv` | `population`: personas a 1 de enero | 52 | 2008–2021, anual | INE, Cifras oficiales de población (2852) | No se ajusta a ella. Desde B3e entra en `arrivals`, así que comparar con ella los hogares del modelo ya no es una prueba independiente |
+| `households.csv` | `households`: hogares con casa | 52 + `es` | 2008Q1–2025Q4, trimestral | INE: EPA (65269), Censo 2011, población (2852) y, desde 2021, hogares de la ECP (60133) | El total sigue a la EPA, al nivel del censo de 2011. **No es independiente:** de aquí salen `shock_natural` y `arrivals` |
 
 ## Informe: `report/`
 
-Lo escribe `scripts/report_es.py --apply` con el ajuste de referencia. Lectura en `docs/review/2026-12-19-hogares-b3e.md`.
+Lo escribe `scripts/report_es.py --apply` con el ajuste de referencia. Lectura en `docs/review/2026-12-20-hogares-b3f.md`.
 
 | Fichero | Qué tiene |
 |---|---|
@@ -94,8 +95,8 @@ Lo escribe `scripts/report_es.py --apply` con el ajuste de referencia. Lectura e
 7. **El coste de construcción es una aproximación.** No se ha podido descargar el índice del Ministerio (ICCE).
    El peso de la mano de obra (0,4) es un supuesto, y B5 mide cuánto importa.
 8. **Turísticos:** no hay serie por provincia antes de 2020, así que la trayectoria no los mueve.
-9. **Falta la serie de hogares por provincia antes de 2013.** La spec la pedía. La ECH empieza en 2013 y la ECP
-   de hogares en 2021; antes solo está la EPA, que es una encuesta. Queda pendiente para B3.
+9. **No hay una serie oficial de hogares por provincia antes de 2013.** La ECH empieza en 2013 y la ECP de hogares, en 2021.
+   `households.csv` la reconstruye con el censo, la población y el total de la EPA, suponiendo que el tamaño del hogar cambia igual en todas.
 
 ## Hechos que la serie muestra (para leer el backtest)
 
