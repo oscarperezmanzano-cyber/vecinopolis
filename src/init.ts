@@ -41,6 +41,7 @@ function buildZone(zi: ZoneInit, pack: Pack): ZoneState {
     H,
     homeless: zi.homeless,
     due: null,
+    damp: { R: { last: 0, share: 1 }, RT: { last: 0, share: 1 } },
     D: { ...zi.D },
     // The pack's own pipeline if it has one (padded with steady-state starts, cut at L), else steady state.
     pipe: Array.from({ length: p.L }, (_, k) => zi.pipe0?.[k] ?? (zi.starts0 ?? p.starts0) * stock),

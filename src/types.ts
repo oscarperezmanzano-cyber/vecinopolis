@@ -17,6 +17,8 @@ export const cix = (q: number, a: number): number => q * N_A + a;
 export const cq = (c: number): number => Math.floor(c / N_A);
 export const ca = (c: number): number => c % N_A;
 
+export interface Damping { last: number; share: number }
+
 export interface ZoneState {
   id: string;
   /** Households by cohort and tenure: H[c][T.own..T.nohh]. */
@@ -33,6 +35,9 @@ export interface ZoneState {
   RT: number; // seasonal/room rent, EUR/month per slot
   P: number; // sale price, EUR/dwelling
   Eg: number; // expected quarterly price growth
+  /** Damping of each rent: the last change (logs) and the share of the next one that goes through. A rent that turned
+   *  back this quarter was moving too fast for its market; without this it swings by maxStep every quarter. */
+  damp: { R: Damping; RT: Damping };
   Y: number[]; // monthly household income per cohort
   S: number[]; // liquid savings per cohort (EUR)
   calib: ZoneCalib;

@@ -1,7 +1,7 @@
 // One quarter of the simulation. Spec section 6.4. Every phase keeps invariants I1-I5.
 import { attractiveness, bonoFor, landlordWeights, landlordYields, postedRent, settle, tenureOptions, tenureShares, youngBurden } from './econ';
 import { clamp, match, softmax, sum, tightness } from './math';
-import { LANDLORD_USES, N_A, N_C, N_Q, T, cix, cq, type LandlordUse, type Market, type Pack, type Params, type Policy, type Shock, type WorldState, type ZoneState } from './types';
+import { LANDLORD_USES, N_A, N_C, N_Q, T, cix, cq, type Damping, type LandlordUse, type Market, type Pack, type Params, type Policy, type Shock, type WorldState, type ZoneState } from './types';
 
 export interface Ledger {
   formed: number; dissolved: number; intl: number; completions: number; ruin: number;
@@ -32,6 +32,7 @@ const cloneZone = (z: ZoneState): ZoneState => ({
   H: z.H.map((h) => h.slice()),
   homeless: z.homeless,
   due: z.due,
+  damp: { R: { ...z.damp.R }, RT: { ...z.damp.RT } },
   D: { ...z.D },
   pipe: z.pipe.slice(),
   socPipe: z.socPipe.slice(),
@@ -500,14 +501,20 @@ function priceGap(z: ZoneState, p: Params, sh: Shock): number {
   return Math.log(z.P / Pref) + p.overvalued - level;
 }
 
+/** Change of a rent this quarter: half as fast after each turn, back to full speed while it keeps its direction. */
+function damped(raw: number, d: Damping, maxStep: number): number {
+  d.share = raw * d.last < 0 ? Math.max(d.share / 2, 1 / 64) : Math.min(1, 1.1 * d.share);
+  d.last = clamp(d.share * raw, -maxStep, maxStep);
+  return d.last;
+}
+
 /** Prices move with tightness relative to the calibrated baseline; sale prices also carry expectations
  * and an anchor. */
 function prices(z: ZoneState, st: ZoneStats, pack: Pack, sh: Shock): void {
   const p = pack.params;
   const ts = z.calib.thetaStar;
-  const g = (k: number, m: Market) => clamp(k * Math.log(st.theta[m] / ts[m]), -p.maxStep, p.maxStep);
-  z.R *= Math.exp(clamp(p.kappaR * Math.log(st.thetaRentShadow / ts.rent), -p.maxStep, p.maxStep));
-  z.RT *= Math.exp(g(p.kappaT, 'temp'));
+  z.R *= Math.exp(damped(p.kappaR * Math.log(st.thetaRentShadow / ts.rent), z.damp.R, p.maxStep));
+  z.RT *= Math.exp(damped(p.kappaT * Math.log(st.theta.temp / ts.temp), z.damp.RT, p.maxStep));
   // Pull towards the level that the fundamentals support (error correction); t0 starts `overvalued` above it.
   const pull = p.anchor > 0 ? -p.anchor * priceGap(z, p, sh) : 0;
   const raw = clamp(p.kappaP * Math.log(st.theta.own / ts.own) + p.omega * z.Eg + pull, -p.maxStep, p.maxStep);
