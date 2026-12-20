@@ -5,7 +5,7 @@
 import { execSync } from 'node:child_process';
 import { cpSync, mkdirSync, rmSync } from 'node:fs';
 
-export const PUBLIC = ['index.html', 'backtest.html', 'ficha.html', 'style.css', 'favicon.svg', 'og.png', '_headers', 'dist/app.js', 'dist/backtest.js', 'dist/ficha.js'];
+export const PUBLIC = ['index.html', '404.html', 'backtest.html', 'ficha.html', 'style.css', 'favicon.svg', 'og.png', '_headers', 'dist/app.js', 'dist/backtest.js', 'dist/ficha.js'];
 
 if (process.argv[1]?.endsWith('site.ts')) {
   execSync('npx vitest run test/challenge-es.test.ts', { stdio: 'inherit', env: { ...process.env, VECINOPOLIS_SLOW: '1' } });
