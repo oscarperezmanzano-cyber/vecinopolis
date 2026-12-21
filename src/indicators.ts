@@ -22,7 +22,10 @@ export interface ZoneIndicators {
   households: number; // formed households (own, rent, seasonal, social)
 }
 
-export interface Indicators { t: number; zones: ZoneIndicators[]; fiscal: number }
+export interface Indicators {
+  t: number; zones: ZoneIndicators[]; fiscal: number;
+  bonoYear: number; // what the bono costs in a year at the pace of this quarter, all zones (EUR)
+}
 
 
 export function zoneIndicators(z: ZoneState, zi: number, pol: Policy, st: ZoneStats | undefined, incomeSd: number): ZoneIndicators {
@@ -62,5 +65,6 @@ export function zoneIndicators(z: ZoneState, zi: number, pol: Policy, st: ZoneSt
 }
 
 export function indicators(w: WorldState, pack: Pack, pol: Policy, stats?: ZoneStats[]): Indicators {
-  return { t: w.t, zones: w.zones.map((z, zi) => zoneIndicators(z, zi, pol, stats?.[zi], pack.params.incomeSd)), fiscal: w.fiscal };
+  const bonoYear = 12 * sum(w.zones.map((z) => sum(z.H.map((h, c) => bonoFor(c, pol) * h[T.rent]!))));
+  return { t: w.t, bonoYear, zones: w.zones.map((z, zi) => zoneIndicators(z, zi, pol, stats?.[zi], pack.params.incomeSd)), fiscal: w.fiscal };
 }

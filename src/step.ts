@@ -566,7 +566,7 @@ function fiscal(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: Policy
   const posted = postedRent(z, pol.rentCap[zi] ?? null);
   const occRent = sum(z.H.map((h) => h[T.rent]!));
   w.fiscal += p.tauR * posted * 3 * occRent;
-  w.fiscal += (pol.vacancySurcharge * p.ibiRate * z.P * z.D.vacant) / 4;
+  w.fiscal += (pol.vacancySurcharge * p.vacancyReach * p.ibiRate * z.P * z.D.vacant) / 4;
   let bono = 0;
   for (let c = 0; c < N_C; c++) bono += bonoFor(c, pol) * 3 * z.H[c]![T.rent]!;
   w.fiscal -= bono;

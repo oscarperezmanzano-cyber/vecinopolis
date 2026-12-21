@@ -11,7 +11,7 @@ export function leverLines(l: Levers): string[] {
   const out: string[] = [];
   if (l.rentCap !== null) out.push(`Tope al alquiler: ${eur(l.rentCap)}/mes`);
   if (l.strQuota !== null) out.push(`Cupo turístico: ${thousands(l.strQuota)} pisos`);
-  if (l.vacancySurcharge > 0) out.push(`Recargo a vacías: ${Math.round(100 * l.vacancySurcharge)} % del IBI`);
+  if (l.vacancySurcharge > 0) out.push(`Recargo a vacías: ${Math.round(100 * l.vacancySurcharge)} % del IBI, a parte de ellas`);
   if (l.bono > 0) out.push(`Bono joven: ${eur(l.bono)}/mes`);
   if (l.supply !== 1) out.push(`Suelo y licencias: ${times(l.supply)}`);
   if (l.social > 0) out.push(`Vivienda pública: ${thousands(l.social)} por trimestre`);

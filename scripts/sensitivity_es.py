@@ -43,6 +43,7 @@ OTHER: dict[str, tuple[float, float, str]] = {
     "forSaleShare": (0.25, 0.75, "Not fitted: share of the empty homes that are for sale."),
     "reallocShare": (0.1, 0.4, "Not fitted: speed at which owners change use."),
     "ibiRate": (0.0015, 0.003, "Bills of Madrid and Barcelona over the prices of the pack: 0.18 and 0.22 %."),
+    "vacancyReach": (0.05, 0.40, "Not measured: the law leaves out most owners (build_es.py, vacancy_surcharge_reach)."),
     "rate": (0.02, 0.045, "Mortgage rate of the whole run."),
     "pace": (0.5, 1.5, "Household growth over the 2022-2025 pace."),
 }

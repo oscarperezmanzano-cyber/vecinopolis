@@ -23,12 +23,12 @@ function checkNeutrality(id: string): void {
     const goals = (r: Route) => ch.evaluate(runs(r, z), base);
     const wins = (r: Route) => goals(r).every((g) => g.ok);
     const gain = (r: Route) => gainOf(c, runs(r, z)[Q]!.zones[z]!, base[Q]!.zones[z]!);
-    expect(table[id]![c], `${at}: packs/es-challenges.json is stale, run npm run challenges -- --apply`).toEqual(targetFor(gain('supply'), gain('touristAndVacancy')));
+    expect(table[id]![c], `${at}: packs/es-challenges.json is stale, run npm run challenges -- --apply`).toEqual(targetFor(gain('supply'), gain('publicAction')));
     expect(ch.offered, at).toBe(table[id]![c].cut > 0);
     if (!ch.offered) continue;
     expect(wins('nothing'), `${at}: doing nothing`).toBe(false);
     expect(wins('supply'), `${at}: supply`).toBe(true);
-    expect(wins('touristAndVacancy'), `${at}: tourist quota + vacancy`).toBe(true);
+    expect(wins('publicAction'), `${at}: quota + surcharge + public housing`).toBe(true);
     expect(wins('capAlone'), `${at}: cap alone`).toBe(false);
     expect(wins('bonoAlone'), `${at}: bono alone`).toBe(false);
     // Why they lose: a bono is national, so it always breaks the budget; a cap loses long rental stock wherever it binds.
@@ -44,7 +44,7 @@ describe('the rule of the targets', () => {
   });
   it('asks for 85 % of the weaker route, rounded down to half a point, where they do not', () => {
     expect(targetFor(0.054, 0.2)).toEqual({ cut: 0.045, weak: 'supply' });
-    expect(targetFor(0.2, 0.03)).toEqual({ cut: 0.025, weak: 'touristAndVacancy' });
+    expect(targetFor(0.2, 0.03)).toEqual({ cut: 0.025, weak: 'publicAction' });
   });
   it('offers nothing where a route barely moves the figure or makes it worse', () => {
     expect(targetFor(0.011, 0.2).cut).toBe(0);
@@ -73,7 +73,7 @@ describe('Spain challenges', () => {
 
   it('is neutral where the target is lower, and the page says why', () => {
     const id = ids('effort', true).find((x) => table[x]!.effort.cut < ES_CHALLENGE.national)!;
-    expect(challengeFor('es', zi(id), base, id)!.text).toContain(`es lo que alcanza aquí ${table[id]!.effort.weak === 'supply' ? 'construir más' : 'el cupo turístico'}`);
+    expect(challengeFor('es', zi(id), base, id)!.text).toContain(`es lo que alcanza aquí ${table[id]!.effort.weak === 'supply' ? 'construir más' : 'sumar cupo turístico'}`);
     const full = ids('effort', true).find((x) => table[x]!.effort.cut === ES_CHALLENGE.national)!;
     expect(challengeFor('es', zi(full), base, full)!.text).not.toContain('por más de un camino');
     checkNeutrality(id);

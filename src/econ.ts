@@ -16,7 +16,7 @@ export function landlordYields(z: ZoneState, zi: number, p: Params, pol: Policy,
     rent: ((r * 12 * (1 - p.vR) * (1 - lostShare) - p.cR) * (1 - p.tauR)) / z.P,
     temp: ((z.RT * p.rho * 12 * (1 - p.vT) - p.cT) * (1 - p.tauT)) / z.P,
     str: ((sh.str[zi] ?? 0) - p.cS) / z.P,
-    vacant: -pol.vacancySurcharge * p.ibiRate,
+    vacant: -pol.vacancySurcharge * p.vacancyReach * p.ibiRate, // what the average owner of an empty home expects to pay
   };
 }
 
