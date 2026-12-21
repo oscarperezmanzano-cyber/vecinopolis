@@ -4,6 +4,7 @@ import {
   CHALLENGE, CHALLENGE_IDS, CHALLENGE_NAMES, DEFAULT_LEVERS, challengeFor, clampLevers, eur, grouped, headlines, inYears, publicAccount, leverRanges, longLets, parseScenario, pct, thousands,
   type ChallengeChoice, type LeverRanges, type Levers,
 } from '../src/game';
+import { whoPays } from '../src/burden';
 import { OVERBURDEN, bonoLimit, caseYear, parseAmount, type CaseYear, type Household } from '../src/case';
 import type { Indicators, ZoneIndicators } from '../src/indicators';
 import type { Pack } from '../src/types';
@@ -69,14 +70,14 @@ function received(r: SimReply): void {
 }
 
 // ---- levers ------------------------------------------------------------------------------------------------------
-interface LeverDef { key: keyof Levers; label: (place: string) => string; help: string; fmt: (v: number) => string; optional?: boolean; offLabel?: string }
+interface LeverDef { key: keyof Levers; label: (place: string) => string; help: string | ((p: Pack) => string); fmt: (v: number) => string; optional?: boolean; offLabel?: string }
 const LEVERS: LeverDef[] = [
   { key: 'rentCap', label: (p) => `Tope al alquiler (${p})`, help: 'Precio máximo de los contratos nuevos de alquiler largo. La temporada y lo turístico quedan fuera, como en la ley real.', fmt: (v) => eur(v) + '/mes', optional: true, offLabel: 'Sin tope' },
   { key: 'strQuota', label: (p) => `Cupo de pisos turísticos (${p})`, help: 'Número máximo de viviendas de uso turístico con licencia.', fmt: (v) => thousands(v) + ' pisos', optional: true, offLabel: 'Sin cupo' },
-  { key: 'vacancySurcharge', label: () => 'Recargo del IBI a vacías', help: 'Recargo sobre el IBI de las viviendas vacías (hasta el 150 % que permite la ley). En todas las zonas.', fmt: (v) => `${Math.round(v * 100)} %` },
-  { key: 'bono', label: () => 'Bono alquiler joven', help: 'Ayuda mensual a inquilinos de 18-34 años con rentas bajas y medias. La paga el Estado, en todas las zonas.', fmt: (v) => eur(v) + '/mes' },
+  { key: 'vacancySurcharge', label: () => 'Recargo del IBI a vacías', help: (p) => `La ley lo deja a cada ayuntamiento. El 150 % solo cabe para dueños de cuatro o más viviendas, con años vacías y sin motivo. Aquí se aplica en todas las zonas y ${p.params.vacancyReach < 1 ? `llega al ${Math.round(100 * p.params.vacancyReach)} % de las vacías (es un supuesto)` : 'llega a todas las vacías'}.`, fmt: (v) => `${Math.round(v * 100)} %` },
+  { key: 'bono', label: () => 'Bono alquiler joven', help: 'Ayuda mensual a inquilinos de 18-34 años con rentas bajas y medias. En todas las zonas.', fmt: (v) => eur(v) + '/mes' },
   { key: 'supply', label: () => 'Suelo y licencias', help: 'Más suelo urbanizable, más densidad y licencias más rápidas, en todas las zonas. 1 = como hoy.', fmt: (v) => `×${v.toFixed(1).replace('.', ',')}` },
-  { key: 'social', label: (p) => `Vivienda pública (${p})`, help: 'Viviendas públicas que se empiezan cada trimestre. Tardan 3 años en entregarse; cada una cuesta 160.000 €.', fmt: (v) => `${thousands(v)} / trimestre` },
+  { key: 'social', label: (p) => `Vivienda pública (${p})`, help: 'Viviendas públicas que se empiezan cada trimestre. Tardan 3 años en entregarse.', fmt: (v) => `${thousands(v)} / trimestre` },
 ];
 
 function buildLevers(): void {
@@ -98,7 +99,8 @@ function buildLevers(): void {
       </div>
       <input type="range" id="lv-${d.key}" min="${r.min}" max="${r.max}" step="${r.step}" class="${on || !d.optional ? '' : 'off'}">
       <div class="lever-val" id="val-${d.key}"></div>
-      <p class="help">${esc(d.help)}</p>`;
+      <p class="help">${esc(typeof d.help === 'string' ? d.help : d.help(pack!))}</p>
+      <p class="help pays"><b>Quién lo paga:</b> <span id="pays-${d.key}"></span></p>`;
     host.appendChild(row);
     const slider = row.querySelector('input[type=range]') as HTMLInputElement;
     slider.value = String(on ? val : r.on); // set as a property: never interpolate a value into markup
@@ -216,6 +218,10 @@ function render(): void {
 
   renderStage(s);
   renderCase();
+  if (pack) {
+    const pays = whoPays(levers, pack, governed, zones[governed]!.name, run, base);
+    for (const d of LEVERS) $('#pays-' + d.key).textContent = pays[d.key];
+  }
 
   $('#year').textContent = `Año ${inYears(quarter)}`;
   $('#time').setAttribute('aria-valuetext', `Año ${inYears(quarter)}`);
@@ -234,7 +240,7 @@ function render(): void {
     const bseries = base.map((x) => (isFiscal ? 0 : c.get(x.zones[viewed]!, x)));
     const same = Math.abs(delta) < 1e-9 * Math.max(1, Math.abs(bv));
     const account = publicAccount(v);
-    const deltaText = same || (isFiscal && account === 'igual') ? 'igual que sin cambios' : isFiscal ? `el Estado ${account} hasta el año ${inYears(quarter)}, en ${entry.whole}` : `${deltaLabel(c.id, delta, c.fmt)}${bv !== 0 ? ` (${signed(Math.round((100 * delta) / Math.abs(bv)))} %)` : ''} vs. sin cambios`;
+    const deltaText = same || (isFiscal && account === 'igual') ? 'igual que sin cambios' : isFiscal ? `el sector público ${account} hasta el año ${inYears(quarter)}, en ${entry.whole}` : `${deltaLabel(c.id, delta, c.fmt)}${bv !== 0 ? ` (${signed(Math.round((100 * delta) / Math.abs(bv)))} %)` : ''} vs. sin cambios`;
     return `<article class="card" id="card-${c.id}" title="${esc(c.note)}">
       <h3>${esc(c.label)}</h3>
       <div class="big">${esc(c.fmt(v))}</div>

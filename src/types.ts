@@ -84,7 +84,10 @@ export interface Params {
   LTV: number; mortgageYears: number; dstiMax: number; costMax: number;
   incomeSd: number; savingsSd: number; // within-cohort log-sd of income and savings
   rhoYS: number; // within-cohort correlation of log income and log savings, in [0, 0.95]
-  itp: number; ibiRate: number; maintRate: number; socRentShare: number;
+  itp: number; ibiRate: number;
+  /** Share of the empty homes the surcharge reaches at the rate of the lever: the law and the town halls leave most out. */
+  vacancyReach: number;
+  maintRate: number; socRentShare: number;
   socApply: number; socHomelessPriority: number; // waiting-list share per quarter; share of free units for the homeless
   alpha: number; mu: Record<Market, number>; forSaleShare: number; homelessShare: number;
   homelessExit: number;

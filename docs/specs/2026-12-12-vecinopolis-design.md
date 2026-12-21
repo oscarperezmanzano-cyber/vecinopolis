@@ -320,6 +320,9 @@ Para decidir si merece la pena un dominio:
   donde muerde (en Ceuta el alquiler baja en la línea base, el tope al 85 % casi no muerde y pierde por esfuerzo);
   el bono de 300 € solo cuesta unos 25.600 M€. El margen más justo es Zaragoza (5,9 % frente al 5 % pedido).
   Tests en `test/challenge-es.test.ts` (Madrid y Zaragoza siempre; las 52 con `VECINOPOLIS_SLOW=1`).
+- **Cambio del 2026-12-21 (modelo 1.1):** el recargo solo llega al 15 % de las vacías, así que cupo y recargo ya no ganan
+  solos. El segundo camino suma la vivienda pública que cabe en los 2.000 M€. Cada palanca dice quién la paga. Los objetivos
+  de cada provincia están en `packs/es-challenges.json`; el porqué, en `docs/review/2026-12-21-recargo-vacias.md`.
 
 ## 11. Neutralidad (verificada por tests)
 

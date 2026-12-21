@@ -1,5 +1,7 @@
 # F3 B5: qué supuestos mandan y qué no miden los datos (2026-12-20)
 
+> **Actualizado el 2026-12-21:** el recargo a las vacías llega ahora al 15 % de ellas, y con eso cambian los retos y el segundo camino. Lo vigente está en [la nota del recargo](2026-12-21-recargo-vacias.md).
+
 Con esto se cierra F3. Dos preguntas: de qué depende lo que enseña el juego, y cuáles de sus parámetros quedan de verdad fijados por los
 datos de 2008–2025. Para reproducirlo:
 

@@ -10,6 +10,7 @@ export const ASSUMPTIONS: Record<string, { name: string; why: string; show?: (v:
   supply_elasticity: { name: 'Cuánto más se construye si sube el precio', why: 'Un solo valor para todas las provincias, también del ajuste. No hay una estimación por provincias, y seguro que no son iguales.', show: () => 'ajuste 2008–2025' },
   mortgage_rate: { name: 'Tipo de interés de las hipotecas', why: 'El mismo los ocho años.', show: (v) => `${100 * v} %`.replace('.', ',') },
   property_tax_rate: { name: 'Recibo del IBI, frente al precio de la vivienda', why: 'El recargo a las vacías lo multiplica. El recibo medio de 2024 fue de 646 € en la ciudad de Madrid y de 640 € en Barcelona (Catastro, citado por la OCU): un 0,18 % y un 0,22 % de los precios del modelo. El tipo que fija la ley, del 0,4 al 1,1 %, se aplica al valor catastral, que es bastante menor.', show: (v) => `${100 * v} %`.replace('.', ',') },
+  vacancy_surcharge_reach: { name: 'Viviendas vacías que pagan el recargo', why: 'No hay un dato directo: es una cuenta nuestra. El 150 % solo cabe para dueños de cuatro o más viviendas y más de tres años vacías sin motivo; a los demás se les puede cobrar un 50 % como mucho, y solo en zonas tensionadas (Ley de Haciendas Locales, art. 72.4 bis). Suponemos que el 30 % de las vacías es de dueños con muchas casas y que el 42 % lleva más de dos años vacía sin motivo (Fotocasa, 2022). Con las zonas tensionadas de hoy, equivale a cobrar el máximo al 15 %. Y supone que todos los ayuntamientos lo aplican, que no es lo que pasa.', show: (v) => `${100 * v} %` },
   upkeep_rate: { name: 'Mantenimiento, comunidad y seguro', why: 'Al año, frente al precio de la vivienda. Lo paga quien tiene una en propiedad.', show: (v) => `${100 * v} %`.replace('.', ',') },
   savings_years_profile: { name: 'Ahorro de los hogares', why: 'Años de renta ahorrados según la edad y el nivel de renta, antes de multiplicar por la escala de abajo. Es un perfil verosímil, no un dato.', show: () => 'perfil por edad y renta' },
   savings_scale: { name: 'Escala del ahorro, con la ayuda familiar', why: 'El valor más bajo con el que las compras que se ven en cada provincia son posibles. Queda por encima del ahorro que declara la gente: buena parte de las primeras compras lleva dinero de la familia.' },
@@ -58,6 +59,7 @@ export const PARAMS: Record<string, { name: string; source: string }> = {
   dstiMax: { name: 'Parte de la renta que puede llevarse la hipoteca', source: 'Lo que suelen usar los bancos' },
   LTV: { name: 'Parte del precio que presta el banco', source: 'Lo que suelen usar los bancos' },
   ibiRate: { name: 'Recibo del IBI, que multiplica el recargo a las vacías', source: 'Catastro, recibos medios de 2024' },
+  vacancyReach: { name: 'Viviendas vacías que pagan el recargo', source: 'Supuesto, a partir de la ley y de Fotocasa (2022)' },
   rate: { name: 'Tipo de interés de las hipotecas', source: 'Supuesto del escenario' },
   pace: { name: 'Hogares nuevos, frente al ritmo de 2022–2025', source: 'Supuesto del escenario' },
 };
@@ -66,7 +68,7 @@ export const PARAMS: Record<string, { name: string; source: string }> = {
 export const OUTPUTS: Record<string, { name: string; unit: 'log' | 'bn' }> = {
   rent_growth: { name: 'Subida del alquiler en 8 años sin hacer nada', unit: 'log' },
   supply_effort: { name: 'Esfuerzo de los jóvenes con más suelo y licencias', unit: 'log' },
-  regulation_effort: { name: 'Esfuerzo de los jóvenes con cupo turístico y recargo a vacías', unit: 'log' },
+  publicAction_effort: { name: 'Esfuerzo de los jóvenes con cupo turístico, recargo a vacías y vivienda pública', unit: 'log' },
   cap_effort: { name: 'Esfuerzo de los jóvenes con un tope un 15 % por debajo', unit: 'log' },
   cap_rent_stock: { name: 'Pisos privados de alquiler largo con ese tope', unit: 'log' },
   bono_effort: { name: 'Esfuerzo de los jóvenes con un bono de 300 €', unit: 'log' },

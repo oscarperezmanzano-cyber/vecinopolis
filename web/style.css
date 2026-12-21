@@ -55,6 +55,7 @@ body[data-pack=es] .provenance { color: var(--azulejo); border-color: var(--azul
 .lever input[type=range].off { opacity: 0.35; }
 .lever-val { font: 600 14px var(--mono); color: var(--azulejo); }
 .help { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+.pays b { font-weight: 600; color: var(--ink); }
 #reset { margin-top: 14px; width: 100%; padding: 9px; border: 1.5px solid var(--ink); background: transparent; font: 600 13px var(--mono); cursor: pointer; }
 #reset:hover { background: var(--ink); color: var(--cal); }
 .stage-head { display: flex; justify-content: space-between; align-items: baseline; }

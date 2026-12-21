@@ -7,7 +7,7 @@ import type { Pack, Policy } from './types';
 export interface Levers {
   rentCap: number | null; // EUR/month in the Capital, null = off
   strQuota: number | null; // tourist flats allowed in the Capital, null = off
-  vacancySurcharge: number; // 0..1.5 (share of IBI)
+  vacancySurcharge: number; // 0..1.5 (share of IBI), charged to params.vacancyReach of the empty homes
   bono: number; // EUR/month for renters aged 18-34, quintiles 1-3
   supply: number; // 1..3: land, permits and licensing speed
   social: number; // public flats started per quarter in the Capital
@@ -146,7 +146,7 @@ export function evaluateChallenge(run: Indicators[], base: Indicators[]): Goal[]
     { id: 'effort', label: 'Esfuerzo joven < 46 %', ok: z.youngEffort < CHALLENGE.effortMax, value: pct(z.youngEffort) },
     { id: 'rent', label: 'Alquiler largo ≥ hoy', ok: longLets(z) >= longLets(z0), value: `${thousands(longLets(z))} (hoy ${thousands(longLets(z0))})` },
     { id: 'homeless', label: 'Sinhogarismo ≤ hoy', ok: z.homeless <= z0.homeless, value: `${Math.round(z.homeless)} (hoy ${Math.round(z0.homeless)})` },
-    { id: 'fiscal', label: 'El Estado gasta como mucho 1.000 M€ más', ok: dF >= CHALLENGE.fiscalMin, value: publicAccount(dF) },
+    { id: 'fiscal', label: 'El sector público gasta como mucho 1.000 M€ más', ok: dF >= CHALLENGE.fiscalMin, value: publicAccount(dF) },
   ];
 }
 
@@ -156,8 +156,8 @@ export function evaluateChallenge(run: Indicators[], base: Indicators[]): Goal[]
  * baseline moves on its own, so "no worse than today" would be free in some provinces and impossible in others.
  *
  * The targets are not chosen by hand. packs/es-challenges.json (npm run challenges) holds, for each province, what two
- * routes achieve: more land and faster permits (supply x2.5), and a quota on tourist flats (30 % of t0) with the full
- * surcharge on empty homes. The target is the national 5 % where both routes beat it by half a point or more, and 85 % of
+ * routes achieve: more land and faster permits (supply x2.5), and public action: a quota on tourist flats (30 % of t0),
+ * the full surcharge on empty homes and the public housing that fits in the budget (scripts/routes.ts). The target is the national 5 % where both routes beat it by half a point or more, and 85 % of
  * the weaker route, rounded down to half a point, where they do not; under 1 % there is no challenge and the page says why.
  * So the same rule leaves both routes open everywhere, and a rent cap alone or a subsidy alone never wins
  * (test/challenge-es.test.ts, VECINOPOLIS_SLOW=1 for all the provinces).
@@ -165,7 +165,7 @@ export function evaluateChallenge(run: Indicators[], base: Indicators[]): Goal[]
  * Public account: national, because the bono, the surcharge and land policy are national. 2,000 M EUR in eight years is
  * about 250 M EUR a year, the order of magnitude of the real Bono Alquiler Joven.
  */
-export type WeakRoute = 'supply' | 'touristAndVacancy';
+export type WeakRoute = 'supply' | 'publicAction';
 export type ChallengeId = 'effort' | 'rent' | 'homeless';
 export const CHALLENGE_IDS: readonly ChallengeId[] = ['effort', 'rent', 'homeless'];
 export type ChallengeChoice = ChallengeId | 'none';
@@ -177,9 +177,9 @@ export type ChallengeTable = Record<string, Record<ChallengeId, LocalTarget>>;
 export const ES_CHALLENGE = { national: 0.05, margin: 0.005, share: 0.85, least: 0.01, fiscalMin: -2_000e6 } as const;
 
 /** The target the rule gives to a route pair: gains are relative improvements over doing nothing (positive = better). */
-export function targetFor(supply: number, touristAndVacancy: number): LocalTarget {
-  const weak: WeakRoute = supply <= touristAndVacancy ? 'supply' : 'touristAndVacancy';
-  const gain = Math.min(supply, touristAndVacancy);
+export function targetFor(supply: number, publicAction: number): LocalTarget {
+  const weak: WeakRoute = supply <= publicAction ? 'supply' : 'publicAction';
+  const gain = Math.min(supply, publicAction);
   const { national, margin, share, least } = ES_CHALLENGE;
   const cut = gain >= national + margin ? national : Math.floor(200 * share * gain + 1e-9) / 200;
   return { cut: cut >= least ? cut : 0, weak };
@@ -196,7 +196,7 @@ const ES_TABLE = esTable as ChallengeTable;
 
 const WHY: Record<WeakRoute, string> = {
   supply: 'construir más',
-  touristAndVacancy: 'el cupo turístico con el recargo a las vacías',
+  publicAction: 'sumar cupo turístico, recargo a las vacías y vivienda pública',
 };
 
 export interface Challenge {
@@ -210,7 +210,7 @@ export interface Challenge {
 
 /** Integer with a dot every three digits from 1.000 on (es-ES locales leave 4-digit numbers ungrouped). */
 export const grouped = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-/** What the State spends or takes in against doing nothing, in words: a bare sign was read the wrong way round. */
+/** What the public sector (the surcharge is municipal, the rest is not) spends or takes in against doing nothing, in words: a bare sign was read the wrong way round. */
 export const publicAccount = (d: number): string => (Math.abs(d) < 0.5e6 ? 'igual' : `${d > 0 ? 'ingresa' : 'gasta'} ${grouped(Math.abs(d) / 1e6)} M€ más`);
 
 const TITLES: Record<ChallengeId, (place: string) => string> = {
@@ -253,7 +253,7 @@ export function challengeFor(packId: string, zone: number, base: Indicators[], p
   const why = local.cut >= ES_CHALLENGE.national ? '' : ` Aquí se pide un ${pct(local.cut)} y no un ${pct(ES_CHALLENGE.national)}: es lo que alcanza aquí ${WHY[local.weak]}, y el reto tiene que poder ganarse por más de un camino.`;
   return {
     id, title, offered: true,
-    text: `En 8 años, ${ask[id]}, ${rest[id]} respecto a no hacer nada, y sin que la cuenta pública del Estado empeore más de ${budget} M€.${why}`,
+    text: `En 8 años, ${ask[id]}, ${rest[id]} respecto a no hacer nada, y sin que la cuenta pública empeore más de ${budget} M€.${why}`,
     evaluate: (run, b) => {
       const z = run[Q]!.zones[zone]!;
       const dF = run[Q]!.fiscal - b[Q]!.fiscal;
@@ -263,7 +263,7 @@ export function challengeFor(packId: string, zone: number, base: Indicators[], p
         homeless: { id: 'homeless', label: id === 'homeless' ? `Sin techo: −${pct(local.cut)} o más` : 'Sinhogarismo ≤ sin cambios', ok: z.homeless <= limit.homeless, value: `${grouped(z.homeless)} (sin cambios ${grouped(bz.homeless)})` },
       };
       return [goals[id], ...CHALLENGE_IDS.filter((x) => x !== id).map((x) => goals[x]),
-        { id: 'fiscal', label: `El Estado gasta como mucho ${budget} M€ más`, ok: dF >= ES_CHALLENGE.fiscalMin, value: publicAccount(dF) }];
+        { id: 'fiscal', label: `El sector público gasta como mucho ${budget} M€ más`, ok: dF >= ES_CHALLENGE.fiscalMin, value: publicAccount(dF) }];
     },
   };
 }
