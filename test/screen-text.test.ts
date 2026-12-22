@@ -32,3 +32,12 @@ describe('words a newcomer reads', () => {
     expect(withGame('index.html', '#ident')).toBe('index.html'); // an anchor of the sheet is not a game
   });
 });
+
+describe('what the page says about the law', () => {
+  it('does not claim that the real cap leaves out rooms, which RDL 29/2026 brings in', async () => {
+    const { readFileSync } = await import('node:fs');
+    const cap = readFileSync(new URL('../web/app.ts', import.meta.url), 'utf8').split('\n').find((l) => l.includes("key: 'rentCap', label"))!;
+    expect(cap).not.toContain('como en la ley real');
+    expect(cap).toContain('las habitaciones de un piso tampoco pueden sumar más');
+  });
+});
