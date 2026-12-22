@@ -26,7 +26,7 @@ describe('reach of the surcharge on empty homes', () => {
     expect(half.at(-1)!.zones[madrid]!.stockVacant).toBeCloseTo(full.at(-1)!.zones[madrid]!.stockVacant, 6);
     expect(fiscal(half, b)).toBeCloseTo(fiscal(full, b), 0);
     expect(fiscal(half, b)).toBeLessThan(fiscal(play({ vacancySurcharge: 1 }, all), b));
-  });
+  }, 30_000); // four runs of the 52 provinces: over five seconds on a busy machine
 });
 
 describe('who pays each measure', () => {

@@ -1,5 +1,6 @@
 // The page. All numbers come from the engine, which runs in a worker; this file only wires levers, asks for runs
 // and renders what comes back.
+import { LOOPHOLES } from './loopholes';
 import {
   CHALLENGE, CHALLENGE_IDS, CHALLENGE_NAMES, DEFAULT_LEVERS, challengeFor, clampLevers, eur, grouped, headlines, inYears, publicAccount, leverRanges, longLets, parseScenario, pct, thousands,
   type ChallengeChoice, type LeverRanges, type Levers,
@@ -100,7 +101,10 @@ function buildLevers(): void {
       <input type="range" id="lv-${d.key}" min="${r.min}" max="${r.max}" step="${r.step}" class="${on || !d.optional ? '' : 'off'}">
       <div class="lever-val" id="val-${d.key}"></div>
       <p class="help">${esc(typeof d.help === 'string' ? d.help : d.help(pack!))}</p>
-      <p class="help pays"><b>Quién lo paga:</b> <span id="pays-${d.key}"></span></p>`;
+      <p class="help pays"><b>Quién lo paga:</b> <span id="pays-${d.key}"></span></p>
+      <details class="trap"><summary>La trampa<span class="sr-only">: ${esc(d.label(place))}</span></summary>
+        <p class="help">${esc(LOOPHOLES[d.key].dodge)}</p>
+        <p class="help">${esc(LOOPHOLES[d.key].model)}</p></details>`;
     host.appendChild(row);
     const slider = row.querySelector('input[type=range]') as HTMLInputElement;
     slider.value = String(on ? val : r.on); // set as a property: never interpolate a value into markup
