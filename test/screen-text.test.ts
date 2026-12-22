@@ -40,4 +40,9 @@ describe('what the page says about the law', () => {
     expect(cap).not.toContain('como en la ley real');
     expect(cap).toContain('las habitaciones de un piso tampoco pueden sumar más');
   });
+  it('warns that the cap stays in the same euros for the whole game', async () => {
+    const { readFileSync } = await import('node:fs');
+    const cap = readFileSync(new URL('../web/app.ts', import.meta.url), 'utf8').split('\n').find((l) => l.includes("key: 'rentCap', label"))!;
+    expect(cap).toContain('Se queda en esos euros los ocho años, aunque los demás alquileres suban.');
+  });
 });
