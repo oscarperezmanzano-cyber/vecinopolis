@@ -98,3 +98,5 @@ size and checks the structure of every file (JSON shape, CSV header, XLS/XLSX ma
 
 - Code: [GNU AGPL-3.0](LICENSE). If you run a modified version as a public web service, publish your changes.
 - Data packs (`packs/`), backtest series and fits (`data/backtest/`, `data/fit/`), documentation (`docs/`) and simulation outputs: [CC BY 4.0](LICENSE-DATA).
+- The TQH name and logo in the header of the pages are not covered by these licenses: if you publish your own version, replace the
+  header and the footer (between the `tqh-shell` marks) with yours.

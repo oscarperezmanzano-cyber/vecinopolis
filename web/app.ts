@@ -499,6 +499,7 @@ export function startPage(bundleUrl: string): void {
   $('#share').addEventListener('click', () => void shareCard());
   $('#copy').addEventListener('click', () => void copyLink());
   tour = new Tour(tourView);
+  $('.tqh-skip').addEventListener('click', (e) => { e.preventDefault(); $('#contenido').focus(); }); // following it would put #contenido where the game is
   $('#peek').addEventListener('click', () => $('#challenge').scrollIntoView({ block: 'start' }));
   new IntersectionObserver(([e]) => document.body.classList.toggle('see-challenge', e!.isIntersecting)).observe($('#challenge'));
   carryGame(['ficha.html', 'backtest.html']);
