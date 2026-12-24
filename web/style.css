@@ -211,3 +211,64 @@ body.touring { padding-bottom: 45vh; } /* so that the end of the page can be rea
 @media (max-width: 640px) {
   .tour, .tour[data-side] { left: 0; right: 0; bottom: 0; width: auto; border-width: 2px 0 0; padding: 10px 16px 12px; max-height: 48vh; }
 }
+
+/* The header and the footer of tqh.es, the same as on its other pages: a script of that site writes the rules between the marks. */
+:root { --surface: var(--card); }
+#contenido:focus { outline: none; } /* only the skip link takes the focus there */
+/* tqh-shell:css */
+.tqh-skip { position: absolute; left: -9999px; top: 8px; z-index: 2147483646; padding: 10px 14px; border-radius: 8px;
+  background: #1d1b18; color: #fff; font: 600 15px/1.2 Inter, system-ui, sans-serif; text-decoration: none; }
+.tqh-skip:focus { left: 12px; outline: 3px solid #f0a77f; outline-offset: 2px; }
+.tqh-bar { position: relative; display: flex; align-items: center; gap: 4px; min-height: 56px; margin: 0; padding: 6px 16px;
+  box-sizing: border-box; border-bottom: 1px solid var(--line, rgba(127, 127, 127, .3));
+  font: 500 15px/1.3 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+.tqh-bar a, .tqh-bar summary { display: inline-flex; align-items: center; min-height: 36px; box-sizing: border-box; color: inherit; text-decoration: none; cursor: pointer; }
+.tqh-bar a:hover, .tqh-bar summary:hover { text-decoration: underline; text-underline-offset: 4px; }
+.tqh-bar a:focus-visible, .tqh-bar summary:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+.tqh-bar details { margin: 0; }
+.tqh-bar summary { margin: 0; font: inherit; list-style: none; border-radius: 4px; }
+.tqh-bar summary::-webkit-details-marker { display: none; }
+.tqh-nav { flex: none; margin-right: 6px; }
+.tqh-nav summary { justify-content: center; width: 40px; border: 1px solid var(--line, rgba(127, 127, 127, .5)); }
+.tqh-nav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.tqh-nav-panel { position: absolute; left: 8px; top: 100%; z-index: 2147483000; box-sizing: border-box; width: 20rem; max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 72px); max-height: calc(100dvh - 72px); overflow: auto; margin: 4px 0 0; padding: 8px; border: 1px solid rgba(127, 127, 127, .4);
+  border-radius: 8px; background: var(--surface, Canvas); color: var(--ink, CanvasText); box-shadow: 0 10px 28px rgba(0, 0, 0, .22); }
+.tqh-nav-panel ul { margin: 0; padding: 0; list-style: none; }
+.tqh-nav-panel li { margin: 0; }
+.tqh-nav-panel a { display: flex; min-height: 40px; padding: 4px 10px; border-radius: 6px; }
+.tqh-nav-title { margin: 10px 0 2px; padding: 0 10px; font-size: 13px; font-weight: 700; opacity: .8; }
+.tqh-nav-title:first-child { margin-top: 2px; }
+.tqh-menu { position: relative; }
+.tqh-menu summary { gap: 5px; padding: 0 8px; }
+.tqh-menu summary::after { content: ""; width: 6px; height: 6px; margin-top: -3px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.tqh-nav[open] summary, .tqh-menu[open] summary { background: rgba(127, 127, 127, .14); }
+.tqh-menu summary[aria-current="true"] { font-weight: 700; box-shadow: inset 0 -3px 0 var(--tqh-brand, #6d2a4e); }
+.tqh-menu ul { position: absolute; left: 0; top: 100%; z-index: 2147483000; box-sizing: border-box; width: 19rem; max-width: calc(100vw - 24px); margin: 4px 0 0; padding: 4px;
+  list-style: none; border: 1px solid rgba(127, 127, 127, .4); border-radius: 8px; background: var(--surface, Canvas); color: var(--ink, CanvasText); box-shadow: 0 10px 28px rgba(0, 0, 0, .22); }
+.tqh-menu li { margin: 0; }
+.tqh-menu li a { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 6px 10px; border-radius: 6px; }
+.tqh-bar li a[aria-current="page"] { background: color-mix(in srgb, var(--tqh-brand, #6d2a4e) 14%, transparent); font-weight: 600; }
+.tqh-desc { font-weight: 400; font-size: 13px; line-height: 1.35; opacity: .85; }
+.tqh-bar .tqh-all { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(127, 127, 127, .3); }
+.tqh-menu .tqh-all a { flex-direction: row; align-items: center; justify-content: flex-start; min-height: 40px; font-weight: 600; }
+.tqh-brand { gap: 8px; margin-right: 6px; font-weight: 700; letter-spacing: .06em; }
+.tqh-logo { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 0; background: var(--tqh-brand, #6d2a4e); color: #fff; }
+.tqh-logo svg { width: 22px; height: 22px; }
+.tqh-enter { margin-left: auto; white-space: nowrap; }
+.tqh-enter a { padding: 0 12px; border: 1px solid var(--line, rgba(127, 127, 127, .5)); border-radius: 4px; }
+/* Until the widget knows whether there is a session the link keeps its room, unseen. If it never answers, it shows. */
+:root[data-tqh-session="pending"] .tqh-enter { animation: tqh-late 1ms 5s backwards; }
+@keyframes tqh-late { from { visibility: hidden; } }
+.tqh-footer { margin: 56px 0 0; padding: 14px 16px 20px; border-top: 1px solid var(--line, rgba(127, 127, 127, .3));
+  font: 400 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+.tqh-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; max-width: 60rem; margin: 0 auto; }
+.tqh-foot a { display: inline-flex; align-items: center; min-height: 32px; padding: 0; color: inherit; text-decoration: none; }
+.tqh-foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 720px) {
+  .tqh-menu { display: none; }
+  .tqh-nav summary, .tqh-brand, .tqh-enter a { min-height: 44px; }
+  .tqh-nav summary { width: 44px; }
+}
+@media print { .tqh-bar, .tqh-foot { display: none; } }
+/* /tqh-shell */
