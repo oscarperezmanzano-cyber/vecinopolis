@@ -219,6 +219,10 @@ const TITLES: Record<ChallengeId, (place: string) => string> = {
   homeless: (p) => `Menos gente en la calle en ${p}`,
 };
 
+/** How a challenge stands, in the few words that fit in the bar at the foot of a phone. */
+export const challengeStatus = (offered: boolean, goals: Goal[]): string =>
+  !offered ? 'no se ofrece aquí' : goals.every((g) => g.ok) ? 'superado' : `${goals.filter((g) => g.ok).length} de ${goals.length}`;
+
 /** The challenge `id` of a pack, for the zone the player governs; null if the pack does not have it. */
 export function challengeFor(packId: string, zone: number, base: Indicators[], place: string, id: ChallengeId = 'effort', table: ChallengeTable = ES_TABLE): Challenge | null {
   const Q = CHALLENGE.quarters;

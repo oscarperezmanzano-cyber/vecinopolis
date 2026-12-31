@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { lab } from '../packs/lab';
 import { esRuns, type Route } from '../scripts/routes';
-import { CHALLENGE, CHALLENGE_IDS, ES_CHALLENGE, challengeFor, evaluateChallenge, gainOf, targetFor, type ChallengeId, type ChallengeTable } from '../src/game';
+import { CHALLENGE, CHALLENGE_IDS, ES_CHALLENGE, challengeFor, challengeStatus, evaluateChallenge, gainOf, targetFor, type ChallengeId, type ChallengeTable } from '../src/game';
 import { parsePack } from '../src/packio';
 import { simulate } from '../src/simulate';
 
@@ -56,10 +56,11 @@ describe('Spain challenges', () => {
   const ids = (c: ChallengeId, offered: boolean) => es.zones.map((z) => z.id).filter((id) => table[id]![c].cut > 0 === offered);
 
   it('asks for what the province can give, and ties with doing nothing pass', () => {
-    const z = zi('madrid');
     for (const c of CHALLENGE_IDS) {
-      const ch = challengeFor('es', z, base, 'Madrid', c)!;
-      expect(ch.text).toContain('Madrid');
+      const id = ids(c, true).includes('madrid') ? 'madrid' : ids(c, true)[0]!;
+      const { name } = es.zones[zi(id)]!;
+      const ch = challengeFor('es', zi(id), base, name, c)!;
+      expect(ch.text).toContain(name);
       expect(ch.text).toContain('2.000 M€'); // Spanish groups thousands from 1.000, unlike toLocaleString('es-ES')
       const g = ch.evaluate(base, base);
       expect(g.map((x) => x.id).sort()).toEqual(['effort', 'fiscal', 'homeless', 'rent']);
@@ -79,6 +80,13 @@ describe('Spain challenges', () => {
     checkNeutrality(id);
   }, 60_000);
 
+  it('sums up how the challenge stands, also where it is not offered', () => {
+    const goal = (ok: boolean) => ({ id: 'rent' as const, label: '', ok, value: '' });
+    expect(challengeStatus(true, [goal(true), goal(false)])).toBe('1 de 2');
+    expect(challengeStatus(true, [goal(true), goal(true)])).toBe('superado');
+    expect(challengeStatus(false, [])).toBe('no se ofrece aquí');
+  });
+
   it('counts a public flat for rent as a flat for rent', () => {
     const z = base[Q]!.zones[zi('madrid')]!;
     expect(gainOf('rent', { ...z, stockSoc: z.stockSoc + 1000 }, z)).toBeGreaterThan(0);
@@ -95,6 +103,8 @@ describe('Spain challenges', () => {
   }, 900_000);
 
   it('offers no challenge where only one route works, and says why', () => {
+    // Building brings rents down and some landlords leave: in many provinces it hardly adds flats to rent.
+    const least: Record<ChallengeId, number> = { effort: 40, rent: 26, homeless: 40 };
     for (const c of CHALLENGE_IDS) {
       for (const id of ids(c, false)) {
         const ch = challengeFor('es', zi(id), base, id, c)!;
@@ -102,7 +112,7 @@ describe('Spain challenges', () => {
         expect(ch.evaluate(base, base)).toEqual([]);
         expect(ch.text).toContain('no se ofrece');
       }
-      expect(ids(c, true).length, `${c}: provinces with a challenge`).toBeGreaterThan(40);
+      expect(ids(c, true).length, `${c}: provinces with a challenge`).toBeGreaterThan(least[c]);
     }
   });
 

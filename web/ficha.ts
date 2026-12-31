@@ -9,6 +9,7 @@ const row = (cells: string[], tag = 'td') => `<tr>${cells.map((c) => `<${tag}>${
 
 $('#version').textContent = `modelo ${MODEL.version}, ${MODEL.date}`;
 $('#runs').textContent = String(SENSITIVITY.runs).replace(/\B(?=(\d{3})+$)/g, '.');
+$('#building-wins').textContent = String(Math.round(100 * SENSITIVITY.building_wins));
 $('#nfactors').textContent = String(Object.keys(SENSITIVITY.factors).length);
 $('#drivers').innerHTML = row(['Resultado', 'Valor central', 'Nueve de cada diez veces', 'Lo que más pesa'], 'th')
   + drivers().map((d) => row([esc(d.name), `<b>${esc(d.mid)}</b>`, esc(d.range), d.drivers.map(esc).join('<br>')])).join('');

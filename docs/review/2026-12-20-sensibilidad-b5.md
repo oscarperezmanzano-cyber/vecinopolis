@@ -14,6 +14,7 @@ datos de 2008–2025. Para reproducirlo:
 
 - **El sentido de las medidas aguanta.** En nueve de cada diez pruebas, todas bajan el esfuerzo de los jóvenes y el tope quita pisos de alquiler largo.
 - **El modelo no puede decir cuál de los dos caminos es mejor.** Más suelo baja el esfuerzo entre un 4 y un 9 %; el cupo con el recargo, también entre un 4 y un 9 %.
+  Cambió con la versión 1.2: [sección 6](2026-12-31-formrent-espana.md).
 - **Lo que más pesa es cuántos hogares lleguen.** Explica el 55 % de lo que varía la subida del alquiler, y es un supuesto, no un resultado.
 - **Seis de los quince parámetros del ajuste no están bien medidos.** Tres son del juego: las velocidades del precio y del alquiler, y el peso de lo reciente en lo que
   la gente espera. Los otros tres son del crédito de 2008–2020.
@@ -45,7 +46,7 @@ Mediana y rango del 5 al 95 % de las combinaciones.
 «Caseros» es cuánto persiguen la rentabilidad (`thetaL`).
 
 - **Los efectos casi se suman.** Los índices de primer orden suman entre 0,95 y 1,05: hay poca interacción entre supuestos.
-- **`formRent` pesa más de lo que parece.** Es el que más mueve el efecto de construir, y viene de ciudades de Estados Unidos. Una estimación española sería la mejora más útil: está en [la nota del 2026-12-31](2026-12-31-formrent-espana.md) y apunta a la mitad.
+- **`formRent` pesa más de lo que parece.** Es el que más mueve el efecto de construir, y viene de ciudades de Estados Unidos. Una estimación española sería la mejora más útil: está en [la nota del 2026-12-31](2026-12-31-formrent-espana.md) y apunta a la mitad. Aplicada desde la versión 1.2, con la sensibilidad repetida.
 - **El recibo del IBI decide el otro camino.** Por eso importaba corregirlo (B3f, §8). Falta el total nacional del Catastro para afinarlo.
 - **`anchorStock` mueve el efecto de construir** (0,20) y los datos no lo miden: se impone en 2,3 desde B3d.
 - **El tope sale muy dañino para la oferta** (−67 %), y el modelo no tiene nada que lo frene: ni caseros que aguanten por costumbre ni inspección. Léase como un máximo.
