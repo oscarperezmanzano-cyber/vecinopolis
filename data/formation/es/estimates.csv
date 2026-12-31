@@ -1,0 +1,41 @@
+spec,outcome,rent,method,b,se,lo90,hi90,first_f,n,zones,ar90
+fixed effects,ln_native,ln_ipva,OLS,-0.313721,0.10606,-0.491682,-0.135761,,672,48,
+MAIN,ln_native,ln_ipva,IV enclave+tourism,-0.70262,0.21017,-1.055271,-0.34997,14.769163,672,48,-1.41..-0.35
+one instrument,ln_native,ln_ipva,IV enclave,-0.767505,0.305451,-1.280029,-0.25498,17.349664,672,48,-1.56..-0.38
+one instrument,ln_native,ln_ipva,IV tourism,-0.620995,0.280035,-1.090874,-0.151117,15.309311,672,48,-1.28..-0.22
+unweighted,ln_native,ln_ipva,IV enclave+tourism,-0.723045,0.199336,-1.057516,-0.388573,23.229141,672,48,-1.28..-0.42
+median rent (SERPAVI),ln_native,ln_serpavi,IV enclave+tourism,-0.413788,0.121186,-0.616962,-0.210614,16.039775,676,50,-0.83..-0.22
+rent of the year before,ln_native,lag1,IV enclave+tourism,-0.679709,0.189731,-0.998063,-0.361355,18.779015,624,48,-1.23..-0.34
+with jobs of ages 25-44,ln_native,ln_ipva,IV enclave+tourism,-0.614967,0.179939,-0.916891,-0.313043,14.49693,672,48,-1.22..-0.35
+"with income, 2015-2024",ln_native,ln_ipva,IV enclave+tourism,-0.911697,0.289059,-1.396718,-0.426677,8.423911,480,48,-2.01..-0.43
+without 2020,ln_native,ln_ipva,IV enclave+tourism,-0.706885,0.212434,-1.063335,-0.350436,14.798476,624,48,-1.42..-0.35
+without Madrid and Barcelona,ln_native,ln_ipva,IV enclave+tourism,-0.628873,0.211155,-0.983492,-0.274253,14.91905,644,46,-1.28..-0.30
+a trend for each province,ln_native,ln_ipva,OLS,0.139287,0.139939,-0.095521,0.374094,,672,48,
+a trend for each province,ln_native,ln_ipva,IV enclave+tourism,-0.709095,0.742382,-1.954758,0.536567,2.026955,672,48,-3.00..0.25
+"everyone, fixed effects",ln_all,ln_ipva,OLS,-0.355259,0.10571,-0.532633,-0.177885,,672,48,
+everyone,ln_all,ln_ipva,IV enclave+tourism,-0.803978,0.238421,-1.204031,-0.403926,14.769163,672,48,-1.61..-0.43
+"PLACEBO rent two years later, given this year's",ln_native,lead2,OLS,-0.175212,0.090887,-0.327714,-0.02271,,576,48,
+"by reference person, all years (breaks in 2020-21)",ln_native_ref,ln_ipva,IV enclave+tourism,-0.672637,0.223822,-1.048194,-0.297079,14.769163,672,48,-1.41..-0.33
+"by reference person, 2011-2019",ln_native_ref,ln_ipva,IV enclave+tourism,0.056458,0.192859,-0.267145,0.380061,18.825683,432,48,-0.41..0.11
+"fixed effects, 2011-2019",ln_native,ln_ipva,OLS,-0.177039,0.148012,-0.425391,0.071314,,432,48,
+2011-2019,ln_native,ln_ipva,IV enclave+tourism,-0.011135,0.181725,-0.316056,0.293787,18.825683,432,48,-0.34..0.03
+households of ages 16-24,lnh_16_24,ln_ipva,OLS,-0.414585,0.154031,-0.673039,-0.156132,,672,48,
+households of ages 16-24,lnh_16_24,ln_ipva,IV enclave+tourism,-0.807061,0.213031,-1.164511,-0.449612,14.769163,672,48,-1.39..-0.39
+households of ages 25-34,lnh_25_34,ln_ipva,OLS,-0.474292,0.167739,-0.755746,-0.192838,,672,48,
+households of ages 25-34,lnh_25_34,ln_ipva,IV enclave+tourism,-1.026639,0.286449,-1.50728,-0.545997,14.769163,672,48,-1.80..-0.59
+households of ages 35-44,lnh_35_44,ln_ipva,OLS,-0.207046,0.131154,-0.427113,0.013021,,672,48,
+households of ages 35-44,lnh_35_44,ln_ipva,IV enclave+tourism,-0.354946,0.267409,-0.803638,0.093747,14.769163,672,48,-1.12..0.12
+households of ages 45-64,lnh_45_64,ln_ipva,OLS,-0.40046,0.086429,-0.545481,-0.255439,,672,48,
+households of ages 45-64,lnh_45_64,ln_ipva,IV enclave+tourism,-0.818194,0.243434,-1.226659,-0.409729,14.769163,672,48,-1.59..-0.41
+PLACEBO households of ages 65+,lnh_65p,ln_ipva,OLS,-0.209516,0.151527,-0.463768,0.044736,,672,48,
+PLACEBO households of ages 65+,lnh_65p,ln_ipva,IV enclave+tourism,-0.676106,0.257744,-1.108583,-0.24363,14.769163,672,48,-1.42..-0.27
+"living with a parent, 16_24 (points)",home_16_24,ln_ipva,OLS,0.064576,0.03769,0.001334,0.127818,,672,48,
+"living with a parent, 16_24 (points)",home_16_24,ln_ipva,IV enclave+tourism,0.131422,0.088381,-0.016875,0.279719,14.769163,672,48,-0.03..0.40
+"living with a parent, 25_34 (points)",home_25_34,ln_ipva,OLS,0.320718,0.150045,0.068953,0.572482,,672,48,
+"living with a parent, 25_34 (points)",home_25_34,ln_ipva,IV enclave+tourism,0.474495,0.264333,0.030964,0.918026,14.769163,672,48,-0.09..1.07
+"living with a parent, 35_44 (points)",home_35_44,ln_ipva,OLS,0.129885,0.115221,-0.063448,0.323217,,672,48,
+"living with a parent, 35_44 (points)",home_35_44,ln_ipva,IV enclave+tourism,0.398375,0.198793,0.064815,0.731936,14.769163,672,48,0.11..1.03
+long difference 2011-2013 to 2022-2024,ln_native,ln_ipva,OLS,-0.464073,0.104334,-0.639137,-0.289009,,48,48,
+long difference 2011-2013 to 2022-2024,ln_native,ln_ipva,IV enclave+tourism,-0.701191,0.204723,-1.044701,-0.357681,11.544442,48,48,-1.36..-0.44
+long difference 2014-2016 to 2022-2024,ln_native,ln_ipva,OLS,-0.409058,0.121266,-0.612534,-0.205582,,48,48,
+long difference 2014-2016 to 2022-2024,ln_native,ln_ipva,IV enclave+tourism,-0.834118,0.212308,-1.190354,-0.477881,13.012025,48,48,-1.39..-0.51
