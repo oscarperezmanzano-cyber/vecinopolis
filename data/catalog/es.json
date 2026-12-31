@@ -332,6 +332,14 @@
       "table": 9997,
       "nult": 25,
       "use": "History (F3 B2): tenure by region since 2008: tenure split and rental split of the 2008 pack."
+    },
+    {
+      "key": "hist_income_province",
+      "publisher": "INE",
+      "operation": "Atlas de distribución de renta de los hogares (ADRH)",
+      "table": 53689,
+      "nult": 20,
+      "use": "Household formation: net mean income per person by province, yearly since 2015: control in scripts/form_rent_es.py. Same table as adrh_income."
     }
   ],
   "pending": [

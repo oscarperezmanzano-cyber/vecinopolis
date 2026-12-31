@@ -45,7 +45,7 @@ Mediana y rango del 5 al 95 % de las combinaciones.
 «Caseros» es cuánto persiguen la rentabilidad (`thetaL`).
 
 - **Los efectos casi se suman.** Los índices de primer orden suman entre 0,95 y 1,05: hay poca interacción entre supuestos.
-- **`formRent` pesa más de lo que parece.** Es el que más mueve el efecto de construir, y viene de ciudades de Estados Unidos. Una estimación española sería la mejora más útil.
+- **`formRent` pesa más de lo que parece.** Es el que más mueve el efecto de construir, y viene de ciudades de Estados Unidos. Una estimación española sería la mejora más útil: está en [la nota del 2026-12-31](2026-12-31-formrent-espana.md) y apunta a la mitad.
 - **El recibo del IBI decide el otro camino.** Por eso importaba corregirlo (B3f, §8). Falta el total nacional del Catastro para afinarlo.
 - **`anchorStock` mueve el efecto de construir** (0,20) y los datos no lo miden: se impone en 2,3 desde B3d.
 - **El tope sale muy dañino para la oferta** (−67 %), y el modelo no tiene nada que lo frene: ni caseros que aguanten por costumbre ni inspección. Léase como un máximo.
