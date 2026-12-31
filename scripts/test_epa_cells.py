@@ -83,6 +83,19 @@ class Parse(unittest.TestCase):
             "weight with a comma": self.changed("FACTOREL", "100,5"),
             "negative weight": self.changed("FACTOREL", "-1"),
             "infinite weight": self.changed("FACTOREL", "inf"),
+            "zero weight": self.changed("FACTOREL", "0"),
+            "weight beyond any survey": self.changed("FACTOREL", "1e20"),
+            "another quarter in one row": self.changed("CICLO", "207"),
+            "no quarter at all": table([r[1:] for r in PEOPLE], HEAD[1:]),
+            "home without a number": self.changed("NVIVI", ""),
+            "blank parent": self.changed("NPADRE", ""),
+            "parent that is not an order number": self.changed("NMADRE", "zz"),
+            "parent with a NUL": self.changed("NPADRE", "00\0"),
+            "birthplace that is not a code": self.changed("REGNA1", "abc"),
+            "birthplace in other digits": self.changed("REGNA1", "\xb2\xb3\xb9"),
+            "one row with a field too many": table([PEOPLE[0] + ["9"], *PEOPLE[1:]]),
+            "one row with a field too few": table([PEOPLE[0][:-1], *PEOPLE[1:]]),
+            "the same column twice": table([r + ["28"] for r in PEOPLE], HEAD + ["PROV"]),
             "missing column": table([r[:-1] for r in PEOPLE], HEAD[:-1]),
             "both names of the age": table([r + ["45"] for r in PEOPLE], HEAD + ["EDAD5"]),
             "an HTML page": b"<!DOCTYPE html><html><body>Error</body></html>",
@@ -91,6 +104,12 @@ class Parse(unittest.TestCase):
         for name, raw in bad.items():
             with self.subTest(name), self.assertRaises(e.EpaError):
                 self.parse(raw)
+
+    def test_stray_quotes_are_an_error_not_fewer_rows(self):
+        rows = [r[:] for r in PEOPLE]
+        rows[1][0], rows[2][0] = '"206', '206"'
+        with self.assertRaisesRegex(e.EpaError, "CICLO"):
+            self.parse(table(rows))
 
     def test_a_truncated_quarter_is_an_error(self):
         with mock.patch.object(e, "MIN_PEOPLE", len(PEOPLE) + 1), self.assertRaisesRegex(e.EpaError, "only 5 people"):
@@ -125,6 +144,14 @@ class Zip(unittest.TestCase):
         for broken in (b"", b"PK\x03\x04", data[: len(data) // 2]):
             with self.subTest(broken[:4]), self.assertRaises(e.EpaError):
                 e.read_member(broken, 2024, 1)
+
+    def test_only_the_compression_ine_uses_is_opened(self):
+        for method in (zipfile.ZIP_LZMA, zipfile.ZIP_BZIP2):
+            b = io.BytesIO()
+            with zipfile.ZipFile(b, "w", method) as z:
+                z.writestr("CSV/EPA_2024T1.tab", b"x" * 1000)
+            with self.subTest(method), self.assertRaisesRegex(e.EpaError, "compression"):
+                e.read_member(b.getvalue(), 2024, 1)
 
     def test_a_corrupt_member_is_reported_as_our_error(self):
         good = zipped({"CSV/EPA_2024T1.tab": bytes(range(256)) * 40})

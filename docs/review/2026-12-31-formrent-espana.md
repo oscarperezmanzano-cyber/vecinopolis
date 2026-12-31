@@ -6,7 +6,7 @@ que es lo que más mueve el efecto de construir. Aquí se busca un valor españo
 ## Resumen
 
 - **El dato español apunta a la mitad: 0,08, con un intervalo del 90 % de 0,01 a 0,15.** Un 10 % más de alquiler deja sin formarse un 0,8 % de los hogares, no un 2 %.
-- **Sale de un efecto causal publicado,** no de nuestro panel de provincias. El panel daba −0,70, pero no pasa sus propios controles y no se usa.
+- **Sale de un efecto causal publicado,** no de nuestro panel de provincias. El panel da −0,85, pero no pasa sus propios controles y no se usa.
 - **Solo mide a los jóvenes de 20 a 34 años.** Lo que hagan los demás no está medido, y empujaría el valor hacia arriba.
 - **Cambiarlo a 0,1 mueve la cifra principal del juego.** Sin hacer nada, el alquiler de Madrid subiría un 51 % en ocho años, no un 34 %. **El modelo sigue en 0,2** hasta que se decida.
 
@@ -44,21 +44,28 @@ El primer cálculo dio −0,67 (F 14,8) y **falló los dos controles**: el alqui
 La regla queda así: vale si F ≥ 10, si el efecto en los mayores de 65 no se distingue de cero al 90 % y si el alquiler de dos años después, junto al del año, tampoco. Se añade el cálculo con la medida
 original solo hasta 2019, antes del cambio.
 
+### Corrección del instrumento de inmigración: después del segundo resultado y antes del tercero
+
+- **Los códigos de origen de la EPA cambian con los años.** Rumanía y Bulgaria están en «resto de Europa» en 2008, en un código propio de 2009 a 2013 y en otro desde 2014. En 2021, otro grupo pasa
+  de la UE‑15 a «resto de Europa»; por las cifras y la fecha, el Reino Unido. El instrumento trataba cada código como un origen distinto, y desde 2014 perdía a unas 750.000 personas.
+- **Se corrige juntando toda Europa,** el único agrupado sin saltos en toda la serie. Los demás orígenes no cambian de código.
+- **La regla sigue igual:** las mismas variantes, los mismos controles y la misma consecuencia si fallan.
+
 ## 2. Por qué no vale el panel de provincias
 
-Con la medida corregida, el resultado principal es −0,70 (intervalo del 90 %, −1,06 a −0,35; F 14,8). Falla los dos controles y una prueba más:
+El resultado principal es −0,85 (intervalo del 90 %, −1,23 a −0,47; F 13,6). Con el instrumento sin corregir era −0,70. Falla los dos controles:
 
 | Prueba | Debería dar | Da |
 |---|---|---|
-| Hogares de mayores de 65 años | Cerca de cero | −0,68 (−1,11 a −0,24) |
+| Hogares de mayores de 65 años | Cerca de cero | −0,86 (−1,32 a −0,40) |
 | Alquiler de dos años después, junto al del año | Cero | −0,18 (−0,33 a −0,02) |
-| Solo hasta 2019 | Parecido al total | −0,01 (−0,32 a 0,29) |
 
-- **Todo el efecto está en 2020–2024.** Son los años de la pandemia, de la mayor llegada de extranjeros y de la renovación de la muestra de la EPA. Algo cambió a la vez en las provincias turísticas y
-  en las de más inmigración, y el panel no puede separarlo del alquiler.
-- **Con una tendencia propia para cada provincia no queda nada que medir:** la F cae a 2.
-- **No se han probado más variantes.** Con 48 provincias siempre se encuentra alguna que dé el número que se busca. Están todas las calculadas en `data/formation/es/estimates.csv`.
-- **El alquiler del IPVA es el de los contratos en vigor,** que se mueve menos que el de los nuevos. Otro motivo para no trasladar el −0,70.
+- **Los mayores de 65 «responden» tanto como el total.** Casi ninguno está expuesto al alquiler de mercado. Lo que baja los hogares por adulto en esas provincias afecta a todas las edades, y no parece el alquiler.
+- **Con una tendencia propia para cada provincia no queda nada que medir:** la F cae a 0,9.
+- **Hasta 2019 el efecto es la mitad y con un instrumento débil:** −0,42 (−0,83 a −0,01; F 8,3).
+- **El peso de los pisos turísticos es el de 2021,** el primer año del que hay dato por provincia. Está dentro del periodo, así que ese instrumento puede recoger parte de lo que intenta explicar.
+- **No se han probado más variantes,** salvo la de las tendencias, que se añadió después como comprobación. Con 48 provincias siempre se encuentra alguna que dé el número que se busca. Están todas las calculadas en `data/formation/es/estimates.csv`.
+- **El alquiler del IPVA es el de los contratos en vigor,** que se mueve menos que el de los nuevos. Otro motivo para no trasladar el −0,85.
 
 ## 3. De dónde sale el 0,08
 
@@ -75,9 +82,10 @@ Con la medida corregida, el resultado principal es −0,70 (intervalo del 90 %, 
 | Subsidio de 210 € de 2008 (Aparicio-Fenoll y Oppedisano, IZA DP 6651) | 0,01 a 0,04 | Sin calcular |
 
 - **La primera lectura es la más alta de las tres.** Es también la que corresponde al modelo, donde los hogares solo miran el alquiler.
-- **El subsidio** subió entre 0,9 y 2,3 puntos los jóvenes de 22 años que vivían por su cuenta. La conversión supone que rebaja el alquiler medio (626 €) y que todos los de 20 a 34 reaccionan igual. Mide el primer
+- **El intervalo se queda corto:** solo cuenta el error del primer paso, no el del 3,7.
+- **El subsidio** subió entre 0,9 y 2,3 puntos los jóvenes de 22 años que vivían por su cuenta. La conversión supone que rebaja el alquiler medio (626 €) y que todos los de 20 a 34 reaccionan en la misma proporción. Mide el primer
   año, así que se queda corto a la larga.
-- **Lo que falta: los mayores de 35 años,** nueve de cada diez hogares. Para llegar a 0,2 tendrían que responder con 0,13 de media, contando a los propietarios que no se mueven. Parece mucho, pero nadie lo ha medido.
+- **Lo que falta: los mayores de 35 años,** nueve de cada diez hogares. Para llegar a 0,2 tendrían que responder con 0,13 de media, contando a los propietarios que no se mueven. Parece mucho, pero no he encontrado ninguna medida.
 
 ## 4. Qué cambiaría en el juego
 
@@ -102,8 +110,9 @@ Con el motor y el paquete actuales, ocho años, media de las 52 provincias ponde
 
 ## 5. Recomendación
 
-**Pasar a 0,1, con un rango de 0 a 0,2 en la prueba de sensibilidad.** Es el valor que sale de la regla fijada al principio: la única medida causal española, redondeada a 0,05. El rango incluye el valor de hoy porque falta medir
-a los mayores de 35 años.
+**Pasar a 0,1, con un rango de 0 a 0,2 en la prueba de sensibilidad.** Es el valor que sale de la regla fijada al principio, redondeado a 0,05. De las dos medidas causales españolas se toma la de 2016–2022:
+es la reciente, cubre de los 20 a los 34 años y no depende de una ayuda que duró poco. 
+El rango incluye el valor de hoy porque falta medir a los mayores de 35 años.
 
 Al cambiarlo hay que rehacer los objetivos de los retos (`npm run challenges -- --apply`), la referencia (`npm run golden`), la prueba de sensibilidad y los textos de la ficha.
 
@@ -111,4 +120,4 @@ Al cambiarlo hay que rehacer los objetivos de los retos (`npm run challenges -- 
 
 1. ¿Es razonable cargar en el alquiler todo el efecto medido con el precio de compra?
 2. ¿Hay alguna medida de cómo responden los hogares de más de 35 años: separaciones, vuelta a casa de los padres, pisos compartidos?
-3. ¿Qué cambió en 2020–2024 en las provincias turísticas y de más inmigración, que hace caer los hogares por adulto en todas las edades?
+3. ¿Qué hace caer los hogares por adulto en todas las edades, también entre los mayores, en las provincias turísticas y de más inmigración?

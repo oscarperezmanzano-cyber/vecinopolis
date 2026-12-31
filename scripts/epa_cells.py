@@ -17,6 +17,7 @@ against the record layout: a file that does not fit it raises EpaError instead o
 from __future__ import annotations
 
 import argparse
+import csv
 import io
 import logging
 import re
@@ -48,6 +49,11 @@ BANDS = {"16": "16-24", "20": "16-24", "25": "25-34", "30": "25-34", "35": "35-4
 YOUNG = ("20", "25", "30")  # ages 20-34, those of the published effects
 PROVINCES = frozenset(f"{i:02d}" for i in range(1, 53))
 EMPLOYED, UNEMPLOYED = ("03", "04"), ("05", "06")  # AOI: underemployed and other employed; first job and other unemployed
+# Region of birth. The code of an origin changes over the years (Romania and Bulgaria: 100 in 2008, 127 in 2009-2013, 128
+# since 2014; the United Kingdom leaves 115 in 2021): group them before comparing years, as form_rent_es.py does.
+REGIONS = frozenset(("", "100", "115", "125", "127", "128", "200", "300", "310", "350", "400", "410", "420", "500"))
+ORDER = frozenset(f"{i:02d}" for i in range(100))  # number of the parent within the home, 00 if not there
+MAX_WEIGHT = 100_000  # the largest so far is 6,941
 AOI_CODES = frozenset(f"{i:02d}" for i in range(3, 10))
 
 
@@ -57,6 +63,11 @@ class EpaError(Exception):
 
 def quarters(first: int, last: int) -> list[tuple[int, int]]:
     return [(y, q) for y in range(first, last + 1) for q in range(1, 5)]
+
+
+def cycle(year: int, quarter: int) -> str:
+    """The number INE gives each quarter: 206 is 2024Q1."""
+    return str(130 + 4 * (year - 2005) + quarter - 1)
 
 
 def member_name(names: list[str], year: int, quarter: int) -> str:
@@ -71,7 +82,10 @@ def member_name(names: list[str], year: int, quarter: int) -> str:
 def read_member(data: bytes, year: int, quarter: int, limit: int = MAX_MEMBER) -> bytes:
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as z:
-            with z.open(member_name(z.namelist(), year, quarter)) as f:
+            name = member_name(z.namelist(), year, quarter)
+            if z.getinfo(name).compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                raise EpaError(f"{year}T{quarter}: a compression INE does not use")
+            with z.open(name) as f:
                 out = f.read(limit + 1)
     except (zipfile.BadZipFile, zlib.error, NotImplementedError, RuntimeError, ValueError, OSError, EOFError) as e:
         raise EpaError(f"{year}T{quarter}: unreadable ZIP: {e}") from e
@@ -87,27 +101,48 @@ def _codes(s: pd.Series, allowed: frozenset[str] | tuple[str, ...], name: str) -
     return s
 
 
+def _read_table(raw: bytes, want: set[str], where: str) -> pd.DataFrame:
+    """The wanted columns as text. Files before 2021 quote every field and later ones none, so quotes are not left to the
+    reader, which would join the rows between two stray ones: only a complete pair around a field is taken off."""
+    lines = [line for line in raw.splitlines() if line]
+    if not lines or b"\0" in raw:
+        raise EpaError(f"{where}: empty table or NUL bytes")
+    if len({line.count(b"\t") for line in lines}) != 1:
+        raise EpaError(f"{where}: rows with different numbers of fields")
+    names = [re.sub(r'^"(.*)"$', r"\1", c).strip() for c in lines[0].decode("latin-1").split("\t")]
+    if len(set(names)) != len(names):
+        raise EpaError(f"{where}: the same column twice")
+    try:
+        df = pd.read_csv(io.BytesIO(raw), sep="\t", dtype=str, keep_default_na=False, encoding="latin-1", header=0,
+                         names=names, index_col=False, quoting=csv.QUOTE_NONE, usecols=lambda c: c in want)
+    except (ValueError, pd.errors.ParserError, pd.errors.EmptyDataError) as e:
+        raise EpaError(f"{where}: unreadable table: {e}") from e
+    if len(df) != len(lines) - 1:
+        raise EpaError(f"{where}: {len(lines) - 1} rows in the file, {len(df)} read")
+    return df.apply(lambda s: s.str.replace(r'^"(.*)"$', r"\1", regex=True).str.strip())
+
+
 def parse_quarter(raw: bytes, year: int, quarter: int) -> pd.DataFrame:
     """One row per person: province, age, born abroad, weight and the flags this estimate needs."""
-    want = {"PROV", "NVIVI", "EDAD1", "EDAD5", "RELPP1", "NPADRE", "NMADRE", "REGNA1", "AOI", "FACTOREL"}
-    try:
-        df = pd.read_csv(io.BytesIO(raw), sep="\t", dtype=str, keep_default_na=False, encoding="latin-1",
-                         usecols=lambda c: c in want)
-    except (ValueError, pd.errors.ParserError, pd.errors.EmptyDataError) as e:
-        raise EpaError(f"{year}T{quarter}: unreadable table: {e}") from e
-    df = df.rename(columns={"EDAD5": "EDAD1"})
+    want = {"CICLO", "PROV", "NVIVI", "EDAD1", "EDAD5", "RELPP1", "NPADRE", "NMADRE", "REGNA1", "AOI", "FACTOREL"}
+    df = _read_table(raw, want, f"{year}T{quarter}").rename(columns={"EDAD5": "EDAD1"})
     missing = (want - {"EDAD5"}) - set(df.columns)
     if missing or df.columns.duplicated().any():
         raise EpaError(f"{year}T{quarter}: wrong columns, missing {sorted(missing)}")
     if len(df) < MIN_PEOPLE:
         raise EpaError(f"{year}T{quarter}: only {len(df)} people")
-    df = df.apply(lambda s: s.str.strip())
+    _codes(df["CICLO"], (cycle(year, quarter),), "CICLO")
+    if not df["NVIVI"].str.fullmatch(r"[0-9]+").all():
+        raise EpaError(f"{year}T{quarter}: homes without a number")
+    for c in ("NPADRE", "NMADRE"):
+        _codes(df[c], ORDER, c)
+    _codes(df["REGNA1"], REGIONS, "REGNA1")
     age = _codes(df["EDAD1"], AGE_CODES, "EDAD1")
     adult = age.isin(list(BANDS))
     _codes(df.loc[adult, "AOI"], AOI_CODES, "AOI")
     weight = pd.to_numeric(df["FACTOREL"], errors="coerce")
-    if not np.isfinite(weight).all() or (weight < 0).any():
-        raise EpaError(f"{year}T{quarter}: weights that are not positive numbers")
+    if not np.isfinite(weight).all() or not weight.between(0, MAX_WEIGHT, inclusive="neither").all():
+        raise EpaError(f"{year}T{quarter}: weights that are not numbers between 0 and {MAX_WEIGHT}")
     rel = _codes(df["RELPP1"], tuple("123456789"), "RELPP1")
     out = pd.DataFrame({
         "year": year, "quarter": quarter,

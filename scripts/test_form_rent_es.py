@@ -87,6 +87,13 @@ class Panel(unittest.TestCase):
         self.assertAlmostEqual(e[("01", 2020)], 0.20)  # doubled in the rest, whatever happened at home
         self.assertAlmostEqual(e[("02", 2020)], (10 * 100 + 5) / 100)  # origin b lives nowhere else: kept as it was
 
+    def test_an_origin_that_changes_code_is_still_the_same_people(self):
+        rows = [(y, 1, z, r, v) for y in f.BASE for z, r, v in (("01", "100", 10.0), ("02", "100", 10.0), ("01", "350", 5.0), ("02", "350", 5.0))]
+        rows += [(2020, 1, z, r, v) for z in ("01", "02") for r, v in (("128", 7.0), ("100", 3.0), ("350", 5.0))]
+        people = pd.DataFrame([(y, z, 100.0) for y in f.BASE for z in ("01", "02")], columns=["year", "zone", "people"])
+        e = f.enclave(pd.DataFrame(rows, columns=["year", "quarter", "zone", "region", "people"]), people).set_index(["zone", "year"])["enclave"]
+        self.assertAlmostEqual(e[("01", 2020)], e[("01", 2009)])  # INE moved Romania from "rest of Europe" to its own code
+
     def test_two_series_of_a_place_that_disagree_are_an_error(self):
         s = lambda v: {"Nombre": "Madrid. Total. Índice. ", "Data": [{"Anyo": 2024, "Valor": v}]}  # noqa: E731
         geo = f.Geo()

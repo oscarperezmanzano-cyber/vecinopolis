@@ -1,11 +1,12 @@
 """Estimate for Spain how many households are not formed when rents rise (engine parameter formRent).
 
 Panel of provinces and years. Outcome: households per person at a fixed age structure, from the microdata of the Labour
-Force Survey (scripts/epa_cells.py), each household spread among its adults. Rents: quality-constant rental index of INE (IPVA, tax data), 2011-2024. Province
-and year fixed effects, and two instruments, because rents also rise where more people come to live:
+Force Survey (scripts/epa_cells.py), each household spread among its adults. Rents: quality-constant rental index of INE
+(IPVA, tax data), 2011-2024. Province and year fixed effects, and two instruments, because rents also rise where more
+people come to live:
 - enclave: foreign-born people each province would hold if every origin had grown there as in the rest of Spain, from
   where it lived in 2008-2010;
-- tourism: weight of tourist flats in the housing stock times the national rent index.
+- tourism: weight of tourist flats in the housing stock (2021, the first year published) times the national rent index.
 
 The panel fails its own controls (people over 65 and rents of later years "respond" too), so formRent does not come from
 it but from `converted`: the causal effects published for Spain, turned into households.
@@ -104,11 +105,16 @@ def standardised(y: pd.DataFrame, name: str, measure: str = "shared") -> pd.Data
     return a.groupby(["zone", "year"])["part"].sum().map(math.log).rename(name).reset_index()
 
 
+# Europe goes as one origin: its codes change over the years (see REGIONS in epa_cells.py) and nothing finer is free of breaks.
+EUROPE = ("100", "115", "125", "127", "128")
+
+
 def enclave(origins: pd.DataFrame, people: pd.DataFrame) -> pd.DataFrame:
     """Foreign-born people predicted by where each origin lived in BASE and how it grew in the rest of Spain, per
     resident of BASE. Leaves the own province out of the growth, so local jobs do not drive it."""
     q = origins.groupby("year")["quarter"].nunique()
-    o = origins.groupby(["year", "zone", "region"], as_index=False)["people"].sum()
+    o = origins.assign(region=origins["region"].where(~origins["region"].isin(EUROPE), "Europe"))
+    o = o.groupby(["year", "zone", "region"], as_index=False)["people"].sum()
     o["people"] /= o["year"].map(q)
     base = o[o["year"].isin(BASE)].groupby(["zone", "region"])["people"].sum() / len(BASE)
     base = base.unstack("region", fill_value=0.0)

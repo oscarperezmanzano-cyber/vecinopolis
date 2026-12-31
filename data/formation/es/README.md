@@ -13,6 +13,8 @@ Recuentos de los microdatos de la Encuesta de Población Activa (INE), 2008–20
 
 - **`households` y `shared`** cuentan los mismos hogares. `households` los asigna a la persona de referencia, como el INE; esa serie se rompe por edades entre 2020 y 2021. `shared` los reparte entre los adultos de la casa y
   no se rompe.
+- **`region`** no se puede comparar entre años sin agrupar: Rumanía y Bulgaria cambian de código en 2009 y en 2014, y el Reino Unido en 2021. `form_rent_es.py` junta toda Europa.
+- **`ar90`** es el intervalo de Anderson-Rubin, que aguanta instrumentos débiles. Puede dejar fuera a `b` cuando los dos instrumentos no coinciden.
 - **2021–2023** usan los factores de elevación originales (base 2011) y 2024, los nuevos (base 2021). Los efectos fijos de año absorben el salto nacional.
 
 Fuente: elaboración propia con microdatos del INE, www.ine.es.
