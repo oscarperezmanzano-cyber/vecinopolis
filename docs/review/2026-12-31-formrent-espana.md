@@ -1,6 +1,6 @@
 # Cuántos hogares dejan de formarse si sube el alquiler: estimación con datos españoles (2026-12-31)
 
-`formRent` dice cuánto baja el número de hogares cuando el alquiler pesa más en la renta de los jóvenes. Vale 0,2 y sale de ciudades de Estados Unidos (Paciorek, 2013). B5 vio
+`formRent` dice cuánto baja el número de hogares cuando el alquiler pesa más en la renta de los jóvenes. Valía 0,2 y salía de ciudades de Estados Unidos (Paciorek, 2013). B5 vio
 que es lo que más mueve el efecto de construir. Aquí se busca un valor español.
 
 ## Resumen
@@ -8,7 +8,7 @@ que es lo que más mueve el efecto de construir. Aquí se busca un valor españo
 - **El dato español apunta a la mitad: 0,08, con un intervalo del 90 % de 0,01 a 0,15.** Un 10 % más de alquiler deja sin formarse un 0,8 % de los hogares, no un 2 %.
 - **Sale de un efecto causal publicado,** no de nuestro panel de provincias. El panel da −0,85, pero no pasa sus propios controles y no se usa.
 - **Solo mide a los jóvenes de 20 a 34 años.** Lo que hagan los demás no está medido, y empujaría el valor hacia arriba.
-- **Cambiarlo a 0,1 mueve la cifra principal del juego.** Sin hacer nada, el alquiler de Madrid subiría un 51 % en ocho años, no un 34 %. **El modelo sigue en 0,2** hasta que se decida.
+- **Cambiarlo a 0,1 mueve la cifra principal del juego.** Sin hacer nada, el alquiler de Madrid subiría un 51 % en ocho años, no un 34 %. **Está aplicado desde la versión 1.2 del modelo** (sección 5).
 
 Para reproducirlo:
 
@@ -87,11 +87,11 @@ El resultado principal es −0,85 (intervalo del 90 %, −1,23 a −0,47; F 13,6
   año, así que se queda corto a la larga.
 - **Lo que falta: los mayores de 35 años,** nueve de cada diez hogares. Para llegar a 0,2 tendrían que responder con 0,13 de media, contando a los propietarios que no se mueven. Parece mucho, pero no he encontrado ninguna medida.
 
-## 4. Qué cambiaría en el juego
+## 4. Qué cambia en el juego
 
-Con el motor y el paquete actuales, ocho años, media de las 52 provincias ponderada por hogares:
+Medido antes de decidir, con el motor y el paquete de la versión 1.1: ocho años, media de las 52 provincias ponderada por hogares:
 
-| Resultado | Con 0,2 (hoy) | Con 0,1 |
+| Resultado | Con 0,2 | Con 0,1 |
 |---|---|---|
 | Subida del alquiler sin hacer nada, en euros de hoy | +25 % | +33 % |
 | En Madrid | +34 % (de 1.005 a 1.345 €) | +51 % (a 1.516 €) |
@@ -108,13 +108,47 @@ Con el motor y el paquete actuales, ocho años, media de las 52 provincias ponde
   a las provincias caras o que más gente comparta piso.
 - **El orden de las medidas no cambia.**
 
-## 5. Recomendación
+## 5. Decisión: 0,1, aplicado en la versión 1.2
 
-**Pasar a 0,1, con un rango de 0 a 0,2 en la prueba de sensibilidad.** Es el valor que sale de la regla fijada al principio, redondeado a 0,05. De las dos medidas causales españolas se toma la de 2016–2022:
+**El modelo pasa a 0,1, con un rango de 0 a 0,2 en la prueba de sensibilidad** (2026-12-31). Es el valor que sale de la regla fijada al principio, redondeado a 0,05. De las dos medidas causales españolas se toma la de 2016–2022:
 es la reciente, cubre de los 20 a los 34 años y no depende de una ayuda que duró poco. 
-El rango incluye el valor de hoy porque falta medir a los mayores de 35 años.
+El rango incluye el valor anterior porque falta medir a los mayores de 35 años.
 
-Al cambiarlo hay que rehacer los objetivos de los retos (`npm run challenges -- --apply`), la referencia (`npm run golden`), la prueba de sensibilidad y los textos de la ficha.
+Lo que se mueve al aplicarlo, sin hacer nada y a los ocho años:
+
+| España | Con 0,2 | Con 0,1 |
+|---|---|---|
+| Hogares (19,95 millones al empezar) | 20,96 millones | 21,29 millones |
+| Viviendas en alquiler largo | +39 % | +47 % |
+| Viviendas vacías | −12 % | −18 % |
+| Esfuerzo de los jóvenes (32 % al empezar) | 42 % | 45 % |
+| Hogares sin techo | +16 % | +23 % |
+
+- **El reto de alquiler largo deja de ofrecerse en 18 provincias,** entre ellas Madrid, Barcelona y Valencia. En esas tres se queda corto el camino de cupo, recargo y vivienda pública; en las otras
+  15, el de construir más.
+- **Los dos caminos siguen ganando y las medidas sueltas siguen perdiendo** en todas las provincias donde se ofrece cada reto (`VECINOPOLIS_SLOW=1 npm test`).
+- **Dos límites de la prueba de calibración han subido:** la subida del alquiler en Madrid, del 50 al 60 %, y la del parque de alquiler, del 45 al 55 %. Están para cazar explosiones, y ahora
+  salen un 51 % y un 47 %.
+
+## 6. Sensibilidad con el rango nuevo
+
+Análisis repetido con 21 supuestos y 5.888 combinaciones (`scripts/sensitivity_es.py --apply`), con `formRent` entre 0 y 0,2 en vez de entre 0,1 y 0,3. No falló ninguna.
+
+| Resultado, a los ocho años | Mediana | Nueve de cada diez | Lo que más pesa (índice total) |
+|---|---|---|---|
+| Subida del alquiler sin hacer nada, en euros de hoy | +28 % | +11 a +71 % | Ritmo de hogares 0,52 · hogares que no se forman 0,24 · caseros 0,21 |
+| Esfuerzo con suelo ×2,5 | −8 % | −18 a −5 % | **Hogares que no se forman 0,64** · ritmo 0,25 · efecto a la larga de las viviendas en el precio 0,06 |
+| Esfuerzo con cupo, recargo y vivienda pública | −7 % | −10 a −5 % | Caseros 0,40 · hogares que no se forman 0,35 · a cuántas vacías llega el recargo 0,19 |
+| Esfuerzo con el tope | −34 % | −50 a −24 % | Ritmo 0,52 · hogares que no se forman 0,24 · caseros 0,21 |
+| Esfuerzo con un bono de 300 € | −20 % | −24 a −16 % | Caseros 0,41 · ritmo 0,41 · hogares que no se forman 0,10 |
+
+- **El modelo se inclina ahora por construir más, sin asegurarlo.** Con los mismos supuestos en los dos caminos, construir baja más el esfuerzo de los jóvenes en el 66 % de las pruebas. Con el
+  rango anterior era el 38 %.
+- **Esa respuesta depende de este parámetro.** Construir gana en el 87 % de las pruebas con `formRent` por debajo de 0,05 y en el 42 % por encima de 0,15.
+- **Son medias de las provincias, con las medidas aplicadas en todas.** En el juego, el camino público baja más el esfuerzo en 35 de las 52, y construir en las otras 17, que suman
+  el 57 % de los hogares: 8 de las 10 mayores están ahí. En Madrid, construir lo baja un
+  17,5 % y el otro camino, un 3,1 %, porque la vivienda pública que haría falta no cabe en el presupuesto.
+- **`formRent` pesa más que antes,** así que medir a los hogares de más de 35 años sigue siendo la mejora más útil.
 
 ## Preguntas para quien lo revise
 

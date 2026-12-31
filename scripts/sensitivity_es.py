@@ -35,7 +35,7 @@ FITTED = ("kappaR", "kappaP", "lambda", "omega", "eps", "thetaL", "startsTheta",
 OTHER: dict[str, tuple[float, float, str]] = {
     "anchorStock": (0.0, 4.0, "Imposed at 2.3; the data do not identify it (B3d)."),
     "anchorRate": (2.0, 7.0, "Imposed at 4.5 (Banco de Espana WP 0307)."),
-    "formRent": (0.1, 0.3, "Paciorek (2013): 0.09 to 0.26."),
+    "formRent": (0.0, 0.2, "0.08 for ages 20-34 in Spain (docs/review/2026-12-31-formrent-espana.md); older households are not measured."),
     "homelessRent": (0.5, 1.5, "Around 1."),
     "rhoYS": (0.3, 0.7, "Prior of the F3 spec."),
     "betaC": (2.0, 6.0, "Not fitted: households' sensitivity to cost."),
@@ -128,6 +128,13 @@ def run_engine(samples: list[dict], workers: int) -> tuple[pd.DataFrame, list[st
     return pd.DataFrame([rows[i] for i in range(len(samples))]), errors
 
 
+def building_wins(y: pd.DataFrame) -> float:
+    """Share of the tests in which building more lowers the effort of the young further than the quota, surcharge and
+    public housing do, with the same assumptions in both. The two ranges apart cannot tell."""
+    d = (y["supply_effort"] - y["publicAction_effort"]).dropna()
+    return round(float((d < 0).mean()), 3)
+
+
 def half_widths(jac: np.ndarray, sigma2: float) -> np.ndarray:
     """95 % half-widths from a Jacobian of parameters scaled to their range, 1 at most: the whole range. A direction the
     residuals do not feel gives 1 to every parameter in it (a pseudo-inverse alone would call it exact)."""
@@ -212,7 +219,7 @@ def main() -> int:
     meta = {"n": a.n, "runs": len(x), "failed": len(errors), "reference": f.REFERENCE,
             "factors": {n: {"lo": round(v[0], 5), "hi": round(v[1], 5), "why": v[2]} for n, v in fac.items()}}
     # What the technical sheet of the page reads (web/sheet.ts)
-    page = meta | {"indices": indices.to_dict("records"), "spread": {k: list(v.values()) for k, v in spread.to_dict("index").items()},
+    page = meta | {"building_wins": building_wins(free), "indices": indices.to_dict("records"), "spread": {k: list(v.values()) for k, v in spread.to_dict("index").items()},
                    "identification": json.loads(ident.round(5).to_json(orient="records"))}
     (OUT / "report.json").write_text(json.dumps(page, indent=1) + "\n", encoding="utf-8", newline="\n")
     LOG.info("wrote %s; not identified: %s", OUT.relative_to(ROOT), ", ".join(ident[~ident.identified].parameter) or "none")

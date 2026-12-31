@@ -11,6 +11,7 @@ export interface Sensitivity {
   factors: Record<string, { lo: number; hi: number; why: string }>;
   indices: { output: string; factor: string; first: number; total: number; total_lo: number; total_hi: number }[];
   spread: Record<string, number[]>; // quantiles 5, 25, 50, 75, 95 %
+  building_wins: number; // share of the tests in which building more lowers the effort further than the public route
   identification: { parameter: string; value: number; identified: boolean; why_not: string }[];
 }
 export const SENSITIVITY = rawSens as unknown as Sensitivity;

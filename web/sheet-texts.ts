@@ -4,7 +4,7 @@
 /** Assumptions of the Spain pack (packs/es.json, meta.assumptions). `show`: how the value is written, when it is a number. */
 export const ASSUMPTIONS: Record<string, { name: string; why: string; show?: (v: number) => string }> = {
   household_pace: { name: 'Hogares de cada provincia', why: 'Cada provincia gana o pierde hogares al ritmo medio de 2022–2025 durante los ocho años. Es una continuación, no un pronóstico. Nadie cambia de provincia por una política.', show: () => 'ritmo 2022–2025' },
-  formation_rent_elasticity: { name: 'Hogares que dejan de formarse si sube el alquiler', why: 'Si el alquiler se come un 10 % más de la renta de los jóvenes, hay un 2 % menos de hogares de los que habría. Sale de ciudades de Estados Unidos (Paciorek, Reserva Federal, 2013: entre 0,09 y 0,26, según nuestras cuentas con sus resultados). No hemos encontrado una estimación para España.' },
+  formation_rent_elasticity: { name: 'Hogares que dejan de formarse si sube el alquiler', why: 'Si el alquiler se come un 10 % más de la renta de los jóvenes, hay un 1 % menos de hogares de los que habría. Sale de un estudio sobre municipios españoles de 2016 a 2022, que mide cuántos jóvenes de 20 a 34 años siguen con sus padres cuando la vivienda se encarece (Chiocchio y otros, 2026). Pasado a hogares con la Encuesta de Población Activa da 0,08, con un margen de 0,01 a 0,15, y lo redondeamos. Lo que hacen los mayores de 35 años no está medido.' },
   homelessness_rent_elasticity: { name: 'Gente que acaba en la calle si sube el alquiler', why: 'Si el alquiler se come un 10 % más de la renta de los jóvenes, cae en la calle un 10 % más de hogares. El orden de magnitud es el de la Oficina de Auditoría de Estados Unidos (GAO-20-433, 2020). En España no hay una serie que permita medirlo.' },
   behaviour: { name: 'Cómo reaccionan precios, alquileres, obra y caseros', why: 'Con los parámetros del ajuste a 2008–2025, los mismos que se comparan con los datos. El crédito no sale de ahí: la cuota puede llegar al 35 % de la renta, lo que suelen usar los bancos.', show: () => 'ajuste 2008–2025' },
   supply_elasticity: { name: 'Cuánto más se construye si sube el precio', why: 'Un solo valor para todas las provincias, también del ajuste. No hay una estimación por provincias, y seguro que no son iguales.', show: () => 'ajuste 2008–2025' },
@@ -48,7 +48,7 @@ export const PARAMS: Record<string, { name: string; source: string }> = {
   anchor: { name: 'Rapidez con que el precio vuelve a lo que sostienen la renta, los tipos y las viviendas que hay', source: 'Ajuste 2008–2025' },
   anchorStock: { name: 'Cuánto baja el precio a la larga si hay más viviendas', source: 'DiPasquale y Wheaton (1996), su ejemplo; los datos no permiten medirlo' },
   anchorRate: { name: 'Cuánto baja el precio a la larga si suben los tipos', source: 'Martínez Pagés y Maza, Banco de España (2003)' },
-  formRent: { name: 'Hogares que dejan de formarse si sube el alquiler', source: 'Paciorek, Reserva Federal (2013)' },
+  formRent: { name: 'Hogares que dejan de formarse si sube el alquiler', source: 'Chiocchio y otros (2026), municipios españoles, pasado a hogares con la EPA' },
   homelessRent: { name: 'Gente que acaba en la calle si sube el alquiler', source: 'GAO (2020), Estados Unidos' },
   rhoYS: { name: 'Relación entre renta y ahorro', source: 'Supuesto' },
   betaC: { name: 'Cuánto pesa el coste al elegir casa', source: 'Supuesto' },

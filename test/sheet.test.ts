@@ -23,6 +23,12 @@ describe('technical sheet', () => {
     for (const r of SENSITIVITY.identification) if (Object.hasOwn(es.params, r.parameter)) expect(r.value, r.parameter).toBeCloseTo(es.params[r.parameter], 4);
     expect(identified().length).toBeGreaterThan(5);
   });
+  it('says of the two routes what the analysis says', () => {
+    const html = readFileSync(new URL('../web/ficha.html', import.meta.url), 'utf8');
+    expect(html).toContain('se inclina por construir, pero no lo asegura');
+    expect(SENSITIVITY.building_wins, 'rewrite that sentence of ficha.html').toBeGreaterThan(0.55);
+    expect(SENSITIVITY.building_wins, 'rewrite that sentence of ficha.html').toBeLessThan(0.85);
+  });
   it('counts the provinces of each challenge', () => {
     for (const o of offered()) {
       expect(CHALLENGE_IDS).toContain(o.id);

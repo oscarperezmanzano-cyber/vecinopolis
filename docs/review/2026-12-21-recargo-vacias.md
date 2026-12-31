@@ -53,7 +53,7 @@ Análisis repetido con 21 supuestos y 5.888 combinaciones (`scripts/sensitivity_
 | Suelo ×2,5 | −5 % | −9 a −4 % | Hogares que no se forman 0,43 · efecto a la larga de las viviendas en el precio 0,19 · ritmo 0,15 |
 | Cupo, recargo y vivienda pública | −6 % | −8 a −5 % | Caseros 0,35 · hogares que no se forman 0,28 · **a cuántas vacías llega el recargo 0,28** |
 
-Los dos rangos siguen solapados casi enteros: el modelo no puede decir cuál de los dos caminos baja más el esfuerzo. El recibo del IBI, que antes decidía el segundo (0,68), ya no está entre
+(Cifras de la versión 1.1; las de la 1.2, en la [nota del 2026-12-31](2026-12-31-formrent-espana.md), sección 6.) Los dos rangos siguen solapados casi enteros: el modelo no puede decir cuál de los dos caminos baja más el esfuerzo. El recibo del IBI, que antes decidía el segundo (0,68), ya no está entre
 los tres que más pesan. Los demás resultados no cambian respecto a la nota del 20 de diciembre.
 
 ## Quién paga cada medida

@@ -2,7 +2,7 @@
 // and renders what comes back.
 import { LOOPHOLES } from './loopholes';
 import {
-  CHALLENGE, CHALLENGE_IDS, CHALLENGE_NAMES, DEFAULT_LEVERS, challengeFor, clampLevers, eur, grouped, headlines, inYears, publicAccount, leverRanges, longLets, parseScenario, pct, thousands,
+  CHALLENGE, CHALLENGE_IDS, CHALLENGE_NAMES, DEFAULT_LEVERS, challengeFor, challengeStatus, clampLevers, eur, grouped, headlines, inYears, publicAccount, leverRanges, longLets, parseScenario, pct, thousands,
   type ChallengeChoice, type LeverRanges, type Levers,
 } from '../src/game';
 import { whoPays } from '../src/burden';
@@ -276,7 +276,7 @@ function render(): void {
     $('#verdict').textContent = !ch.offered ? '' : (won ? '¡Reto superado! Prueba otra ruta: hay más de una.' : 'Aún no: falta lo marcado con ✗. Prueba otra medida, o la misma con más o menos fuerza.')
       + (quarter === Q ? '' : ' El reto se mide en el año 8, mires el año que mires.');
     $('#peek').hidden = false;
-    $('#peek').textContent = `Reto: ${won ? 'superado' : `${goals.filter((g) => g.ok).length} de ${goals.length}`} · ver`;
+    $('#peek').textContent = `Reto: ${challengeStatus(ch.offered, goals)} · ver`;
   }
 
   $('#press').innerHTML = headlines(run, base, quarter, viewed).map((h) => `<li>${esc(h)}</li>`).join('');

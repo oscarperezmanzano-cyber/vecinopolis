@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sensitivity_es as s  # noqa: E402
@@ -34,6 +35,12 @@ class Indices(unittest.TestCase):
     def test_an_output_that_never_moves_has_no_drivers(self):
         t = s.sobol_indices(np.full(4 * 16, 2.0), 2, boot=5)
         self.assertEqual(list(t.total), [0, 0])
+
+
+class Routes(unittest.TestCase):
+    def test_counts_the_tests_where_building_lowers_the_effort_more(self):
+        y = pd.DataFrame({"supply_effort": [-0.2, -0.05, -0.1, np.nan], "publicAction_effort": [-0.1, -0.1, -0.05, -0.1]})
+        self.assertEqual(s.building_wins(y), 0.667)
 
 
 class Ranges(unittest.TestCase):
