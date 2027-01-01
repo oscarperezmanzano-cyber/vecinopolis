@@ -223,7 +223,8 @@ body.expert-on .stage, body.expert-on .side, body.expert-on .peek { display: non
 .expert { min-width: 0; grid-column: 2 / -1; }
 .expert h2 { font-family: var(--serif); font-size: 22px; }
 .expert h3 { font-family: var(--serif); font-size: 19px; }
-.ex-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 12px 0; }
+.ex-tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 12px 0; }
+@media (max-width: 1400px) { .ex-tiles { grid-template-columns: repeat(3, 1fr); } } /* never five and one */
 .ex-tiles button { display: grid; align-content: space-between; gap: 2px; min-width: 0; padding: 9px 11px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font: 13px/1.3 system-ui, sans-serif; text-align: left; cursor: pointer; }
 .ex-tiles button:hover { border-color: var(--muted); }
 .ex-tiles button[aria-pressed=true] { border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
@@ -270,9 +271,9 @@ body.expert-on .stage, body.expert-on .side, body.expert-on .peek { display: non
 .ex-how p { margin: 4px 0 8px; max-width: 75ch; }
 .ex-tests { margin-top: 22px; padding-top: 16px; border-top: 3px double var(--ink); }
 .ex-tests p { margin: 6px 0 10px; max-width: 75ch; }
-#ex-test { min-height: 40px; padding: 8px 18px; border: 1.5px solid var(--azulejo); background: var(--azulejo); color: #fff; font: 600 14px system-ui, sans-serif; cursor: pointer; }
-#ex-test:hover { background: var(--ink); border-color: var(--ink); }
-#ex-progress { width: min(100%, 420px); accent-color: var(--azulejo); }
+#ex-test, #sc-test { min-height: 40px; padding: 8px 18px; border: 1.5px solid var(--azulejo); background: var(--azulejo); color: #fff; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+#ex-test:hover, #sc-test:hover { background: var(--ink); border-color: var(--ink); }
+#ex-progress, #sc-progress { width: min(100%, 420px); accent-color: var(--azulejo); }
 #ex-band svg { max-width: 760px; }
 #ex-band text { font: 12px system-ui, sans-serif; fill: var(--muted); }
 #ex-band .grid { stroke: var(--line); }
@@ -283,6 +284,29 @@ body.expert-on .stage, body.expert-on .side, body.expert-on .peek { display: non
 #ex-band .dot { fill: var(--azulejo); stroke: var(--card); stroke-width: 2; }
 #ex-drivers ol { margin: 0; padding-left: 22px; }
 #ex-drivers li b { font: 600 13px var(--mono); }
+.sc-open { margin: 12px 0 16px; }
+.sc-open p { margin: 0 0 8px; }
+.sc-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.sc-pick button, .schools button { min-height: 40px; padding: 7px 13px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font: 600 13.5px/1.25 system-ui, sans-serif; text-align: left; cursor: pointer; }
+.sc-pick button:hover, .schools button:hover { border-color: var(--ink); }
+.sc-pick button[aria-pressed=true], .schools button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--card); }
+.sc-card { margin-top: 10px; padding: 12px 16px; background: var(--card); border: 1px solid var(--line); font-size: 14px; }
+.sc-card h4 { margin: 0 0 6px; font-family: var(--serif); font-size: 18px; }
+.sc-card h4 span { margin-left: 6px; color: var(--muted); font: 13px system-ui, sans-serif; }
+.sc-card p { margin: 6px 0; max-width: 85ch; }
+.sc-card small { color: var(--muted); font-size: 12.5px; }
+@media (min-width: 1181px) { .sc-card { display: grid; grid-template-columns: 1fr 1fr; gap: 0 36px; } .sc-card h4 { grid-column: 1 / -1; } }
+.sc-compare label { display: block; margin: 8px 0; font-size: 13.5px; }
+.schools td small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.schools td:nth-child(3) { font-weight: 600; }
+.schools tbody th { width: 30%; }
+.schools tbody th, .schools tbody td { vertical-align: middle; }
+.schools tbody button { width: 100%; }
+.schools .bar i { top: 50%; margin-top: -7px; height: 14px; }
+.schools .bar s { position: absolute; top: 50%; height: 2px; margin-top: -1px; background: var(--ink); forced-color-adjust: none; }
+.schools .bar s::before, .schools .bar s::after { content: ''; position: absolute; top: -4px; width: 2px; height: 10px; background: inherit; }
+.schools .bar s::after { right: 0; }
+#sc-test { margin: 12px 0 4px; }
 .k-band { display: inline-block; width: 16px; height: 9px; background: #b9c8e2; margin-right: 6px; }
 @media (max-width: 1180px) { .expert { grid-column: auto; order: 1; } }
 @media (max-width: 640px) {
@@ -301,6 +325,14 @@ body.expert-on .stage, body.expert-on .side, body.expert-on .peek { display: non
   .parts .way th { padding-left: 10px; }
   .parts .bar { grid-column: 1 / -1; order: 1; width: auto; height: 14px; }
   .parts .bar i { top: 2px; height: 10px; }
+  .sc-pick { display: grid; grid-template-columns: 1fr 1fr; }
+  .schools tr { align-items: center; }
+  .schools tbody th { width: auto; }
+  .schools .bar { height: 22px; }
+  .schools .bar i { top: 50%; margin-top: -5px; }
+  .schools td:nth-child(3) { text-align: right; }
+  .schools .money { grid-column: 1 / -1; order: 2; text-align: left !important; color: var(--muted); font-size: 12.5px; }
+  .schools .money::before { content: attr(data-label); }
 }
 
 /* The header and the footer of tqh.es, the same as on its other pages: a script of that site writes the rules between the marks. */

@@ -1,16 +1,18 @@
 // The expert mode on the page: it explains the governed province, asks its own worker for the work and puts the drawings and
 // the texts of web/expert.ts in place. The levers stay beside it and are those of the game (web/app.ts).
 import { activeLevers, hasRest, type Outcome } from '../src/contributions';
-import { inYears, type Levers } from '../src/game';
+import { DEFAULT_LEVERS, inYears, leverRanges, type Levers } from '../src/game';
 import type { Indicators } from '../src/indicators';
+import { SCHOOL_IDS, schoolLevers, schoolOf, type SchoolId } from '../src/schools';
 import { FACTORS, accountKnown, band } from '../src/uncertainty';
 import type { Pack } from '../src/types';
 import { CARDS, deltaLabel } from './cards';
 import { bandChart, driverLines, networkSvg, partsTable, skeleton, summary, testsText, waysTable } from './expert';
-import { ExpertJobs, TESTS, type ExpertReply } from './expert-jobs';
+import { CompareJobs, ExpertJobs, TESTS, type CompareReply, type ExpertReply } from './expert-jobs';
 import { crosshair, hideTip } from './hover';
 import { esc } from './linechart';
 import { carryGame } from './links';
+import { SCHOOLS, compareTable, compareText, holdsText, schoolCard } from './schools';
 
 /** A number and its unit stay on the same line. */
 const tight = (s: string) => s.replace(/(\d) (?=mil|€|%|M€|pts)/g, '$1\u00a0');
@@ -23,22 +25,42 @@ export class ExpertPanel {
   private view: ExpertView | null = null;
   private worker: Worker | null = null;
   private jobs = new ExpertJobs((r) => this.post(r), () => this.draw());
+  private schools = new CompareJobs((r) => this.post(r), () => this.drawSchools());
+  private sets: Levers[] = [];
 
-  constructor(private bundleUrl: string, private onTime: (quarter: number) => void) {
+  constructor(private bundleUrl: string, private onTime: (quarter: number) => void, private onLevers: (l: Levers) => void) {
+    $('#sc-pick').innerHTML = SCHOOL_IDS.map((id) => `<button type="button" data-school="${id}" aria-pressed="false">${esc(SCHOOLS[id].name)}</button>`).join('');
+    $('#sc-figure').innerHTML = CARDS.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('');
+    $('#sc-figure').addEventListener('change', (e) => this.choose((e.target as HTMLSelectElement).value as Outcome));
+    $('#sc-test').addEventListener('click', () => this.schools.test());
+    for (const at of ['#sc-pick', '#sc-table']) {
+      $(at).addEventListener('click', (e) => {
+        const b = (e.target as Element).closest<HTMLElement>('[data-school]');
+        if (!b || !this.view) return;
+        // Pressed again, it goes back to doing nothing, as a button that stays down does.
+        this.onLevers({ ...(b.getAttribute('aria-pressed') === 'true' ? DEFAULT_LEVERS : this.sets[SCHOOL_IDS.indexOf(b.dataset.school as SchoolId)]!) });
+      });
+    }
     $('#ex-time').addEventListener('input', (e) => this.onTime(Number((e.target as HTMLInputElement).value)));
     $('#ex-test').addEventListener('click', () => this.jobs.test());
     $('#ex-tiles').addEventListener('click', (e) => {
       const id = (e.target as Element).closest<HTMLElement>('[data-outcome]')?.dataset.outcome;
-      if (!id) return;
-      this.outcome = id as Outcome;
-      this.jobs.account(id === 'fiscal');
-      this.draw();
+      if (id) this.choose(id as Outcome);
     });
+  }
+
+  private choose(o: Outcome): void {
+    this.outcome = o;
+    this.jobs.account(o === 'fiscal');
+    this.draw();
   }
 
   show(v: ExpertView): void {
     this.view = v;
     this.jobs.set({ packId: v.packId, zone: v.zone, levers: { ...v.levers }, rest: hasRest(v.pack, v.levers), tests: v.packId !== 'lab' });
+    const today = v.base[0]!.zones[v.zone]!, ranges = leverRanges(v.pack, today);
+    this.sets = SCHOOL_IDS.map((id) => schoolLevers(id, ranges, today));
+    this.schools.set(v.packId, v.zone, this.sets);
     this.draw();
   }
 
@@ -46,10 +68,11 @@ export class ExpertPanel {
   private post(r: Parameters<Worker['postMessage']>[0]): void {
     if (!this.worker) {
       this.worker = new Worker(this.bundleUrl);
-      this.worker.onmessage = (e: MessageEvent<ExpertReply>) => this.jobs.received(e.data);
+      this.worker.onmessage = (e: MessageEvent<ExpertReply | CompareReply>) => { if (e.data.kind === 'compare') this.schools.received(e.data); else this.jobs.received(e.data); };
       this.worker.onerror = (e) => {
         this.worker = null; // the next question starts a new one
         this.jobs.broken(e.message || 'error');
+        this.schools.broken(e.message || 'error');
       };
     }
     this.worker.postMessage(r);
@@ -79,7 +102,7 @@ export class ExpertPanel {
       $('#ex-net').innerHTML = '';
       $('#ex-parts').innerHTML = '';
     } else if (!any) {
-      $('#ex-summary').textContent = 'Todavía no hay nada que explicar: mueve una palanca. Estos son los caminos por los que puede actuar cada medida.';
+      $('#ex-summary').textContent = 'Todavía no hay nada que explicar: mueve una palanca o abre una de las partidas de arriba. Estos son los caminos por los que puede actuar cada medida.';
       $('#ex-net').innerHTML = skeleton();
       $('#ex-parts').innerHTML = waysTable();
     } else if (!waiting) {
@@ -88,6 +111,33 @@ export class ExpertPanel {
       $('#ex-parts').innerHTML = partsTable(e!, o, q);
     }
     this.tests(v, any);
+    this.drawSchools();
+  }
+
+  /** The school whose game is on the levers, if any, and the six of them on the chosen figure. */
+  private drawSchools(): void {
+    const v = this.view;
+    if (!v) return;
+    const { schools: s, outcome: o } = this;
+    const today = v.base[0]!.zones[v.zone]!;
+    const on = schoolOf(v.levers, leverRanges(v.pack, today), today);
+    for (const b of document.querySelectorAll<HTMLElement>('#sc-pick [data-school]')) b.setAttribute('aria-pressed', String(b.dataset.school === on));
+    const card = on ? schoolCard(on) : '';
+    if ($('#sc-card').dataset.on !== String(on)) { $('#sc-card').innerHTML = card; $('#sc-card').dataset.on = String(on); }
+    $('#sc-card').hidden = !on;
+
+    $('#sc-title').textContent = `Las seis escuelas, en ${v.place}, en el año ${inYears(v.quarter)}`;
+    $<HTMLSelectElement>('#sc-figure').value = o;
+    const tested = s.testing && s.done >= TESTS && s.trials.length > 0;
+    const focused = document.activeElement instanceof HTMLElement && $('#sc-table').contains(document.activeElement) ? document.activeElement.dataset.school : undefined;
+    $('#sc-text').textContent = s.error ? 'No se ha podido calcular la comparación.' : !s.now ? 'Calculando las seis partidas…'
+      : tight(`${compareText(s.now, o, v.quarter, v.place)} ${holdsText(s.now, tested ? s.trials : [], o, v.quarter)}`.trim());
+    $('#sc-table').innerHTML = s.now ? compareTable(s.now, tested ? s.trials : [], o, v.quarter, v.place, on) : '';
+    if (focused) $(`#sc-table [data-school="${focused}"]`).focus({ preventScroll: true });
+    $('#sc-test').hidden = v.packId === 'lab' || s.testing || !s.now;
+    $('#sc-progress').hidden = !s.testing || s.done >= TESTS || Boolean(s.error);
+    $<HTMLProgressElement>('#sc-progress').value = s.done;
+    $('#sc-range').hidden = !tested;
   }
 
   /** The six figures of the province, straight from the game: they are there before anything is taken apart. */
