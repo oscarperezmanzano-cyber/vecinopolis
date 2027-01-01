@@ -80,6 +80,7 @@ def run(apply: bool) -> int:
     out = parse(RAW.read_bytes(), RAW.name).sort_values(["town", "year"])
     if out["town"].nunique() < MIN_TOWNS:
         raise AtlasError(f"only {out['town'].nunique()} municipalities")
+    out = out[out["town"].isin(pd.read_csv(OUT.parent / "land.csv")["town"])]  # the ones the check can use
     write_atomic(OUT, out[["town", "year", *NAMES.values()]].to_csv(index=False, lineterminator="\n").encode("utf-8"))
     LOG.info("%s: %d municipalities, %d rows", OUT.name, out["town"].nunique(), len(out))
     return 0

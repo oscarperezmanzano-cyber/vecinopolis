@@ -8,7 +8,7 @@ the flats let, per square metre (SERPAVI). Instrument: the share of land that co
 Each group is measured in the units of formRent: how much the households of the whole country fall, in per cent, for every
 1 % that rents rise. So the groups add up.
 
-Dry run by default: prints the estimates. Use --apply to write data/formation/es/census_{panel,estimates}.csv.
+Dry run by default: prints the estimates. Use --apply to write data/formation/es/census_{panel,estimates,first_stage}.csv.
 The reading, with the rule fixed and published before seeing any result, is in docs/review/2027-01-01-formrent-mayores-35.md.
 """
 from __future__ import annotations
@@ -139,6 +139,31 @@ def atlas_check(panel: pd.DataFrame) -> list[Estimate]:
             estimate(panel, "homes", "rent", ("push",), (*age, "spanish"), "atlas, same share of Spaniards", fixed=("town", "region_year"))]
 
 
+def first_stage(raw: pd.DataFrame, land: pd.DataFrame, index: pd.Series, towns: pd.Series) -> pd.DataFrame:
+    """Rents only: does free land move them every year as Chiocchio, Guner and Sanchez-Marcos (2026) publish (F of 95, 2014
+    to 2022 without 2020, each municipality on its own)? It tells a wrong map from a weak period."""
+    t = raw.set_index(raw["CUMUN"].astype(int)).apply(pd.to_numeric, errors="coerce")
+    d = pd.concat([pd.DataFrame({"town": t.index, "year": y, "rent": np.log(t[f"ALQM2_LV_M_VC_{y % 100}"]).to_numpy()}) for y in range(2014, 2025)])
+    d = d.merge(land[["town", "share_free"]], on="town").dropna().assign(weight=1.0)
+    d["push"] = d["share_free"] * np.log(d["year"].map(index))
+    d["province"] = d["town"] // 1000
+    rows = []
+    for years, use in {"2014-2022 without 2020": d["year"].le(2022) & d["year"].ne(2020), "2015-2024": d["year"].ge(2015)}.items():
+        for who, inside in {"all": use, "panel": use & d["town"].isin(towns)}.items():
+            for errors in ("town", "province"):
+                e = estimate(d[inside].assign(zone=d[errors]), "rent", "push", fixed=("town", "year"), weighted=False)
+                rows.append({"years": years, "towns": who, "errors_by": errors, "coef": e.b, "f": (e.b / e.se) ** 2, "n_towns": d[inside]["town"].nunique()})
+    return pd.DataFrame(rows)
+
+
+def flipped(interval: str) -> str:
+    """The same interval with the sign of formRent, which is minus the coefficient."""
+    if ".." not in interval:
+        return interval
+    lo, hi = map(float, interval.split(".."))
+    return f"{-hi + 0:.2f}..{-lo + 0:.2f}"
+
+
 def verdict(table: list[Estimate]) -> Verdict:
     """The rule, with formRent as minus the coefficient."""
     e = {x.outcome: x for x in table if x.spec == "main"}
@@ -166,8 +191,11 @@ def run(apply: bool) -> int:
     table = specifications(cells, towns, land, rent)
     for e in table:
         LOG.info("%-30s %-6s formRent %+.3f (%+.3f to %+.3f)  F %5.1f  %d towns", e.spec, e.outcome, -e.b, -e.hi90, -e.lo90, e.first_f, e.n)
-    panel = atlas_panel(pd.read_csv(DATA / "atlas.csv"), land, pd.read_excel(SERPAVI, sheet_name="Municipios",
-                        usecols=["CUMUN", *(f"ALQM2_LV_M_VC_{y % 100}" for y in ATLAS_YEARS)]), national_rent(), build(cells, towns, land, rent)["town"])
+    used = build(cells, towns, land, rent)["town"]
+    yearly = pd.read_excel(SERPAVI, sheet_name="Municipios", usecols=["CUMUN", *(f"ALQM2_LV_M_VC_{y}" for y in range(14, 25))])
+    stage = first_stage(yearly, land, national_rent(), used)
+    LOG.info("does free land move rents?\n%s", stage.round(2).to_string(index=False))
+    panel = atlas_panel(pd.read_csv(DATA / "atlas.csv"), land, yearly, national_rent(), used)
     check = atlas_check(panel)
     for e in check:
         LOG.info("%-37s formRent %+.3f (%+.3f to %+.3f)  F %5.1f  %d rows", e.spec, -e.b, -e.hi90, -e.lo90, e.first_f, e.n)
@@ -177,7 +205,8 @@ def run(apply: bool) -> int:
         main = build(cells, towns, land, rent)
         write_atomic(DATA / "census_panel.csv", main.drop(columns="one").round(6).to_csv(index=False, lineterminator="\n").encode("utf-8"))
         rows = pd.DataFrame([{"spec": e.spec, "group": e.outcome, "method": e.method, "formRent": -e.b, "se": e.se, "lo90": -e.hi90,
-                              "hi90": -e.lo90, "first_f": e.first_f, "towns": e.n, "provinces": e.zones, "ar90": e.ar90} for e in [*table, *check]])
+                              "hi90": -e.lo90, "first_f": e.first_f, "towns": e.n, "provinces": e.zones, "ar90": flipped(e.ar90)} for e in [*table, *check]])
+        write_atomic(DATA / "census_first_stage.csv", stage.round(4).to_csv(index=False, lineterminator="\n").encode("utf-8"))
         write_atomic(DATA / "census_estimates.csv", rows.round(4).to_csv(index=False, lineterminator="\n").encode("utf-8"))
     return 0
 

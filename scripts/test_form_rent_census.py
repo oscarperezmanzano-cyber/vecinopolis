@@ -100,6 +100,29 @@ class Rents(unittest.TestCase):
         self.assertAlmostEqual(r.iloc[0], np.log(2))
 
 
+class Signs(unittest.TestCase):
+    def test_the_robust_interval_changes_sign_with_the_rest(self):
+        self.assertEqual([F.flipped(x) for x in ("-0.16..-0.02", "-0.03..3.00", "0.00..1.00", "empty", "")],
+                         ["0.02..0.16", "-3.00..0.03", "-1.00..0.00", "empty", ""])
+
+
+class FirstStage(unittest.TestCase):
+    def test_sees_a_map_that_moves_rents_and_one_that_does_not(self):
+        rng = np.random.default_rng(2)
+        index = pd.Series({y: 100 * 1.03 ** (y - 2014) for y in range(2014, 2025)})
+        land = pd.DataFrame({"town": [p * 1000 + i for p in PROVINCES for i in range(1, 6)]})
+        land["share_free"] = rng.uniform(0.2, 1, len(land))
+        raw = pd.DataFrame({"CUMUN": [f"{t:05d}" for t in land["town"]]})
+        for y in range(14, 25):
+            raw[f"ALQM2_LV_M_VC_{y}"] = np.exp(2 - 0.6 * land["share_free"] * np.log(index[2000 + y]) + rng.normal(0, 0.02, len(land)))
+        good = F.first_stage(raw, land, index, land["town"][:100])
+        np.testing.assert_allclose(good["coef"], -0.6, atol=0.1)
+        self.assertGreater(good["f"].min(), 50)
+        self.assertEqual(good["n_towns"].unique().tolist(), [250, 100])
+        bad = F.first_stage(raw, land.assign(share_free=rng.permutation(land["share_free"])), index, land["town"][:100])
+        self.assertLess(bad["f"].max(), 15)
+
+
 class Rule(unittest.TestCase):
     def table(self, **change):
         """(formRent, half width) by group."""
