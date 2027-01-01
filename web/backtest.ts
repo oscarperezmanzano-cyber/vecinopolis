@@ -1,5 +1,6 @@
 // The backtest page: what the reference fit gives for 2008-2025 against the official series, province by province.
 // No engine here: every number comes from the report written by scripts/report_es.py.
+import { crosshair, hideTip } from './hover';
 import { dotChart, esc, lineChart, type Dot, type LineChart } from './linechart';
 import { KEYS, REPORT, SERIES, SPANS, change, percent, provinces, signed, type SeriesKey, type Span } from './report';
 import { TILE_GRIDS } from './tilegrid';
@@ -61,64 +62,14 @@ function renderZone(): void {
   renderMap();
 }
 
-const tip = $('#tip');
-function showTip(x: number, y: number, title: string, lines: [string, string, string][]): void {
-  tip.replaceChildren();
-  const h = document.createElement('p');
-  h.textContent = title;
-  tip.append(h);
-  for (const [cls, value, label] of lines) {
-    const row = document.createElement('div');
-    const key = document.createElement('i'), strong = document.createElement('b'), span = document.createElement('span');
-    key.className = cls;
-    strong.textContent = value;
-    span.textContent = label;
-    row.append(key, strong, span);
-    tip.append(row);
-  }
-  tip.hidden = false;
-  const w = tip.offsetWidth, hgt = tip.offsetHeight;
-  tip.style.left = `${Math.max(8, Math.min(x + 14, innerWidth - w - 8))}px`;
-  tip.style.top = `${Math.max(8, Math.min(y - hgt - 10, innerHeight - hgt - 8))}px`;
-}
-const hideTip = () => { tip.hidden = true; };
-
-/** Crosshair that snaps to the nearest period; left and right arrows move it from the keyboard. */
 function hover(fig: HTMLElement, c: LineChart, key: SeriesKey): void {
   const s = R.zones[zone]![key]!;
-  const svg = fig.querySelector('svg')!;
-  const rule = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-  for (const [k, v] of Object.entries({ y1: c.top, y2: c.bottom, stroke: '#6d675c', 'stroke-width': 1, visibility: 'hidden' })) rule.setAttribute(k, String(v));
-  svg.append(rule);
-  svg.setAttribute('tabindex', '0');
-  let at = s.periods.length - 1;
-  const show = (i: number) => {
-    at = Math.max(0, Math.min(s.periods.length - 1, i));
-    const box = svg.getBoundingClientRect();
-    const x = c.x[at]!;
-    rule.setAttribute('x1', String(x));
-    rule.setAttribute('x2', String(x));
-    rule.setAttribute('visibility', 'visible');
+  crosshair(fig.querySelector('svg')!, c, (at) => {
     const d = s.data[at]!, m = s.model[at]!;
-    showTip(box.left + (x / c.width) * box.width, box.top + 60, `${nameOf(zone)}, ${s.periods[at]!.replace('Q', 'T')}`,
-      [['k-data', SERIES[key].fmt(d), 'dato'], ['k-model', SERIES[key].fmt(m), 'modelo'], ['', signed(m / d - 1), 'diferencia']]);
-  };
-  const hide = () => { rule.setAttribute('visibility', 'hidden'); hideTip(); };
-  svg.addEventListener('pointermove', (e) => {
-    const box = svg.getBoundingClientRect();
-    const x = ((e.clientX - box.left) / box.width) * c.width;
-    let best = 0;
-    c.x.forEach((v, i) => { if (Math.abs(v - x) < Math.abs(c.x[best]! - x)) best = i; });
-    show(best);
-  });
-  svg.addEventListener('pointerleave', hide);
-  svg.addEventListener('focus', () => show(at));
-  svg.addEventListener('blur', hide);
-  svg.addEventListener('keydown', (e) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (step === undefined) return;
-    e.preventDefault();
-    show(at + step);
+    return {
+      title: `${nameOf(zone)}, ${s.periods[at]!.replace('Q', 'T')}`,
+      lines: [['k-data', SERIES[key].fmt(d), 'dato'], ['k-model', SERIES[key].fmt(m), 'modelo'], ['', signed(m / d - 1), 'diferencia']],
+    };
   });
 }
 

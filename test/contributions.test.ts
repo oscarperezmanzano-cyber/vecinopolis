@@ -25,6 +25,13 @@ describe('one province on its own', () => {
     const alone = simulate(one, { quarters: 12, policy: leversToPolicy(ALL, one, 0) }).series;
     for (const q of [1, 12]) expect(alone[q]!.zones[0]).toEqual(whole[q]!.zones[madrid]);
   });
+  it('of a small province too, up to the tolerance of the calibration, which stops earlier with one zone', () => {
+    const soria = es.zones.findIndex((z) => z.id === 'soria'), one = subPack(es, [soria]);
+    const l = lv({ vacancySurcharge: 1.1, supply: 2 });
+    const whole = simulate(es, { quarters: 32, policy: leversToPolicy(l, es, soria) }).series[32]!.zones[soria]!;
+    const alone = simulate(one, { quarters: 32, policy: leversToPolicy(l, one, 0) }).series[32]!.zones[0]!;
+    for (const k of ['rent', 'youngEffort', 'youngEmancipation', 'stockRent', 'homeless'] as const) expect(Math.abs(alone[k] / whole[k] - 1), k).toBeLessThan(5e-4);
+  });
 });
 
 describe('a measure acts through separate channels', () => {

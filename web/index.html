@@ -37,6 +37,14 @@
     </div>
   </header>
 
+  <div class="modes">
+    <div role="group" aria-label="Modo">
+      <button id="mode-game" type="button" aria-pressed="true">Juego</button>
+      <button id="mode-expert" type="button" aria-pressed="false">Modo experto</button>
+    </div>
+    <p class="help">El modo experto abre tu partida por dentro: cuánto aporta cada medida y por dónde actúa.</p>
+  </div>
+
   <p class="first-run">Calculando ocho años en 52 provincias…</p>
   <main id="contenido" tabindex="-1" class="grid">
     <aside class="panel" aria-label="Palancas">
@@ -94,6 +102,39 @@
         <div id="case-out"></div>
       </form>
     </section>
+
+    <section id="expert" class="expert" aria-labelledby="ex-title" hidden>
+      <div class="stage-head">
+        <h2 id="ex-title">Por qué cambia cada cifra</h2>
+        <p id="ex-busy" class="busy" role="status" hidden></p>
+      </div>
+      <p id="ex-where" class="hint"></p>
+      <div id="ex-tiles" class="ex-tiles" role="group" aria-label="Cifra que se explica"></div>
+      <label class="time">Línea temporal <input type="range" id="ex-time" min="0" max="32" step="1"> <output id="ex-year" for="ex-time"></output></label>
+      <p id="ex-summary" class="ex-summary" aria-live="polite"></p>
+      <figure class="ex-net">
+        <ul class="ex-keys"><li><i class="up"></i>Empuja la cifra hacia arriba</li><li><i class="down"></i>La empuja hacia abajo</li><li><i class="nil"></i>Nada o casi nada</li></ul>
+        <div id="ex-net"></div>
+        <figcaption>De la medida, por dónde actúa, a la cifra. Cada banda es tan ancha como lo que aporta. El color dice hacia dónde empuja, no si es bueno o malo.</figcaption>
+      </figure>
+      <div id="ex-parts" class="scroll"></div>
+      <details class="ex-how"><summary>Cómo se reparte entre las medidas</summary>
+        <p>Dos medidas juntas no suman lo que harían por separado. Lo que aporta cada una es la media de lo que añade al ponerla en cualquier orden posible (valor de Shapley). Dentro de cada medida se cuenta primero lo que pasaría si nadie cambiara de conducta, y después lo que añaden las reacciones de caseros y hogares. Las partes suman justo el cambio que ves en el juego.</p>
+        <p>«Ella sola» es lo que haría esa medida sin las demás.</p></details>
+
+      <div id="ex-tests" class="ex-tests">
+        <h3>¿Y si los supuestos fueran otros?</h3>
+        <p id="ex-tests-text" role="status"></p>
+        <button id="ex-test" type="button">Hacer 200 pruebas</button>
+        <progress id="ex-progress" max="200" value="0" aria-label="Pruebas hechas" hidden></progress>
+        <figure id="ex-band-wrap" class="ex-band" hidden>
+          <ul class="ex-keys"><li><i class="band"></i>Nueve de cada diez pruebas</li><li><i class="line"></i>Tu partida</li></ul>
+          <div id="ex-band"></div>
+          <figcaption>Cambio de la cifra frente a no hacer nada, año a año. Tu partida puede ir pegada al borde o salirse algún año: el valor que usa el juego no siempre está en medio de lo razonable.</figcaption>
+        </figure>
+        <div id="ex-drivers"></div>
+      </div>
+    </section>
   </main>
 
   <details id="simplify" class="simplify">
@@ -119,6 +160,8 @@
 <!-- /tqh-shell -->
 
   <button id="peek" class="peek" type="button" hidden></button>
+
+  <div id="tip" class="tip" hidden></div>
 
   <section id="tour" class="tour" aria-labelledby="tour-title" hidden>
     <p id="tour-count" class="tour-count"></p>

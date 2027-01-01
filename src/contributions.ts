@@ -44,7 +44,10 @@ export interface Explanation {
 
 export const activeLevers = (l: Levers): (keyof Levers)[] => (Object.keys(DEFAULT_LEVERS) as (keyof Levers)[]).filter((k) => l[k] !== DEFAULT_LEVERS[k]);
 
-/** True if no household changes zone because of a measure: then each zone can be run on its own, with the same results. */
+/**
+ * True if no household changes zone because of a measure: then each zone can be run on its own. The results are those of the
+ * whole country up to the tolerance of the t0 calibration (init.ts, CALIB_TOL), which stops earlier with one zone: under 0.05 %.
+ */
 export const separable = (pack: Pack): boolean => pack.baseShock.arrivals !== undefined;
 
 /** The pack with only some of its zones. */

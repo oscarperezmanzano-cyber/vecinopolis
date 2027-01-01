@@ -59,6 +59,19 @@
     </section>
 
     <section>
+      <h2>De dónde sale cada cifra de tu partida</h2>
+      <p>El <b>modo experto</b> del simulador reparte el cambio de cada cifra entre tus medidas, y dentro de cada una entre las vías por las que actúa:</p>
+      <ul class="misses">
+        <li><b>Lo que se paga.</b> El precio que marca un tope, la ayuda, el recargo. Es lo que pasaría si nadie cambiara de conducta.</li>
+        <li><b>Qué hacen los caseros.</b> Los pisos que entran o salen del alquiler largo porque cambia lo que renta cada uso.</li>
+        <li><b>Quién busca casa.</b> Los hogares que se forman o eligen otra cosa porque cambia lo que les cuesta.</li>
+        <li><b>Qué se construye.</b> La obra privada y la pública.</li>
+      </ul>
+      <p>Dos medidas juntas no suman lo que harían por separado, así que hay que elegir una regla para repartir lo que tienen en común. Usamos el valor de Shapley (1953): la media de lo que añade cada medida al ponerla en todos los órdenes posibles. Dentro de cada medida se cuenta primero lo que se paga y después, también en media, las reacciones de caseros y hogares (Owen, 1977). Las partes suman justo el cambio que enseña el juego. Otra regla daría otro reparto, pero el mismo total.</p>
+      <p>Allí mismo puedes repetir tu partida 200 veces cambiando a la vez los <b id="nfactors-expert"></b> supuestos de arriba. Las pruebas son siempre las mismas, para que cualquiera pueda comprobarlas.</p>
+    </section>
+
+    <section>
       <h2>Lo que los datos no permiten medir</h2>
       <p id="ident-text"></p>
       <div class="scroll"><table id="ident" class="plain"></table></div>

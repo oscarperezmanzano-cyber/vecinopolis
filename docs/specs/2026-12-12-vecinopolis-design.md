@@ -359,6 +359,24 @@ fases F4–F8.
 `site/`, que se sube al proyecto de Cloudflare Pages `tqh-vecinopolis`; el Worker `tqh-edge` (repo de TQH) lo sirve bajo `/vecinopolis/`. Ningún economista lo ha
 revisado todavía, y la ficha lo dice.
 
+### 13.1 Modo experto (F5, 2027-01-01)
+
+Cambia el mapa y las tarjetas por la red de causas del §5, para la provincia que se gobierna. Las palancas son las del juego.
+
+- **Canales.** `step()` admite una política distinta para cada vía por la que una medida llega al mercado (`Ports`): `money` (quién paga qué; no
+  mueve cantidades), `landlords` (decisión de uso), `households` (formación, elección de tenencia) y `works` (obra privada y pública). Con la
+  misma política en las cuatro, el modelo es el de siempre: los tests de referencia no cambian.
+- **Reparto.** Entre medidas, valor de Shapley: media de lo que añade cada una en todos los órdenes. Dentro de cada medida, `money` primero y
+  después `landlords` y `households`, en media de sus dos órdenes (valor de Owen con ese orden fijado). Las partes suman el cambio total de cada
+  indicador en cada trimestre. Un solo Shapley sobre todos los pares medida-canal no sirve: promedia mundos donde los caseros reaccionan a un tope
+  que nadie aplica, y ahí el alquiler se dispara.
+- **Coste.** Con los hogares de cada provincia dados (`baseShock.arrivals` del paquete), cada provincia es independiente y se simula sola. El resultado
+  es el del país entero, salvo la tolerancia de la calibración de t0 (menos del 0,05 %). La cuenta pública necesita las otras
+  51 si hay medidas nacionales: se calculan solo cuando se abre esa cifra.
+- **Incertidumbre.** 200 sorteos (hipercubo latino, semilla fija) de los factores de `data/fit/es/sensitivity/report.json`, cada uno con su línea
+  base. Se enseñan la franja del 5 al 95 %, en cuántas pruebas se mantiene el signo y los supuestos con más correlación de rangos al cuadrado
+  (a partir de 0,05). La cuenta pública con medidas nacionales queda fuera: habría que repetir el país entero.
+
 ## 14. Preguntas abiertas para Oscar
 
 1. ~~Nombre~~ → **Vecinópolis** (2026-12-12).
