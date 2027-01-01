@@ -4,9 +4,10 @@ import { readFileSync } from 'node:fs';
 import { esRoutes } from './routes';
 import { DEFAULT_LEVERS, leversToPolicy, type Levers } from '../src/game';
 import type { Indicators } from '../src/indicators';
-import { parsePack, parseParamOverrides } from '../src/packio';
+import { parsePack } from '../src/packio';
 import { simulate } from '../src/simulate';
-import type { Pack, Policy } from '../src/types';
+import type { Policy } from '../src/types';
+import { packWith } from '../src/uncertainty';
 
 const Q = 32;
 const [file, from, to] = process.argv.slice(2);
@@ -22,9 +23,7 @@ const mean = (s: Indicators[], w: number[], get: (z: Indicators['zones'][number]
   s[Q]!.zones.reduce((a, z, i) => a + w[i]! * get(z), 0) / w.reduce((a, x) => a + x, 0);
 
 function outputs(x: Record<string, number>): Record<string, number> {
-  const { rate, pace, ...params } = x;
-  const b = es.baseShock;
-  const pack: Pack = { ...es, params: parseParamOverrides(params, es.params), baseShock: { ...b, i: rate ?? b.i, natural: (pace ?? 1) * b.natural!, arrivals: b.arrivals!.map((a) => (pace ?? 1) * a) } };
+  const pack = packWith(es, x);
   const base = simulate(pack, { quarters: Q }).series;
   const w = base[0]!.zones.map((z) => z.households);
   const run = (k: string) => {
