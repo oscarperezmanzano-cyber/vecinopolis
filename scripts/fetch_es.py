@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import io
 import json
 import logging
@@ -34,10 +35,10 @@ ROOT = Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "data" / "catalog" / "es.json"
 RAW = ROOT / "data" / "raw" / "es"
 
-# Official publishers only: INE (Tempus API and jaxi CSV exports), the housing ministry CDNs (MIVAU) and the
-# judiciary's council (CGPJ).
+# Official publishers only: INE (Tempus API and jaxi CSV exports), the housing ministry CDNs (MIVAU), the judiciary's
+# council (CGPJ) and the map services of the geographic institute (IGN).
 ALLOWED_HOSTS = frozenset({"servicios.ine.es", "www.ine.es", "cdn.mivau.gob.es", "cdn.transportes.gob.es",
-                           "www.poderjudicial.es"})
+                           "www.poderjudicial.es", "servicios.idee.es"})
 INE_TABLE_URL = "https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/{table}"
 MAX_BYTES = 60 * 1024 * 1024
 HARD_MAX_MB = 120
@@ -110,12 +111,15 @@ def fetch(url: str, opener=_OPENER, limit: int = MAX_BYTES) -> bytes:
         with opener.open(req, timeout=TIMEOUT_S) as resp:
             if resp.status != 200:
                 raise FetchError(f"HTTP {resp.status} for {url}")
-            return read_capped(resp, limit)
+            data = read_capped(resp, limit)
+            if resp.length:  # what http.client still expects: read(n) does not complain when the connection is cut
+                raise FetchError(f"{url} was cut: {resp.length} bytes missing")
+            return data
     except FetchError:
         raise
     except urllib.error.HTTPError as e:
         raise FetchError(f"HTTP {e.code} for {url}") from e
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as e:
         raise FetchError(f"network error for {url}: {e}") from e
 
 

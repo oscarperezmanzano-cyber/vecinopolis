@@ -30,7 +30,7 @@ households of ages 45-64,lnh_45_64,ln_ipva,IV enclave+tourism,-0.970173,0.267066
 PLACEBO households of ages 65+,lnh_65p,ln_ipva,OLS,-0.209516,0.151527,-0.463768,0.044736,,672,48,
 PLACEBO households of ages 65+,lnh_65p,ln_ipva,IV enclave+tourism,-0.859337,0.27576,-1.322042,-0.396632,13.555391,672,48,-1.77..-0.39
 "living with a parent, 16_24 (points)",home_16_24,ln_ipva,OLS,0.064576,0.03769,0.001334,0.127818,,672,48,
-"living with a parent, 16_24 (points)",home_16_24,ln_ipva,IV enclave+tourism,0.138902,0.090014,-0.012135,0.28994,13.555391,672,48,-0.00..0.41
+"living with a parent, 16_24 (points)",home_16_24,ln_ipva,IV enclave+tourism,0.138902,0.090014,-0.012135,0.28994,13.555391,672,48,0.00..0.41
 "living with a parent, 25_34 (points)",home_25_34,ln_ipva,OLS,0.320718,0.150045,0.068953,0.572482,,672,48,
 "living with a parent, 25_34 (points)",home_25_34,ln_ipva,IV enclave+tourism,0.689017,0.271388,0.233647,1.144386,13.555391,672,48,0.18..1.41
 "living with a parent, 35_44 (points)",home_35_44,ln_ipva,OLS,0.129885,0.115221,-0.063448,0.323217,,672,48,

@@ -1,0 +1,13 @@
+years,towns,errors_by,coef,f,n_towns
+2014-2022 without 2020,all,town,-0.8167,86.3121,753
+2014-2022 without 2020,all,province,-0.8167,22.4492,753
+2014-2022 without 2020,panel,town,-0.648,38.8907,347
+2014-2022 without 2020,panel,province,-0.648,14.9095,347
+2015-2024,all,town,-0.5767,47.8094,753
+2015-2024,all,province,-0.5767,6.2636,753
+2015-2024,panel,town,-0.3609,14.0694,347
+2015-2024,panel,province,-0.3609,3.5017,347
+2016-2023,all,town,-0.679,54.62,753
+2016-2023,all,province,-0.679,8.2835,753
+2016-2023,panel,town,-0.467,19.7226,347
+2016-2023,panel,province,-0.467,5.5003,347

@@ -9,6 +9,7 @@ import unittest
 import urllib.request
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fetch_es as f  # noqa: E402
@@ -75,6 +76,43 @@ class Redirects(unittest.TestCase):
             req = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}/x")
             with self.assertRaises(f.FetchError):
                 f._OPENER.open(req, timeout=5)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+
+class _Cut(http.server.BaseHTTPRequestHandler):
+    """Closes the connection halfway, with a declared length or in chunks."""
+
+    def do_GET(self):  # noqa: N802
+        if self.path == "/chunks":
+            self.protocol_version = "HTTP/1.1"
+            self.send_response(200)
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            self.wfile.write(b"100\r\npartial")
+        else:
+            self.send_response(200)
+            self.send_header("Content-Length", "7" if self.path == "/whole" else "1000")
+            self.end_headers()
+            self.wfile.write(b"partial")
+        self.close_connection = True
+
+    def log_message(self, *a):
+        pass
+
+
+class CutDownloads(unittest.TestCase):
+    def test_half_a_file_is_not_a_file(self):
+        srv = http.server.HTTPServer(("127.0.0.1", 0), _Cut)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{srv.server_port}"
+        try:
+            with mock.patch.object(f, "check_url", side_effect=lambda u: u):  # only to reach a local server
+                self.assertEqual(f.fetch(base + "/whole"), b"partial")
+                for path in ("/length", "/chunks"):
+                    with self.subTest(path=path), self.assertRaises(f.FetchError):
+                        f.fetch(base + path)
         finally:
             srv.shutdown()
             srv.server_close()
