@@ -14,6 +14,7 @@ The reading, with the rule fixed and published before seeing any result, is in d
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 from dataclasses import dataclass
@@ -38,6 +39,7 @@ CONTROLS = ("log_people", "abroad", "unemployment")
 PUBLISHED_YOUNG = (0.011588, 0.08086, 0.150132)  # lowest, value, highest: data/formation/es/converted.csv, all through rents
 MAX_HALF_WIDTH = 0.10
 MADRID, BARCELONA = 28079, 8019
+ATLAS_YEARS = range(2015, 2025)
 # Autonomous community of each province, by INE codes.
 REGION = {p: r for r, ps in {
     1: (4, 11, 14, 18, 21, 23, 29, 41), 2: (22, 44, 50), 3: (33,), 4: (7,), 5: (35, 38), 6: (39,), 7: (5, 9, 24, 34, 37, 40, 42, 47, 49),
@@ -116,6 +118,27 @@ def specifications(cells: pd.DataFrame, towns: pd.DataFrame, land: pd.DataFrame,
     return out
 
 
+def atlas_panel(atlas: pd.DataFrame, land: pd.DataFrame, raw: pd.DataFrame, index: pd.Series, towns: pd.Series) -> pd.DataFrame:
+    """Households per adult of every age, each year, in the same municipalities (outside check, it decides nothing)."""
+    a = atlas[atlas["town"].isin(towns)].copy()
+    a["homes"] = np.log(1 / (a["size"] * (1 - a["under18"] / 100)))
+    t = raw.set_index(raw["CUMUN"].astype(int)).apply(pd.to_numeric, errors="coerce")
+    rent = pd.concat([pd.DataFrame({"town": t.index, "year": y, "rent": np.log(t[f"ALQM2_LV_M_VC_{y % 100}"]).to_numpy()}) for y in ATLAS_YEARS])
+    a = a.merge(rent, on=["town", "year"]).merge(land[["town", "share_free"]], on="town")
+    a["push"] = a["share_free"] * np.log(a["year"].map(index))
+    a["zone"] = a["town"] // 1000
+    a["region_year"] = a["zone"].map(REGION).astype(str) + "-" + a["year"].astype(str)
+    a["weight"] = a["people"].groupby(a["town"]).transform("first")
+    return a.dropna(subset=["homes", "rent", "push", "over65", "age", "spanish"])
+
+
+def atlas_check(panel: pd.DataFrame) -> list[Estimate]:
+    age = ("over65", "age")
+    return [estimate(panel, "homes", "rent", ("push",), age, "atlas", fixed=("town", "region_year")),
+            estimate(panel, "homes", "rent", ("push",), age, "atlas, without regions", fixed=("town", "year")),
+            estimate(panel, "homes", "rent", ("push",), (*age, "spanish"), "atlas, same share of Spaniards", fixed=("town", "region_year"))]
+
+
 def verdict(table: list[Estimate]) -> Verdict:
     """The rule, with formRent as minus the coefficient."""
     e = {x.outcome: x for x in table if x.spec == "main"}
@@ -123,6 +146,13 @@ def verdict(table: list[Estimate]) -> Verdict:
     return Verdict(first_stage=mid.first_f >= 10, control_65=old.lo90 <= 0 <= old.hi90,
                    young=-young.hi90 <= PUBLISHED_YOUNG[2] and -young.lo90 >= PUBLISHED_YOUNG[0],
                    precise=(mid.hi90 - mid.lo90) / 2 <= MAX_HALF_WIDTH)
+
+
+def national_rent(raw: Path = ROOT / "data" / "raw" / "es") -> pd.Series:
+    for s in json.loads((raw / "rent_index_province.json").read_text(encoding="utf-8")):
+        if s["Nombre"].strip() == "Total Nacional. Total. Índice.":
+            return pd.Series({d["Anyo"]: float(d["Valor"]) for d in s["Data"] if d["Valor"]})
+    raise ValueError("rent_index_province.json: no national index")
 
 
 def load() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.Series]:
@@ -136,13 +166,18 @@ def run(apply: bool) -> int:
     table = specifications(cells, towns, land, rent)
     for e in table:
         LOG.info("%-30s %-6s formRent %+.3f (%+.3f to %+.3f)  F %5.1f  %d towns", e.spec, e.outcome, -e.b, -e.hi90, -e.lo90, e.first_f, e.n)
+    panel = atlas_panel(pd.read_csv(DATA / "atlas.csv"), land, pd.read_excel(SERPAVI, sheet_name="Municipios",
+                        usecols=["CUMUN", *(f"ALQM2_LV_M_VC_{y % 100}" for y in ATLAS_YEARS)]), national_rent(), build(cells, towns, land, rent)["town"])
+    check = atlas_check(panel)
+    for e in check:
+        LOG.info("%-37s formRent %+.3f (%+.3f to %+.3f)  F %5.1f  %d rows", e.spec, -e.b, -e.hi90, -e.lo90, e.first_f, e.n)
     v = verdict(table)
     LOG.info("%s -> %s", v, "holds" if v.holds else "does not hold")
     if apply:
         main = build(cells, towns, land, rent)
         write_atomic(DATA / "census_panel.csv", main.drop(columns="one").round(6).to_csv(index=False, lineterminator="\n").encode("utf-8"))
         rows = pd.DataFrame([{"spec": e.spec, "group": e.outcome, "method": e.method, "formRent": -e.b, "se": e.se, "lo90": -e.hi90,
-                              "hi90": -e.lo90, "first_f": e.first_f, "towns": e.n, "provinces": e.zones} for e in table])
+                              "hi90": -e.lo90, "first_f": e.first_f, "towns": e.n, "provinces": e.zones, "ar90": e.ar90} for e in [*table, *check]])
         write_atomic(DATA / "census_estimates.csv", rows.round(4).to_csv(index=False, lineterminator="\n").encode("utf-8"))
     return 0
 

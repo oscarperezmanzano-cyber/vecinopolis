@@ -35,3 +35,9 @@ Escrita y subida el 2027-01-01, antes de descargar los microdatos de los censos.
 
 **Contraste aparte, que no decide.** El tamaño medio del hogar del Atlas de Distribución de Renta (INE, 2015–2024) da los hogares por adulto de cada municipio, de todas las edades, cada año. Con el mismo instrumento multiplicado por la
 evolución nacional del alquiler, debería dar un total compatible con la suma de los grupos.
+
+### Detalle del contraste: después del resultado principal y antes de calcularlo
+
+El resultado principal ya se conoce y no cumple la regla (F de 2,5). El contraste se fija aquí en tres variantes, que se publican las tres: con efectos de municipio y de comunidad por año, que es la que corresponde al resultado principal; con
+efectos de municipio y de año, como el estudio original; y la primera añadiendo el peso de los españoles, porque a las ciudades con poco suelo también llega más gente de fuera. Todas descuentan la edad media y el peso de los mayores de 65.
+Sigue sin decidir nada.

@@ -68,6 +68,29 @@ class Estimate(unittest.TestCase):
         self.assertEqual(sorted(F.REGION), list(range(1, 53)))
 
 
+class Atlas(unittest.TestCase):
+    def test_recovers_the_effect_on_every_household(self):
+        rng = np.random.default_rng(3)
+        index = pd.Series({y: 100 * 1.03 ** (y - 2015) for y in F.ATLAS_YEARS})
+        atlas, land, raw = [], [], []
+        for i in range(200):
+            town, free, level = PROVINCES[i % len(PROVINCES)] * 1000 + 1 + i, rng.uniform(0.2, 1), rng.normal(1, 0.1)
+            row = {"CUMUN": f"{town:05d}"}
+            for y in F.ATLAS_YEARS:
+                good = rng.normal(0, 0.02)
+                rent = 2 + level - 0.6 * free * np.log(index[y]) + good
+                row[f"ALQM2_LV_M_VC_{y % 100}"] = np.exp(rent)
+                size = 1 / (np.exp(-0.7 - 0.2 * rent + 0.5 * good) * 0.8)
+                atlas.append((town, y, 42 + rng.normal(), 20.0, 20 + rng.normal(), size, 25.0, 90 + rng.normal(), 50_000))
+            raw.append(row)
+            land.append((town, free))
+        a = pd.DataFrame(atlas, columns=["town", "year", "age", "under18", "over65", "size", "alone", "spanish", "people"])
+        land = pd.DataFrame(land, columns=["town", "share_free"])
+        check = F.atlas_check(F.atlas_panel(a, land, pd.DataFrame(raw), index, land["town"]))
+        for e in check:
+            self.assertAlmostEqual(-e.b, 0.2, delta=0.03, msg=e.spec)
+
+
 class Rents(unittest.TestCase):
     def test_needs_enough_leases_in_both_years(self):
         raw = pd.DataFrame({"CUMUN": ["01001", "02002", "03003"], "BI_ALVHEPCO_TVC_11": [100, 99, None], "BI_ALVHEPCO_TVC_21": [100, 500, 500],
