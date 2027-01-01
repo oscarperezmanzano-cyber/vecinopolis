@@ -16,6 +16,7 @@ import { DEFAULT_PACK, PACKS, packEntry } from './packs';
 import { sectionSvg } from './section';
 import { cardFor, drawCard } from './share';
 import { carryGame } from './links';
+import { schoolLevers, schoolOf } from '../src/schools';
 import { ExpertPanel } from './expert-panel';
 import type { TourView } from './tour';
 import { Tour } from './tour-panel';
@@ -188,11 +189,13 @@ function loadPack(id: string, zoneId: string | undefined, wanted: Partial<Levers
 
 function setGoverned(zi: number): void {
   if (loading || !zones[zi]) return;
+  const school = schoolOf(levers, ranges!, base[0]!.zones[governed]!);
   governed = zi;
   viewed = zi;
   ranges = leverRanges(packEntry(packId)!.load(), base[0]!.zones[governed]!);
   // Local levers are sized to the province: switching province switches them off rather than carry a Madrid number to Soria.
-  levers = clampLevers({ ...levers, rentCap: null, strQuota: null, social: 0 }, ranges);
+  // The game of a school knows its size everywhere, so that one stays.
+  levers = school ? schoolLevers(school, ranges, base[0]!.zones[governed]!) : clampLevers({ ...levers, rentCap: null, strQuota: null, social: 0 }, ranges);
   buildLevers();
   render();
   rerun();
@@ -516,7 +519,7 @@ export function startPage(bundleUrl: string): void {
     if (expertOn) { setExpert(false); writeHash(); } // the tour points at the map and the cards
     tour!.start($('#tour-start'));
   });
-  expert = new ExpertPanel(bundleUrl, setQuarter);
+  expert = new ExpertPanel(bundleUrl, setQuarter, (l) => { if (loading) return; levers = l; buildLevers(); render(); rerun(); });
   for (const [id, on] of [['#mode-game', false], ['#mode-expert', true]] as const) $(id).addEventListener('click', () => { setExpert(on); if (!loading) writeHash(); });
   $('#version').textContent = `modelo ${MODEL.version}`;
 

@@ -52,22 +52,34 @@ export interface Trial { x: Draw; run: Paths; base: Paths }
 /** The public account of a trial is that of the country only if no measure reaches the provinces that are not run. */
 export const accountKnown = (pack: Pack, l: Levers): boolean => !separable(pack) || !activeLevers(l).some((k) => NATIONAL.includes(k));
 
-/** One game under `x`, with the measures and without them. Null if the model cannot run with those assumptions. */
-export function trial(pack: Pack, zone: number, l: Levers, quarters: number, x: Draw): Trial | null {
+/** A zone under several sets of measures and under none, all in the same world. */
+export interface Compared { base: Paths; runs: Paths[] }
+
+/**
+ * Runs each set of measures, and doing nothing, for a governed zone. Where the provinces are independent it is run on its own, so
+ * the public account is only what is spent and raised in it. Null if the model cannot run with the assumptions of `x`.
+ */
+export function compare(pack: Pack, zone: number, sets: Levers[], quarters: number, x: Draw = {}): Compared | null {
   try {
-    const p = packWith(separable(pack) ? subPack(pack, [zone]) : pack, x);
-    const zi = separable(pack) ? 0 : zone;
+    const alone = separable(pack);
+    const p = packWith(alone ? subPack(pack, [zone]) : pack, x);
+    const zi = alone ? 0 : zone;
     const base = simulate(p, { quarters }).series;
-    const run = simulate(p, { quarters, policy: leversToPolicy(l, p, zi) }).series;
     const paths = (s: Indicators[]): Paths => ({
       rent: s.map((q) => q.zones[zi]!.rent), effort: s.map((q) => q.zones[zi]!.youngEffort), eman: s.map((q) => q.zones[zi]!.youngEmancipation),
       stock: s.map((q) => longLets(q.zones[zi]!)), homeless: s.map((q) => q.zones[zi]!.homeless), fiscal: s.map((q, i) => q.fiscal - base[i]!.fiscal),
     });
-    const t = { x, run: paths(run), base: paths(base) };
-    return OUTCOMES.every((o) => [...t.run[o], ...t.base[o]].every(Number.isFinite)) ? t : null;
+    const c = { base: paths(base), runs: sets.map((l) => paths(simulate(p, { quarters, policy: leversToPolicy(l, p, zi) }).series)) };
+    return OUTCOMES.every((o) => [c.base, ...c.runs].every((r) => r[o].every(Number.isFinite))) ? c : null;
   } catch {
     return null;
   }
+}
+
+/** One game under `x`, with the measures and without them. Null if the model cannot run with those assumptions. */
+export function trial(pack: Pack, zone: number, l: Levers, quarters: number, x: Draw): Trial | null {
+  const c = compare(pack, zone, [l], quarters, x);
+  return c && { x, run: c.runs[0]!, base: c.base };
 }
 
 export function quantile(xs: number[], q: number): number {

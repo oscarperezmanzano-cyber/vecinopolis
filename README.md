@@ -12,6 +12,11 @@ invented zones. In `es` there are three challenges, played in the province you g
 targets are computed by province (`npm run challenges -- --apply` writes `packs/es-challenges.json`) so that two
 opposite routes can win, and that is checked in all 52 provinces (`VECINOPOLIS_SLOW=1 npm test`).
 
+The expert mode takes a game apart: how much each measure adds and through which channel (`src/contributions.ts`), what happens under
+200 other sets of assumptions (`src/uncertainty.ts`), and six ready-made games, one per school of economic thought
+(`src/schools.ts`, with their sources for and against in `web/schools.ts`). None of the six leads on every figure in any province,
+and a test keeps it that way.
+
 ## Run
 
 ```powershell

@@ -328,6 +328,8 @@ Para decidir si merece la pena un dominio:
 
 - Los textos del juego no nombran partidos y atribuyen las tesis («los partidarios del tope sostienen…»).
 - Ningún reto premia una ideología: los objetivos son siempre plurales.
+- Las partidas de las escuelas económicas (§13.2) tienen todas los mismos apartados, con fuentes a favor y en contra, y la misma medida
+  va al mismo nivel en todas.
 - Toda tarjeta compartida lleva los supuestos y la versión del modelo.
 - Se reutiliza el patrón de `democracia-tqh/test_build.py`.
 
@@ -376,6 +378,21 @@ Cambia el mapa y las tarjetas por la red de causas del §5, para la provincia qu
 - **Incertidumbre.** 200 sorteos (hipercubo latino, semilla fija) de los factores de `data/fit/es/sensitivity/report.json`, cada uno con su línea
   base. Se enseñan la franja del 5 al 95 %, en cuántas pruebas se mantiene el signo y los supuestos con más correlación de rangos al cuadrado
   (a partir de 0,05). La cuenta pública con medidas nacionales queda fuera: habría que repetir el país entero.
+
+### 13.2 Partidas de seis escuelas (F5, 2027-01-01)
+
+Seis partidas ya montadas en el modo experto (`src/schools.ts`, textos y fuentes en `web/schools.ts`): economía urbana, del bienestar, de los
+mercados imperfectos, del mercado unitario, política crítica y ecológica.
+
+- **Niveles.** La misma medida, al mismo nivel en todas. Suelo ×2,5, bono de 300 € y vivienda pública a tres cuartos de su palanca; cupo al 30 % de
+  los pisos turísticos de t0 y recargo completo, como en los caminos de los retos. Nadie los ajusta mirando el resultado.
+- **Dos topes.** El del juego es una cifra fija para ocho años, es decir, el control «duro» que Arnott (1995) distingue del «suave» que defiende. Para
+  su partida se pone en el alquiler de t0 más un 2 % anual (un 17 % en total). En diez provincias no llega a actuar.
+- **Comparación.** Cada provincia se simula sola, así que la cuenta pública es la de la provincia: con medidas nacionales y locales mezcladas, la del
+  país no se puede comparar. Las 200 pruebas son las del §13.1 y se piden aparte.
+- **Ninguna gana en todo.** `test/schools.test.ts` lo comprueba en las 52 provincias. Si un cambio del modelo lo rompe, hay que revisar los textos.
+- **Retos.** Las partidas no miran el reto: la de economía urbana los gana todos (es uno de los dos caminos) y las que gastan mucho, ninguno. Por eso
+  están en el modo experto, donde el reto no se ve.
 
 ## 14. Preguntas abiertas para Oscar
 

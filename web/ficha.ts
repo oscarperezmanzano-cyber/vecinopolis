@@ -3,7 +3,9 @@ import { MODEL } from '../src/version';
 import { esc } from './linechart';
 import { SENSITIVITY, assumptions, drivers, fixedParams, identified, offered } from './sheet';
 
+import { SCHOOL_IDS } from '../src/schools';
 import { carryGame } from './links';
+import { SCHOOLS, measures, refHtml } from './schools';
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const row = (cells: string[], tag = 'td') => `<tr>${cells.map((c) => `<${tag}>${c}</${tag}>`).join('')}</tr>`;
 
@@ -23,5 +25,8 @@ $('#assumptions').innerHTML = row(['Supuesto', 'Valor', 'Por qué'], 'th') + [..
 
 const NAMES: Record<string, string> = { effort: 'el de emanciparse', rent: 'el de los pisos en alquiler', homeless: 'el de la gente en la calle' };
 $('#offered').textContent = `El objetivo se calcula en cada provincia según lo que consigue el camino que menos da, con un máximo del 5 %. Si uno de los dos no da casi nada, el reto no se ofrece y la página lo dice. ${offered().map((o, i) => `${i ? NAMES[o.id] : NAMES[o.id]![0]!.toUpperCase() + NAMES[o.id]!.slice(1)} está en ${o.any} de ${o.of} provincias, ${o.full ? `en ${o.full} con el máximo` : 'ninguna con el máximo'}`).join('; ')}.`;
+
+$('#schools').innerHTML = row(['Partida', 'Qué mueve', 'De dónde sale', 'Quién le contesta'], 'th')
+  + SCHOOL_IDS.map((id) => { const s = SCHOOLS[id]; return row([`<b>${esc(s.name)}</b><br>${esc(s.school)}`, measures(id).map(esc).join('<br>'), s.sources.map(refHtml).join('<br>'), refHtml(s.against)]); }).join('');
 
 carryGame(['index.html']); // back to the same game

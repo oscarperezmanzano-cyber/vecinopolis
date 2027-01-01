@@ -6,8 +6,8 @@ import { DEFAULT_LEVERS, leversToPolicy, type Levers } from '../src/game';
 import type { Indicators } from '../src/indicators';
 import { simulate } from '../src/simulate';
 import type { Pack } from '../src/types';
-import { design, trial } from '../src/uncertainty';
-import { TESTS, type ExpertReply, type ExpertRequest } from './expert-jobs';
+import { compare, design, trial } from '../src/uncertainty';
+import { TESTS, type CompareReply, type CompareRequest, type ExpertReply, type ExpertRequest } from './expert-jobs';
 import { packEntry } from './packs';
 
 export interface SimRequest { id: number; pack: string; zone: number; levers: Levers; quarters: number }
@@ -67,7 +67,18 @@ export function handleExpert(r: ExpertRequest): ExpertReply {
   }
 }
 
+export function handleCompare(r: CompareRequest): CompareReply {
+  const { id, kind } = r;
+  try {
+    const pack = packOf(r.pack);
+    const draws = r.to === undefined ? [{}] : design(TESTS).slice(r.from, r.to);
+    return { id, kind, results: draws.map((x) => compare(pack, r.zone, r.sets, r.quarters, x)) };
+  } catch (e) {
+    return { id, kind, error: String(e) };
+  }
+}
+
 export function startWorker(): void {
-  const scope = self as unknown as { onmessage: ((e: MessageEvent<SimRequest | ExpertRequest>) => void) | null; postMessage: (m: SimReply | ExpertReply) => void };
-  scope.onmessage = (e) => scope.postMessage('kind' in e.data ? handleExpert(e.data) : handle(e.data));
+  const scope = self as unknown as { onmessage: ((e: MessageEvent<SimRequest | ExpertRequest | CompareRequest>) => void) | null; postMessage: (m: SimReply | ExpertReply | CompareReply) => void };
+  scope.onmessage = (e) => scope.postMessage(!('kind' in e.data) ? handle(e.data) : e.data.kind === 'compare' ? handleCompare(e.data) : handleExpert(e.data));
 }

@@ -109,6 +109,11 @@
         <p id="ex-busy" class="busy" role="status" hidden></p>
       </div>
       <p id="ex-where" class="hint"></p>
+      <div class="sc-open">
+        <p id="sc-lead"><b>Partidas ya montadas.</b> Lo que harían seis escuelas económicas con las palancas del juego.</p>
+        <div id="sc-pick" class="sc-pick" role="group" aria-labelledby="sc-lead"></div>
+        <div id="sc-card" class="sc-card" aria-live="polite" hidden></div>
+      </div>
       <div id="ex-tiles" class="ex-tiles" role="group" aria-label="Cifra que se explica"></div>
       <label class="time">Línea temporal <input type="range" id="ex-time" min="0" max="32" step="1"> <output id="ex-year" for="ex-time"></output></label>
       <p id="ex-summary" class="ex-summary" aria-live="polite"></p>
@@ -133,6 +138,18 @@
           <figcaption>Cambio de la cifra frente a no hacer nada, año a año. Tu partida puede ir pegada al borde o salirse algún año: el valor que usa el juego no siempre está en medio de lo razonable.</figcaption>
         </figure>
         <div id="ex-drivers"></div>
+      </div>
+
+      <div class="ex-tests sc-compare">
+        <h3 id="sc-title"></h3>
+        <label>Cifra <select id="sc-figure"></select></label>
+        <p id="sc-text" role="status"></p>
+        <div id="sc-table" class="scroll"></div>
+        <p id="sc-range" class="help" hidden>La raya negra y la cifra pequeña son lo que sale en nueve de cada diez pruebas.</p>
+        <button id="sc-test" type="button">Repetir las seis con 200 supuestos distintos</button>
+        <progress id="sc-progress" max="200" value="0" aria-label="Pruebas hechas" hidden></progress>
+        <p class="help">Cambio frente a no hacer nada. La cuenta pública suma aquí solo lo que se gasta y se ingresa donde gobiernas: unas medidas actúan en todo el país y otras solo en un sitio, y así se pueden comparar.</p>
+        <p class="help">Las combinaciones son nuestras, no el programa de nadie: cada partida junta las medidas que defienden sus autores y que el juego sabe mover. Si dos escuelas usan la misma medida, va al mismo nivel en las dos. Hay más escuelas: falta, por ejemplo, la que pide un impuesto al valor del suelo, porque el juego no lo tiene. <a href="ficha.html">Cómo están hechas</a>.</p>
       </div>
     </section>
   </main>
