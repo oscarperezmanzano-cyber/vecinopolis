@@ -54,9 +54,11 @@ def parse(data: bytes, where: str) -> pd.DataFrame:
         raise AtlasError(f"{where}: other columns: {list(t.columns)}")
     t = t[(t["Distritos"] == "") & (t["Secciones"] == "")]
     kind = t.iloc[:, 3].map(NAMES)
-    t = t.assign(kind=kind)[kind.notna()]
+    if t.empty or kind.isna().any() or set(kind) != set(LIMITS):
+        raise AtlasError(f"{where}: other figures: {sorted(t.iloc[:, 3].unique())[:10]}")
+    t = t.assign(kind=kind)
     town, year = t["Municipios"].str.extract(r"^([0-9]{5}) ")[0], pd.to_numeric(t["Periodo"], errors="coerce")
-    if t.empty or town.isna().any() or not year.isin(YEARS).all():
+    if town.isna().any() or not year.isin(YEARS).all():
         raise AtlasError(f"{where}: municipalities or years out of place")
     text = t["Total"].str.replace(".", "", regex=False).str.replace(",", ".", regex=False)
     value = pd.to_numeric(text, errors="coerce")
@@ -75,11 +77,12 @@ def run(apply: bool) -> int:
     if not apply:
         LOG.info("[dry-run] table %s on disk; would write %s", "is" if RAW.exists() else "is not", OUT.name)
         return 0
-    if not RAW.exists():
-        write_atomic(RAW, whole_municipalities(fetch(URL, limit=MAX_TABLE)))
-    out = parse(RAW.read_bytes(), RAW.name).sort_values(["town", "year"])
+    data = RAW.read_bytes() if RAW.exists() else whole_municipalities(fetch(URL, limit=MAX_TABLE))
+    out = parse(data, RAW.name).sort_values(["town", "year"])
     if out["town"].nunique() < MIN_TOWNS:
         raise AtlasError(f"only {out['town'].nunique()} municipalities")
+    if not RAW.exists():
+        write_atomic(RAW, data)
     out = out[out["town"].isin(pd.read_csv(OUT.parent / "land.csv")["town"])]  # the ones the check can use
     write_atomic(OUT, out[["town", "year", *NAMES.values()]].to_csv(index=False, lineterminator="\n").encode("utf-8"))
     LOG.info("%s: %d municipalities, %d rows", OUT.name, out["town"].nunique(), len(out))

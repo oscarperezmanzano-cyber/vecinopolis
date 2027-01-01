@@ -99,11 +99,16 @@ class Rents(unittest.TestCase):
         self.assertEqual(r.index.tolist(), [1001])
         self.assertAlmostEqual(r.iloc[0], np.log(2))
 
+    def test_a_rent_of_zero_is_no_rent(self):
+        raw = pd.DataFrame({"CUMUN": ["01001", "02002"], "BI_ALVHEPCO_TVC_11": [100, 100], "BI_ALVHEPCO_TVC_21": [100, 100],
+                            "ALQM2_LV_M_VC_11": [0, 5], "ALQM2_LV_M_VC_21": [10, 10]})
+        self.assertEqual(F.rents(raw).index.tolist(), [2002])
+
 
 class Signs(unittest.TestCase):
     def test_the_robust_interval_changes_sign_with_the_rest(self):
-        self.assertEqual([F.flipped(x) for x in ("-0.16..-0.02", "-0.03..3.00", "0.00..1.00", "empty", "")],
-                         ["0.02..0.16", "-3.00..0.03", "-1.00..0.00", "empty", ""])
+        self.assertEqual([F.flipped(x) for x in ("-0.16..-0.02", "-0.03..3.00", "0.00..1.00", "-3.00..0.08 | 0.59..3.00", "empty", "")],
+                         ["0.02..0.16", "-3.00..0.03", "-1.00..0.00", "-3.00..-0.59 | -0.08..3.00", "empty", ""])
 
 
 class FirstStage(unittest.TestCase):

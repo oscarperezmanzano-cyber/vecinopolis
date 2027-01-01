@@ -13,6 +13,7 @@ extracted to disk, and any row of another length or any code outside the record 
 from __future__ import annotations
 
 import argparse
+import io
 import logging
 import sys
 import zipfile
@@ -70,6 +71,8 @@ def number(block: np.ndarray, name: str) -> np.ndarray:
     blank = block == 32
     if not (((digits >= 0) & (digits <= 9)) | blank).all():
         raise CensusError(f"{name}: characters that are not digits")
+    if (blank[:, 1:] & ~blank[:, :-1]).any():
+        raise CensusError(f"{name}: numbers with blanks inside")
     value = np.zeros(len(block), dtype=np.int64)
     for i in range(block.shape[1]):
         value = np.where(blank[:, i], value, value * 10 + digits[:, i])
@@ -151,18 +154,26 @@ def towns(p: pd.DataFrame) -> pd.DataFrame:
 
 
 def load(layout: Layout, download: bool) -> pd.DataFrame:
+    """The people of one census, from disk or from INE. What does not read well is not kept."""
     path = RAW / Path(layout.path).name
-    if not path.exists():
-        if not download:
-            raise CensusError(f"{path.name} is not on disk: run with --apply")
-        write_atomic(path, fetch(BASE + layout.path, limit=1_500 * 1024 * 1024))
+    if path.exists():
+        return unpack(path, layout)
+    if not download:
+        raise CensusError(f"{path.name} is not on disk: run with --apply")
+    data = fetch(BASE + layout.path, limit=1_500 * 1024 * 1024)
+    out = unpack(io.BytesIO(data), layout)
+    write_atomic(path, data)
+    return out
+
+
+def unpack(source: Path | io.BytesIO, layout: Layout) -> pd.DataFrame:
     try:
-        with zipfile.ZipFile(path) as z:
+        with zipfile.ZipFile(source) as z:
             if z.getinfo(layout.member).compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
                 raise CensusError(f"{layout.year}: a compression INE does not use")
             with z.open(layout.member) as f:
                 return read(f, layout)
-    except (KeyError, zipfile.BadZipFile, zlib.error, NotImplementedError, RuntimeError, OSError, EOFError) as e:
+    except (KeyError, zipfile.BadZipFile, zlib.error, NotImplementedError, RuntimeError, ValueError, OSError, EOFError) as e:
         raise CensusError(f"{layout.year}: unreadable ZIP: {e}") from e
 
 

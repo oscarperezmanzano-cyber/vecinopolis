@@ -53,6 +53,13 @@ class Estimator(unittest.TestCase):
         self.assertAlmostEqual(f.estimate(d, "homes", "rent", weighted=False).b, (m["rent"] @ m["homes"]) / (m["rent"] @ m["rent"]), places=9)
 
 
+class RobustInterval(unittest.TestCase):
+    def test_a_gap_in_the_middle_is_told(self):
+        self.assertEqual(f.spans([-0.02, -0.01, 0.0, 0.5, 0.51]), "-0.02..0.00 | 0.50..0.51")
+        self.assertEqual(f.spans([0.3]), "0.30..0.30")
+        self.assertEqual(f.spans([]), "empty")
+
+
 class Conversion(unittest.TestCase):
     YOUNG = pd.DataFrame([(2016, 1, 400.0, 260.0, 140.0, 70.0, 1000.0)] * 2, columns=["year", "quarter", "people", "with_parent", "left_home", "homes_of_left", "households"])
 

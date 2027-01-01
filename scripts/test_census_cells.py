@@ -1,9 +1,12 @@
 """Tests of the census count: who keeps a household, the fixed-width reader and the files it must refuse."""
 import io
 import sys
+import tempfile
 import unittest
+import zipfile
 from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import pandas as pd
@@ -49,11 +52,39 @@ class Reader(unittest.TestCase):
         self.assertEqual(t.to_dict("list"), {"province": [28, 8], "age": [44, 100], "father": [1, -1]})
 
     def test_refuses_what_does_not_fit_the_layout(self):
-        for bad in ((b"28 44 1",), (b"28 4401  ",), (b"2x 4401 ",), (b"28 44-1 ",), (), (b"28 4401 ",) * 6):
+        for bad in ((b"28 44 1",), (b"28 4401  ",), (b"2x 4401 ",), (b"28 44-1 ",), (b"284 4 1 ",), (b"2844  1 ",), (), (b"28 4401 ",) * 6):
             with self.assertRaises(C.CensusError, msg=bad):
                 self.rows(*bad)
         with self.assertRaises(C.CensusError):
             self.rows(b"28 4401 ", end=b"\n\n")
+
+
+class Files(unittest.TestCase):
+    def zipped(self, name: bytes, data: bytes, method=zipfile.ZIP_DEFLATED):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", method) as z:
+            z.writestr("member.txt", data)
+        return buf.getvalue().replace(b"member.txt", name)
+
+    def load(self, data: bytes, folder: str):
+        layout = replace(LAYOUT, path="x/c.zip", member="member.txt")
+        with mock.patch.object(C, "RAW", Path(folder)), mock.patch.object(C, "fetch", return_value=data) as down:
+            return C.load(layout, True), down.call_count
+
+    def test_a_bad_download_is_refused_and_not_kept(self):
+        good = self.zipped(b"member.txt", b"28 4401 \r\n")
+        odd = bytearray(self.zipped(b"membe\xff.txt", b"28 4401 \r\n"))
+        for head, flag in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):  # a name that says it is UTF-8 and is not
+            odd[odd.index(head) + flag + 1] |= 0x08
+        bad = {"cut": good[:-30], "page": b"<html>busy</html>", "empty": b"", "other member": self.zipped(b"nember.txt", b"28 4401 \r\n"),
+               "other rows": self.zipped(b"member.txt", b"28 4401\r\n"), "odd name": bytes(odd)}
+        with tempfile.TemporaryDirectory() as folder:
+            for name, data in bad.items():
+                with self.subTest(name), self.assertRaises(C.CensusError):
+                    self.load(data, folder)
+                self.assertEqual(list(Path(folder).iterdir()), [], name)
+            self.assertEqual(self.load(good, folder)[1], 1)
+            self.assertEqual(self.load(b"not asked", folder)[1], 0)  # the good one is on disk
 
 
 class People(unittest.TestCase):

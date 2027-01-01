@@ -78,7 +78,7 @@ def rents(raw: pd.DataFrame) -> pd.Series:
     """Change of the log median rent per square metre of flats, where both years have enough leases."""
     t = raw.set_index(raw["CUMUN"].astype(int)).apply(pd.to_numeric, errors="coerce")
     enough = (t["BI_ALVHEPCO_TVC_11"] >= MIN_LEASES) & (t["BI_ALVHEPCO_TVC_21"] >= MIN_LEASES)
-    t = t[enough]
+    t = t[enough & (t["ALQM2_LV_M_VC_11"] > 0) & (t["ALQM2_LV_M_VC_21"] > 0)]
     return np.log(t["ALQM2_LV_M_VC_21"]) - np.log(t["ALQM2_LV_M_VC_11"])
 
 
@@ -148,7 +148,9 @@ def first_stage(raw: pd.DataFrame, land: pd.DataFrame, index: pd.Series, towns: 
     d["push"] = d["share_free"] * np.log(d["year"].map(index))
     d["province"] = d["town"] // 1000
     rows = []
-    for years, use in {"2014-2022 without 2020": d["year"].le(2022) & d["year"].ne(2020), "2015-2024": d["year"].ge(2015)}.items():
+    spans = {"2014-2022 without 2020": d["year"].le(2022) & d["year"].ne(2020), "2015-2024": d["year"].ge(2015),
+             "2016-2023": d["year"].between(2016, 2023)}  # the last one, the years of the restricted tax panel of households
+    for years, use in spans.items():
         for who, inside in {"all": use, "panel": use & d["town"].isin(towns)}.items():
             for errors in ("town", "province"):
                 e = estimate(d[inside].assign(zone=d[errors]), "rent", "push", fixed=("town", "year"), weighted=False)
@@ -160,8 +162,8 @@ def flipped(interval: str) -> str:
     """The same interval with the sign of formRent, which is minus the coefficient."""
     if ".." not in interval:
         return interval
-    lo, hi = map(float, interval.split(".."))
-    return f"{-hi + 0:.2f}..{-lo + 0:.2f}"
+    parts = [[-float(v) + 0 for v in reversed(p.split(".."))] for p in interval.split(" | ")]
+    return " | ".join(f"{a:.2f}..{b:.2f}" for a, b in reversed(parts))
 
 
 def verdict(table: list[Estimate]) -> Verdict:

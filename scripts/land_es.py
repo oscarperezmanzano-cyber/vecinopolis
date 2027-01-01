@@ -7,23 +7,27 @@ scripts/form_rent_census.py reads.
 
 The maps come from the public services of the IGN (servicios.idee.es), in squares of 100 km: the land cover as an image,
 read by the colour of its legend, and the elevations as a TIFF. The municipal borders are those of the census sections of
-2021 (INE), already on disk. Dry run by default: prints how many squares it would ask for.
+2021 (INE). Dry run by default: with the borders on disk, prints how many squares it would ask for.
 """
 from __future__ import annotations
 
 import argparse
 import io
 import logging
+import struct
 import sys
 import urllib.parse
 import zipfile
+import zlib
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fetch_es import FetchError, fetch, write_atomic  # noqa: E402
+from fetch_es import MAX_BYTES, FetchError, fetch, write_atomic  # noqa: E402
 
 LOG = logging.getLogger("land_es")
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,8 +36,12 @@ MAPS = RAW / "land"
 OUT = ROOT / "data" / "formation" / "es" / "land.csv"
 WMS = "https://servicios.idee.es/wms-inspire/ocupacion-suelo-historico"
 WCS = "https://servicios.idee.es/wcs-inspire/mdt"
+BORDERS = "https://www.ine.es/censos2021/Cartografia_secc.zip"
+MAX_BORDERS = 300 * 1024 * 1024
+SPAIN = ((-1_200_000, 3_000_000), (1_300_000, 5_000_000))  # EPSG:25830, Canary Islands included
 SIDE, PIXEL, STEP = 100_000, 50, 200  # metres: square, land-cover pixel, elevation step
 MAX_SLOPE = 15.0
+MAX_UNREAD = 0.05  # of a municipality
 MIN_LEASES = 100
 # Legend of CORINE in this service, in its order: 11 artificial surfaces, 23 of farmland and nature, 10 of wetlands and water.
 BUILT = ("e6004d", "ff0000", "cc4df2", "cc0000", "e6cccc", "e6cce6", "a600cc", "a64d00", "ff4dff", "ffa6ff", "ffe6ff")
@@ -85,8 +93,15 @@ def image(data: bytes, size: int) -> np.ndarray:
             if im.size != (size, size):
                 raise LandError(f"map of {im.size}, expected {size} x {size}")
             return np.asarray(im.convert("RGB"))
-    except (OSError, ValueError, SyntaxError) as e:
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as e:
         raise LandError(f"unreadable map: {e}") from e
+
+
+def land_cover(data: bytes, size: int) -> np.ndarray:
+    cover = classify(image(data, size))
+    if not cover.any():
+        raise LandError("a map without any colour of the legend")
+    return cover
 
 
 def elevations(data: bytes, x: int, y: int, cells: int = SIDE // STEP) -> np.ndarray:
@@ -98,10 +113,13 @@ def elevations(data: bytes, x: int, y: int, cells: int = SIDE // STEP) -> np.nda
             if im.width > cells + 1 or im.height > cells + 1:
                 raise LandError(f"elevations of {im.size}, expected up to {cells} x {cells}")
             scale, corner, raw = im.tag_v2[33550], im.tag_v2[33922], np.asarray(im)
-        if raw.ndim != 2 or abs(scale[0] - STEP) > 5 or abs(scale[1] - STEP) > 5:
+        if raw.ndim != 2 or raw.dtype.kind not in "iu" or not raw.any():
+            raise LandError("elevations that are not whole metres, or all of them zero")
+        if not (abs(scale[0] - STEP) <= 5 and abs(scale[1] - STEP) <= 5):
             raise LandError(f"elevations every {scale[:2]} metres, expected {STEP}")
         left, top = round((corner[3] - x) / STEP), round((y + SIDE - corner[4]) / STEP)
-    except (OSError, ValueError, SyntaxError, KeyError, IndexError, TypeError, OverflowError) as e:
+    except (OSError, ValueError, SyntaxError, KeyError, IndexError, TypeError, OverflowError,
+            Image.DecompressionBombError) as e:
         raise LandError(f"unreadable elevations: {e}") from e
     height = raw.astype(np.int64)
     height = np.where(height >= 32768, height - 65536, height)
@@ -114,60 +132,83 @@ def elevations(data: bytes, x: int, y: int, cells: int = SIDE // STEP) -> np.nda
     return out
 
 
-def cached(name: str, url: str, params: dict[str, object], download: bool) -> bytes:
+def cached(name: str, url: str, params: object, download: bool, read: Callable[[bytes], Any], limit: int = MAX_BYTES) -> Any:
+    """What `read` gets from a file, on disk or from the network. What it refuses is not kept."""
     path = MAPS / name
     if path.exists():
-        return path.read_bytes()
+        return read(path.read_bytes())
     if not download:
         raise LandError(f"{name} is not on disk: run with --apply")
-    data = fetch(url + "?" + urllib.parse.urlencode(params, safe=":(),"))
+    data = fetch(url + ("?" + urllib.parse.urlencode(params, safe=":(),") if params else ""), limit=limit)
+    out = read(data)
     write_atomic(path, data)
-    return data
+    return out
 
 
 def square(epsg: int, x: int, y: int, download: bool) -> tuple[np.ndarray, np.ndarray]:
     """Land cover (north up) and whether each pixel is too steep, for the square whose south-west corner is x, y."""
     size = SIDE // PIXEL
-    cover = classify(image(cached(f"corine_{epsg}_{x}_{y}.png", WMS, {
+    cover = cached(f"corine_{epsg}_{x}_{y}.png", WMS, {
         "service": "WMS", "version": "1.3.0", "request": "GetMap", "layers": "corine2000", "styles": "", "crs": f"EPSG:{epsg}",
-        "bbox": f"{x},{y},{x + SIDE},{y + SIDE}", "width": size, "height": size, "format": "image/png"}, download), size))
+        "bbox": f"{x},{y},{x + SIDE},{y + SIDE}", "width": size, "height": size, "format": "image/png"}, download,
+        lambda data: land_cover(data, size))
     model = {25830: "Elevacion25830_200", 25828: "Elevacion4083_200"}[epsg]
-    height = elevations(cached(f"mdt_{epsg}_{x}_{y}.tif", WCS, [
+    height = cached(f"mdt_{epsg}_{x}_{y}.tif", WCS, [
         ("service", "WCS"), ("version", "2.0.1"), ("request", "GetCoverage"), ("coverageId", model),
-        ("subset", f"x({x},{x + SIDE})"), ("subset", f"y({y},{y + SIDE})"), ("format", "image/tiff")], download), x, y)
+        ("subset", f"x({x},{x + SIDE})"), ("subset", f"y({y},{y + SIDE})"), ("format", "image/tiff")], download,
+        lambda data: elevations(data, x, y))
     steep = slope(height) >= MAX_SLOPE
     return cover, np.repeat(np.repeat(steep, STEP // PIXEL, axis=0), STEP // PIXEL, axis=1)
 
 
-def rings(path: Path, wanted: set[str]) -> dict[str, list[np.ndarray]]:
-    """Outlines of the census sections of each municipality, in EPSG:25830."""
+def rings(data: bytes, wanted: set[str]) -> dict[str, list[np.ndarray]]:
+    """Outlines of the census sections of each municipality, in EPSG:25830. Holes go the other way round."""
     import shapefile
+    try:
+        return _rings(data, wanted, shapefile)
+    except (zipfile.BadZipFile, zlib.error, shapefile.ShapefileException, struct.error, KeyError, IndexError, TypeError, ValueError, AttributeError,
+            OverflowError, MemoryError, AssertionError, NotImplementedError, RuntimeError, OSError, EOFError) as e:
+        raise LandError(f"unreadable borders: {type(e).__name__}: {e}") from e
+
+
+def _rings(data: bytes, wanted: set[str], shapefile: Any) -> dict[str, list[np.ndarray]]:
     out: dict[str, list[np.ndarray]] = {}
-    with zipfile.ZipFile(path) as z:
-        stem = next(n[:-4] for n in z.namelist() if n.lower().endswith(".shp"))
-        parts = {k: io.BytesIO(z.read(stem + e)) for k, e in (("shp", ".shp"), ("dbf", ".dbf"), ("shx", ".shx"))}
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        stems = [n[:-4] for n in z.namelist() if n.lower().endswith(".shp")]
+        if len(stems) != 1 or sum(i.file_size for i in z.infolist()) > MAX_BORDERS:
+            raise LandError(f"borders: {len(stems)} maps in the ZIP, or too large")
+        parts = {k: io.BytesIO(z.read(stems[0] + e)) for k, e in (("shp", ".shp"), ("dbf", ".dbf"), ("shx", ".shx"))}
     with shapefile.Reader(**parts, encoding="utf-8", encodingErrors="replace") as r:
         for sr in r.iterShapeRecords(fields=["CUMUN"]):
             town = str(sr.record["CUMUN"]).zfill(5)
             if town in wanted:
-                xy = np.asarray(sr.shape.points, dtype=float)
+                xy = np.asarray(sr.shape.points, dtype=float).reshape(-1, 2)
+                if len(xy) < 3 or not ((xy >= SPAIN[0]) & (xy <= SPAIN[1])).all():
+                    raise LandError(f"borders of {town} out of Spain")
                 cuts = [*sr.shape.parts, len(xy)]
                 out.setdefault(town, []).extend(xy[a:b] for a, b in zip(cuts, cuts[1:]))
     return out
 
 
 def area(ring: np.ndarray) -> float:
-    x, y = ring[:, 0], ring[:, 1]
-    return abs(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1))) / 2
+    """Square metres: below zero in a hole, which a shapefile draws anticlockwise."""
+    x, y = ring[:, 0] - ring[0, 0], ring[:, 1] - ring[0, 1]
+    return float(np.dot(y, np.roll(x, -1)) - np.dot(x, np.roll(y, -1))) / 2
+
+
+def order(shape: tuple[int, np.ndarray]) -> tuple[int, int]:
+    """Large outlines first, so what lies inside one stays on top; a hole goes before what fills it exactly."""
+    size = area(shape[1])
+    return -round(abs(size)), int(size > 0)
 
 
 def paint(shapes: list[tuple[int, np.ndarray]], x: int, y: int) -> np.ndarray:
-    """Number of the municipality of each pixel, 0 for none. Large outlines first, so what lies inside one stays on top."""
+    """Number of the municipality of each pixel, 0 for none. The outlines come sorted by `order`."""
     from PIL import Image, ImageDraw
     im = Image.new("I", (SIDE // PIXEL, SIDE // PIXEL), 0)
     draw = ImageDraw.Draw(im)
     for label, ring in shapes:
-        draw.polygon([((px - x) / PIXEL, (y + SIDE - py) / PIXEL) for px, py in ring], fill=label)
+        draw.polygon([((px - x) / PIXEL, (y + SIDE - py) / PIXEL) for px, py in ring], fill=label if area(ring) > 0 else 0)
     return np.asarray(im)
 
 
@@ -182,7 +223,7 @@ def towns_with_rents() -> list[str]:
 def run(apply: bool) -> int:
     from pyproj import Transformer
     towns = towns_with_rents()
-    outlines = rings(RAW / "census" / "Cartografia_secc.zip", set(towns))
+    outlines = cached("Cartografia_secc.zip", BORDERS, None, apply, lambda data: rings(data, set(towns)), limit=MAX_BORDERS)
     to_canary = Transformer.from_crs(25830, 25828, always_xy=True)
     shapes: dict[int, list[tuple[int, np.ndarray]]] = {25830: [], 25828: []}
     for label, town in enumerate(towns, 1):
@@ -194,7 +235,7 @@ def run(apply: bool) -> int:
     total = None
     squares = 0
     for epsg, items in shapes.items():
-        items.sort(key=lambda s: -area(s[1]))
+        items.sort(key=order)
         where: dict[tuple[int, int], list[tuple[int, np.ndarray]]] = {}
         for label, ring in items:
             lo, hi = ring.min(axis=0) // SIDE, ring.max(axis=0) // SIDE
@@ -214,7 +255,9 @@ def run(apply: bool) -> int:
     read = land[["built", "free", "steep", "wet"]].sum(axis=1)
     lost = land["unread"] / (read + land["unread"]).clip(lower=1)
     LOG.info("pixels of unknown colour: %.1f %% on average, %.1f %% at most", 100 * lost.mean(), 100 * lost.max())
-    land = land[(land["built"] + land["free"] > 0) & (lost < 0.2)]
+    if lost.max() > MAX_UNREAD:
+        raise LandError(f"{100 * lost.max():.0f} % of a municipality cannot be read")
+    land = land[land["built"] + land["free"] > 0]
     land["share_free"] = (land["free"] / (land["built"] + land["free"])).round(4)
     write_atomic(OUT, land[["town", "built", "free", "steep", "wet", "unread", "share_free"]].to_csv(index=False, lineterminator="\n").encode("utf-8"))
     LOG.info("%s: %d municipalities", OUT.name, len(land))

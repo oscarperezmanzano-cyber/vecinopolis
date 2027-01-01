@@ -85,7 +85,7 @@ El resultado principal es −0,85 (intervalo del 90 %, −1,23 a −0,47; F 13,6
 - **El intervalo se queda corto:** solo cuenta el error del primer paso, no el del 3,7.
 - **El subsidio** subió entre 0,9 y 2,3 puntos los jóvenes de 22 años que vivían por su cuenta. La conversión supone que rebaja el alquiler medio (626 €) y que todos los de 20 a 34 reaccionan en la misma proporción. Mide el primer
   año, así que se queda corto a la larga.
-- **Lo que falta: los mayores de 35 años,** nueve de cada diez hogares. Para llegar a 0,2 tendrían que responder con 0,13 de media, contando a los propietarios que no se mueven. Parece mucho, pero no he encontrado ninguna medida.
+- **Lo que falta: los mayores de 35 años,** nueve de cada diez hogares. Para llegar a 0,2 tendrían que responder con 0,13 de media, contando a los propietarios que no se mueven. Parece mucho, pero no he encontrado ninguna medida. Tampoco ha salido al [intentar medirlo con los censos](2027-01-01-formrent-mayores-35.md).
 
 ## 4. Qué cambia en el juego
 
@@ -148,7 +148,7 @@ Análisis repetido con 21 supuestos y 5.888 combinaciones (`scripts/sensitivity_
 - **Son medias de las provincias, con las medidas aplicadas en todas.** En el juego, el camino público baja más el esfuerzo en 35 de las 52, y construir en las otras 17, que suman
   el 57 % de los hogares: 8 de las 10 mayores están ahí. En Madrid, construir lo baja un
   17,5 % y el otro camino, un 3,1 %, porque la vivienda pública que haría falta no cabe en el presupuesto.
-- **`formRent` pesa más que antes,** así que medir a los hogares de más de 35 años sigue siendo la mejora más útil.
+- **`formRent` pesa más que antes,** así que medir a los hogares de más de 35 años sería la mejora más útil. Intentado el 2027-01-01 con los censos: [no se ha podido medir](2027-01-01-formrent-mayores-35.md).
 
 ## Preguntas para quien lo revise
 

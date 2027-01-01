@@ -192,6 +192,17 @@ def _cluster_wald(z: np.ndarray, y: np.ndarray, g: np.ndarray, k: int) -> float:
     return float(b @ np.linalg.solve(v, b) / len(b))
 
 
+def spans(points: list[float], step: float = 0.01) -> str:
+    """Stretches of a grid: the set can have gaps, and its two ends alone would hide them."""
+    parts: list[list[float]] = []
+    for p in points:
+        if parts and p - parts[-1][1] < 1.5 * step:
+            parts[-1][1] = p
+        else:
+            parts.append([p, p])
+    return " | ".join(f"{a + 0:.2f}..{b + 0:.2f}" for a, b in parts) or "empty"
+
+
 def _anderson_rubin(z: np.ndarray, y: np.ndarray, x: np.ndarray, g: np.ndarray, k: int) -> str:
     """90 % set of effects that the instruments do not reject, valid however weak they are. Same test as _cluster_wald on
     y - b0 x, with the sums of each province taken once."""
@@ -202,14 +213,14 @@ def _anderson_rubin(z: np.ndarray, y: np.ndarray, x: np.ndarray, g: np.ndarray, 
     bread = np.linalg.inv(zz.sum(axis=0))
     limit = stats.f.ppf(0.90, z.shape[1], m - 1)
     inside = []
-    for b0 in np.arange(-3, 3.0001, 0.01):
+    for b0 in np.arange(-300, 301) / 100:
         part = zy - b0 * zx
         b = bread @ part.sum(axis=0)
         s = part - zz @ b
         v = bread @ (s.T @ s) @ bread * m / (m - 1) * (n - 1) / (n - k)
         if b @ np.linalg.solve(v, b) / len(b) <= limit:
             inside.append(b0)
-    return f"{inside[0]:.2f}..{inside[-1]:.2f}" if inside else "empty"
+    return spans(inside)
 
 
 def _sandwich(x: np.ndarray, u: np.ndarray, g: np.ndarray, bread: np.ndarray, k: int) -> np.ndarray:
