@@ -212,6 +212,97 @@ body.touring { padding-bottom: 45vh; } /* so that the end of the page can be rea
   .tour, .tour[data-side] { left: 0; right: 0; bottom: 0; width: auto; border-width: 2px 0 0; padding: 10px 16px 12px; max-height: 48vh; }
 }
 
+/* Expert mode: the reasons behind each figure, in the place of the map and the cards */
+.modes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 14px 28px 0; }
+.modes > div { display: flex; }
+.modes button { min-height: 38px; padding: 6px 16px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); font: 600 14px system-ui, sans-serif; cursor: pointer; }
+.modes button + button { border-left: 0; }
+.modes button[aria-pressed=true] { background: var(--ink); color: var(--cal); }
+.modes .help { margin: 0; }
+body.expert-on .stage, body.expert-on .side, body.expert-on .peek { display: none; }
+.expert { min-width: 0; grid-column: 2 / -1; }
+.expert h2 { font-family: var(--serif); font-size: 22px; }
+.expert h3 { font-family: var(--serif); font-size: 19px; }
+.ex-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 12px 0; }
+.ex-tiles button { display: grid; align-content: space-between; gap: 2px; min-width: 0; padding: 9px 11px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font: 13px/1.3 system-ui, sans-serif; text-align: left; cursor: pointer; }
+.ex-tiles button:hover { border-color: var(--muted); }
+.ex-tiles button[aria-pressed=true] { border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+.ex-tiles span { color: var(--muted); }
+.ex-tiles b { font: 700 18px var(--mono); }
+.ex-tiles em { font-style: normal; font-size: 12.5px; }
+.ex-summary { font-family: var(--serif); font-size: 18px; line-height: 1.35; margin: 12px 0; max-width: 72ch; min-height: 2.7em; }
+.ex-net, .ex-band { margin: 0 0 14px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); }
+.ex-net figcaption, .ex-band figcaption { font-size: 12.5px; color: var(--muted); max-width: 75ch; }
+.ex-keys { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 8px; padding: 0; font-size: 13px; }
+.ex-keys i { display: inline-block; width: 18px; height: 10px; margin-right: 6px; border-radius: 2px; forced-color-adjust: none; }
+.ex-keys .up, .parts .up { background: var(--teja); }
+.ex-keys .down, .parts .down { background: var(--azulejo); }
+.ex-keys .nil, .parts .nil { background: #b9b1a1; }
+.ex-keys .band { background: #b9c8e2; }
+.ex-keys .line { height: 0; border-top: 3px solid var(--azulejo); vertical-align: middle; border-radius: 0; }
+#ex-net svg, #ex-band svg { display: block; width: 100%; height: auto; }
+#ex-net svg { max-width: 980px; margin: 0 auto; }
+.empty .ex-net .ex-keys, .empty .ex-net figcaption, .empty .ex-how { display: none; } /* nothing has a width or a colour yet */
+.rib { fill-opacity: 0.62; }
+.rib:hover { fill-opacity: 0.95; }
+.rib.up { fill: var(--teja); }
+.rib.down { fill: var(--azulejo); }
+.rib.nil { fill: #b9b1a1; }
+#ex-net .node { fill: var(--ink); }
+#ex-net text { font: 13px system-ui, sans-serif; fill: var(--ink); paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; } /* a ribbon may pass behind */
+#ex-net .name { font-weight: 600; }
+#ex-net .big { font: 700 19px var(--mono); }
+#ex-net .note { fill: var(--muted); font-size: 12.5px; }
+.stale #ex-net, .stale #ex-parts, .stale .ex-summary { opacity: 0.45; }
+.parts { width: 100%; border-collapse: collapse; background: var(--card); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.parts th, .parts td { padding: 6px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.parts th { font-weight: 400; }
+.parts thead th, .parts .measure th, .parts .measure td, .parts .sum th, .parts .sum td { font-weight: 600; }
+.parts td:not(.bar), .parts thead th:not(:first-child) { text-align: right; white-space: nowrap; }
+.parts .way th { padding-left: 26px; color: var(--muted); }
+.parts .way th b { font-weight: 600; color: var(--ink); }
+.parts .bar { position: relative; width: 26%; min-width: 110px; }
+.parts .bar i { position: absolute; top: 9px; height: 12px; min-width: 1px; border-radius: 2px; forced-color-adjust: none; }
+.parts .way .bar i { opacity: 0.62; }
+.parts .bar u { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--muted); }
+.ex-how { margin: 10px 0 0; font-size: 13.5px; }
+.ex-how summary { font-weight: 600; cursor: pointer; }
+.ex-how p { margin: 4px 0 8px; max-width: 75ch; }
+.ex-tests { margin-top: 22px; padding-top: 16px; border-top: 3px double var(--ink); }
+.ex-tests p { margin: 6px 0 10px; max-width: 75ch; }
+#ex-test { min-height: 40px; padding: 8px 18px; border: 1.5px solid var(--azulejo); background: var(--azulejo); color: #fff; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+#ex-test:hover { background: var(--ink); border-color: var(--ink); }
+#ex-progress { width: min(100%, 420px); accent-color: var(--azulejo); }
+#ex-band svg { max-width: 760px; }
+#ex-band text { font: 12px system-ui, sans-serif; fill: var(--muted); }
+#ex-band .grid { stroke: var(--line); }
+#ex-band .zero { stroke: var(--muted); }
+#ex-band .now { stroke: var(--teja); }
+#ex-band .band { fill: #b9c8e2; }
+#ex-band .game { fill: none; stroke: var(--azulejo); stroke-width: 2; }
+#ex-band .dot { fill: var(--azulejo); stroke: var(--card); stroke-width: 2; }
+#ex-drivers ol { margin: 0; padding-left: 22px; }
+#ex-drivers li b { font: 600 13px var(--mono); }
+.k-band { display: inline-block; width: 16px; height: 9px; background: #b9c8e2; margin-right: 6px; }
+@media (max-width: 1180px) { .expert { grid-column: auto; order: 1; } }
+@media (max-width: 640px) {
+  .modes { padding: 12px 16px 0; }
+  .modes > div { flex: 1 0 100%; }
+  .modes button { flex: 1; }
+  .ex-tiles { grid-template-columns: 1fr 1fr; }
+  .ex-net { display: none; } /* the table under it says the same, and can be read at this width */
+  .parts, .parts tbody { display: block; }
+  .parts thead { display: none; }
+  .parts tr { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; border-bottom: 1px solid var(--line); padding: 6px 10px; }
+  .parts th, .parts td { border: 0; padding: 2px 0; }
+  .parts td:empty, .parts .bar:has(.nil) { display: none; }
+  .parts .measure .alone { grid-column: 1 / -1; order: 2; font-weight: 400; color: var(--muted); }
+  .parts .alone::before { content: 'Ella sola: '; }
+  .parts .way th { padding-left: 10px; }
+  .parts .bar { grid-column: 1 / -1; order: 1; width: auto; height: 14px; }
+  .parts .bar i { top: 2px; height: 10px; }
+}
+
 /* The header and the footer of tqh.es, the same as on its other pages: a script of that site writes the rules between the marks. */
 :root { --surface: var(--card); }
 #contenido:focus { outline: none; } /* only the skip link takes the focus there */

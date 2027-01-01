@@ -1,9 +1,13 @@
 // Simulation worker: runs the engine off the main thread so the page stays responsive (the Spain pack takes about
-// a second per run). The base run of each pack is computed once and kept.
+// a second per run). The base run of each pack is computed once and kept. The expert mode starts a second one of these for its
+// own work, which is longer: the game must not wait for it.
+import { explain, explainRest } from '../src/contributions';
 import { DEFAULT_LEVERS, leversToPolicy, type Levers } from '../src/game';
 import type { Indicators } from '../src/indicators';
 import { simulate } from '../src/simulate';
 import type { Pack } from '../src/types';
+import { design, trial } from '../src/uncertainty';
+import { TESTS, type ExpertReply, type ExpertRequest } from './expert-jobs';
 import { packEntry } from './packs';
 
 export interface SimRequest { id: number; pack: string; zone: number; levers: Levers; quarters: number }
@@ -44,7 +48,26 @@ export function handle(req: SimRequest): SimReply {
   }
 }
 
+const packs = new Map<string, Pack>();
+function packOf(id: string): Pack {
+  const entry = packEntry(id);
+  if (!entry) throw new Error(`unknown pack ${id}`);
+  if (!packs.has(id)) packs.set(id, entry.load());
+  return packs.get(id)!;
+}
+
+export function handleExpert(r: ExpertRequest): ExpertReply {
+  const { id, kind } = r;
+  try {
+    const pack = packOf(r.pack);
+    if (kind === 'tests') return { id, kind, trials: design(TESTS).slice(r.from, r.to).map((x) => trial(pack, r.zone, r.levers, r.quarters, x)) };
+    return { id, kind, e: (kind === 'zone' ? explain : explainRest)(pack, r.zone, r.levers, r.quarters) };
+  } catch (e) {
+    return { id, kind, error: String(e) };
+  }
+}
+
 export function startWorker(): void {
-  const scope = self as unknown as { onmessage: ((e: MessageEvent<SimRequest>) => void) | null; postMessage: (m: SimReply) => void };
-  scope.onmessage = (e) => scope.postMessage(handle(e.data));
+  const scope = self as unknown as { onmessage: ((e: MessageEvent<SimRequest | ExpertRequest>) => void) | null; postMessage: (m: SimReply | ExpertReply) => void };
+  scope.onmessage = (e) => scope.postMessage('kind' in e.data ? handleExpert(e.data) : handle(e.data));
 }

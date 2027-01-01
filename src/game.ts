@@ -92,7 +92,7 @@ export function leversToPolicy(l: Levers, pack: Pack, zone = 0): Partial<Policy>
   };
 }
 
-export interface Scenario { pack?: string; zone?: string; challenge?: ChallengeChoice; levers: Partial<Levers> }
+export interface Scenario { pack?: string; zone?: string; challenge?: ChallengeChoice; view?: 'expert'; levers: Partial<Levers> }
 
 const ID = /^[a-z][a-z0-9-]{0,39}$/;
 const OPTIONAL: (keyof Levers)[] = ['rentCap', 'strQuota'];
@@ -116,6 +116,7 @@ export function parseScenario(hash: string): Scenario {
   const own = (k: string) => Object.prototype.hasOwnProperty.call(o, k);
   if (own('pack') && typeof o.pack === 'string' && ID.test(o.pack)) out.pack = o.pack;
   if (own('challenge') && typeof o.challenge === 'string' && Object.hasOwn(CHALLENGE_NAMES, o.challenge)) out.challenge = o.challenge as ChallengeChoice;
+  if (own('view') && o.view === 'expert') out.view = 'expert';
   if (own('zone') && typeof o.zone === 'string' && ID.test(o.zone)) out.zone = o.zone;
   for (const k of Object.keys(DEFAULT_LEVERS) as (keyof Levers)[]) {
     if (!own(k)) continue;

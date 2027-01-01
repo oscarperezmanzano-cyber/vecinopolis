@@ -20,9 +20,21 @@ export interface ZoneStats {
 
 export interface StepResult { state: WorldState; ledger: Ledger; stats: ZoneStats[] }
 
+/**
+ * Who sees the policy. In the game everybody sees the same one; src/contributions.ts shows it to some and not to others, to
+ * tell apart the ways in which a measure acts. `households`: who forms, searches and what they choose. `landlords`: the use
+ * of the free dwellings. `works`: private and public building, and what the public one costs. `money`: who pays what (taxes,
+ * surcharge, subsidy); it changes no quantity, only the public account and, in indicators.ts, the rent that is paid.
+ */
+export const CHANNEL_IDS = ['money', 'landlords', 'households', 'works'] as const;
+export type Channel = (typeof CHANNEL_IDS)[number];
+export type Ports = Record<Channel, Policy>;
+
 export interface StepOptions {
   /** Stop after matching and skip prices, construction and fiscal effects (used to calibrate t0). */
   dryRun?: boolean;
+  /** A different policy for each channel; left out, all of them see `pol`. */
+  ports?: Ports;
 }
 
 /** Deep copy of the world. Explicit, because structuredClone was 17 % of the run time; the object literal is typed,
@@ -68,6 +80,7 @@ function distanceKernel(pack: Pack): Float64Array[] {
 
 export function step(prev: WorldState, pack: Pack, pol: Policy, sh: Shock, opts: StepOptions = {}): StepResult {
   const w = cloneWorld(prev);
+  const { households, landlords: owners, works, money } = opts.ports ?? { households: pol, landlords: pol, works: pol, money: pol };
   const led: Ledger = { formed: 0, dissolved: 0, intl: 0, completions: 0, ruin: 0 };
 
   // With `natural` the path carries a count of households (those living in a home of their own), already net of who leaves
@@ -88,9 +101,9 @@ export function step(prev: WorldState, pack: Pack, pol: Policy, sh: Shock, opts:
   if (sh.arrivals) w.zones.forEach((z, zi) => arrive(z, pack, sh.arrivals![zi]!, led, counted[zi]!));
   // What rents ask of every household, and what a bono takes off it: only the young get one, so only they respond to it.
   const response = (z: ZoneState, zi: number, elasticity: number) => {
-    const market = youngBurden(z, zi, { ...pol, bono: 0 });
+    const market = youngBurden(z, zi, { ...households, bono: 0 });
     const young = sum(z.H.map((h, c) => (c % N_A === 0 ? sum(h) - h[T.nohh]! : 0))) / housedIn(z);
-    return (market / z.calib.burdenRef) ** elasticity * (1 + young * ((youngBurden(z, zi, pol) / market) ** elasticity - 1));
+    return (market / z.calib.burdenRef) ** elasticity * (1 + young * ((youngBurden(z, zi, households) / market) ** elasticity - 1));
   };
   const quit = w.zones.map((z, zi) => {
     if (z.due === null || pack.params.formRent === 0) return 0;
@@ -100,15 +113,15 @@ export function step(prev: WorldState, pack: Pack, pol: Policy, sh: Shock, opts:
   });
   const seekers = w.zones.map((z, zi) => leaveForSearch(z, pack, sh.natural === undefined ? null : counted[zi]!, queue[zi]!, quit[zi]!));
   if (pack.params.homelessRent > 0) w.zones.forEach((z, zi) => { if (z.due !== null) evict(z, pack, response(z, zi, pack.params.homelessRent), counted[zi]!); });
-  if (!sh.arrivals) migrate(w, pack, pol, seekers, sh, led, counted);
-  w.zones.forEach((z, zi) => landlords(z, zi, pack, pol, sh));
-  const stats = w.zones.map((z, zi) => chooseAndMatch(w, z, zi, pack, pol, sh, seekers[zi]!, counted[zi]!));
+  if (!sh.arrivals) migrate(w, pack, households, seekers, sh, led, counted);
+  w.zones.forEach((z, zi) => landlords(z, zi, pack, owners, sh));
+  const stats = w.zones.map((z, zi) => chooseAndMatch(w, z, zi, pack, households, sh, seekers[zi]!, counted[zi]!));
   if (opts.dryRun) return { state: w, ledger: led, stats };
 
   w.zones.forEach((z, zi) => {
     prices(z, stats[zi]!, pack, sh);
-    stats[zi]!.completions = construction(w, z, zi, pack, pol, sh, led, stats[zi]!.theta.own);
-    fiscal(w, z, zi, pack, pol);
+    stats[zi]!.completions = construction(w, z, zi, pack, works, sh, led, stats[zi]!.theta.own);
+    fiscal(w, z, zi, pack, money);
     for (let c = 0; c < N_C; c++) {
       z.Y[c] = z.Y[c]! * (1 + sh.gY);
       z.S[c] = z.S[c]! * (1 + sh.gY);
@@ -561,7 +574,7 @@ function construction(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: 
 }
 
 /** Quarterly public balance: tax on rents, vacancy surcharge, transfer tax already booked; minus rent subsidy. */
-function fiscal(w: WorldState, z: ZoneState, zi: number, pack: Pack, pol: Policy): void {
+export function fiscal(w: { fiscal: number }, z: ZoneState, zi: number, pack: Pack, pol: Policy): void {
   const p = pack.params;
   const posted = postedRent(z, pol.rentCap[zi] ?? null);
   const occRent = sum(z.H.map((h) => h[T.rent]!));

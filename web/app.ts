@@ -1,5 +1,6 @@
 // The page. All numbers come from the engine, which runs in a worker; this file only wires levers, asks for runs
 // and renders what comes back.
+import { CARDS, deltaLabel, signed, type CardDef } from './cards';
 import { LOOPHOLES } from './loopholes';
 import {
   CHALLENGE, CHALLENGE_IDS, CHALLENGE_NAMES, DEFAULT_LEVERS, challengeFor, challengeStatus, clampLevers, eur, grouped, headlines, inYears, publicAccount, leverRanges, longLets, parseScenario, pct, thousands,
@@ -15,6 +16,7 @@ import { DEFAULT_PACK, PACKS, packEntry } from './packs';
 import { sectionSvg } from './section';
 import { cardFor, drawCard } from './share';
 import { carryGame } from './links';
+import { ExpertPanel } from './expert-panel';
 import type { TourView } from './tour';
 import { Tour } from './tour-panel';
 import { TILE_GRIDS } from './tilegrid';
@@ -40,6 +42,7 @@ let run: Indicators[] = [];
 let mapMetric = 'rent';
 let challenge: ChallengeChoice = 'effort';
 let mapMode: 'level' | 'change' = 'level';
+let expertOn = false;
 /** While a pack loads, the controls still belong to the previous one: they must not send runs. */
 let loading = false;
 
@@ -196,15 +199,6 @@ function setGoverned(zi: number): void {
 }
 
 // ---- rendering ---------------------------------------------------------------------------------------------------
-interface CardDef { id: string; label: string; get: (z: ZoneIndicators, s: Indicators) => number; fmt: (v: number) => string; better: 1 | -1; note: string; map?: boolean }
-const CARDS: CardDef[] = [
-  { id: 'rent', label: 'Alquiler, contrato nuevo', get: (z) => z.rent, fmt: eur, better: -1, note: 'Lo que se firma hoy por un piso medio de alquiler largo.', map: true },
-  { id: 'effort', label: 'Esfuerzo de un joven', get: (z) => z.youngEffort, fmt: pct, better: -1, note: 'Alquiler (menos el bono) sobre el ingreso medio de un hogar de 18-34 años.', map: true },
-  { id: 'eman', label: 'Jóvenes emancipados', get: (z) => z.youngEmancipation, fmt: pct, better: 1, note: 'Hogares de 18-34 años con casa propia, de alquiler o pública.', map: true },
-  { id: 'stock', label: 'Pisos de alquiler largo', get: longLets, fmt: thousands, better: 1, note: 'Viviendas con contrato de vivienda habitual, privadas o públicas.', map: true },
-  { id: 'homeless', label: 'Hogares sin techo', get: (z) => z.homeless, fmt: grouped, better: -1, note: 'Hogares que no encuentran nada asequible y caen en la calle o en albergues.', map: true },
-  { id: 'fiscal', label: 'Cuenta pública vs. no hacer nada', get: (_z, s) => s.fiscal, fmt: (v) => `${v >= 0 ? '+' : '−'}${grouped(Math.abs(v) / 1e6)} M€`, better: 1, note: 'Impuestos ganados menos ayudas y obra pública, acumulado.' },
-];
 const EXTRA_MAP: CardDef[] = [
   { id: 'price', label: 'Precio de compra', get: (z) => z.price, fmt: eur, better: -1, note: 'Precio de una vivienda media.', map: true },
   { id: 'str', label: 'Pisos turísticos', get: (z) => z.stockStr, fmt: thousands, better: -1, note: '', map: true },
@@ -286,6 +280,27 @@ function render(): void {
   $('#legend').innerHTML = (Object.keys(USE_COLORS) as UseKey[]).map((u) =>
     `<li><i style="background:${USE_COLORS[u][1]}"></i>${USE_LABELS[u]} <b>${((100 * shares[u]) / total).toFixed(1).replace('.', ',')} %</b></li>`).join('');
   tour?.refresh();
+  if (expertOn) showExpert();
+}
+
+// ---- expert mode: the same game and the same levers, with the map and the cards changed for the reasons behind them ------
+let expert: ExpertPanel | null = null;
+function showExpert(): void {
+  if (!pack || loading || !run.length) return;
+  expert!.show({ packId, pack, zone: governed, place: zones[governed]!.name, levers, quarter, run, base });
+}
+function setExpert(on: boolean): void {
+  expertOn = on;
+  document.body.classList.toggle('expert-on', on);
+  $('#expert').hidden = !on;
+  $('#mode-game').setAttribute('aria-pressed', String(!on));
+  $('#mode-expert').setAttribute('aria-pressed', String(on));
+  if (on) showExpert();
+}
+function setQuarter(q: number): void {
+  quarter = q;
+  $<HTMLInputElement>('#time').value = String(q);
+  render();
 }
 
 function renderStage(s: Indicators): void {
@@ -421,13 +436,6 @@ function tourView(): TourView | null {
   };
 }
 
-/** Signed number with a typographic minus. */
-const signed = (x: number, txt = String(Math.abs(x))) => `${x < 0 ? '−' : '+'}${txt}`;
-function deltaLabel(id: string, d: number, fmt: (v: number) => string): string {
-  if (id === 'effort' || id === 'eman') return signed(d, `${Math.abs(100 * d).toFixed(1).replace('.', ',')} pts`);
-  return signed(d, fmt(Math.abs(d)));
-}
-
 function spark(series: number[], bseries: number[], at: number): string {
   const W = 160, H = 34;
   const all = [...series, ...bseries];
@@ -447,6 +455,7 @@ function writeHash(): void {
   if (packId !== DEFAULT_PACK) diff.pack = packId;
   if (challenge !== 'effort') diff.challenge = challenge;
   if (zones[governed] && zones[governed]!.id !== packEntry(packId)!.defaultZone) diff.zone = zones[governed]!.id;
+  if (expertOn) diff.view = 'expert';
   history.replaceState(null, '', Object.keys(diff).length ? '#' + encodeURIComponent(JSON.stringify(diff)) : location.pathname);
   carryGame(['ficha.html', 'backtest.html']);
 }
@@ -465,7 +474,7 @@ export function startPage(bundleUrl: string): void {
     o.textContent = p.label;
     packSel.appendChild(o);
   }
-  packSel.addEventListener('change', () => { quarter = Q; $<HTMLInputElement>('#time').value = String(Q); loadPack(packSel.value, undefined, {}); });
+  packSel.addEventListener('change', () => { quarter = Q; t.value = String(Q); loadPack(packSel.value, undefined, {}); });
   $<HTMLSelectElement>('#governed').addEventListener('change', (e) => setGoverned(Number((e.target as HTMLSelectElement).value)));
 
   const chSel = $<HTMLSelectElement>('#challenge-id');
@@ -490,7 +499,7 @@ export function startPage(bundleUrl: string): void {
   const t = $<HTMLInputElement>('#time');
   t.max = String(Q);
   t.value = String(quarter);
-  t.addEventListener('input', () => { quarter = Number(t.value); render(); });
+  t.addEventListener('input', () => setQuarter(Number(t.value)));
   $('#reset').addEventListener('click', () => { levers = { ...DEFAULT_LEVERS }; buildLevers(); rerun(); });
 
   for (const id of ['#case-income', '#case-savings']) $(id).addEventListener('input', renderCaseIfReady);
@@ -503,7 +512,12 @@ export function startPage(bundleUrl: string): void {
   $('#peek').addEventListener('click', () => $('#challenge').scrollIntoView({ block: 'start' }));
   new IntersectionObserver(([e]) => document.body.classList.toggle('see-challenge', e!.isIntersecting)).observe($('#challenge'));
   carryGame(['ficha.html', 'backtest.html']);
-  $('#tour-start').addEventListener('click', () => tour!.start($('#tour-start')));
+  $('#tour-start').addEventListener('click', () => {
+    if (expertOn) { setExpert(false); writeHash(); } // the tour points at the map and the cards
+    tour!.start($('#tour-start'));
+  });
+  expert = new ExpertPanel(bundleUrl, setQuarter);
+  for (const [id, on] of [['#mode-game', false], ['#mode-expert', true]] as const) $(id).addEventListener('click', () => { setExpert(on); if (!loading) writeHash(); });
   $('#version').textContent = `modelo ${MODEL.version}`;
 
   // A link to another game pasted over this one only changes the hash (writeHash does not fire this event).
@@ -511,5 +525,6 @@ export function startPage(bundleUrl: string): void {
   const sc = parseScenario(location.hash);
   challenge = sc.challenge ?? 'effort';
   chSel.value = challenge;
+  setExpert(sc.view === 'expert');
   loadPack(sc.pack ?? DEFAULT_PACK, sc.zone, sc.levers);
 }
