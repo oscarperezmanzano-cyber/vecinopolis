@@ -17,7 +17,7 @@ export const SCHOOLS: Record<SchoolId, School> = {
     name: 'Construir más', school: 'economía urbana',
     says: 'La vivienda es cara donde las normas dejan construir poco. Con más suelo y licencias más rápidas, acabaría costando lo que cuesta construirla.',
     reply: 'En España, los mayores aumentos de precio llegaron en los años en que más se construía.',
-    missing: 'El modelo no cobra lo que cuesta urbanizar (calles, agua, colegios), y por eso aquí construir más sale casi gratis.',
+    missing: 'La cuenta pública no suma los colegios y centros de salud de los barrios nuevos, ni el IVA y las licencias que deja cada casa.',
     sources: [{ cite: 'Glaeser y Gyourko (2018)', url: doi('10.1257/jep.32.1.3') }, BERTAUD],
     against: { cite: 'Jiménez Romera y Fernández Ramírez (2014)', url: doi('10.4067/s0718-83582014000300005') },
   },

@@ -88,7 +88,7 @@ describe('comparing them', () => {
       });
       expect(new Set(best).size, zone.id).toBeGreaterThan(1);
     }
-  });
+  }, 60_000); // 312 games: about five seconds, the default limit
 });
 
 describe('what is said of them', () => {
