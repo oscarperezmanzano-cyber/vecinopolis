@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { whoPays } from '../src/burden';
+import { SCHOOLS } from '../web/schools';
 import { DEFAULT_LEVERS, leversToPolicy, type Levers } from '../src/game';
 import { parsePack } from '../src/packio';
 import { simulate } from '../src/simulate';
@@ -82,5 +83,23 @@ describe('who pays each measure', () => {
   });
   it('does not hide that the model leaves out the cost of new land', () => {
     expect(says({ supply: 2 }).supply).toContain('no cuenta');
+  });
+});
+
+describe('who pays for a new neighbourhood (docs/review/2027-01-02-barrios-nuevos-quien-paga.md)', () => {
+  const sheet = readFileSync(new URL('../web/ficha.html', import.meta.url), 'utf8');
+  const everywhere = [says({ supply: 2.5 }).supply, SCHOOLS.urban.missing, sheet].join(' ');
+  it('puts streets and water on whoever develops the land, as the law does, and never on the public account', () => {
+    expect(says({}).supply).toContain('por ley quien urbaniza');
+    expect(sheet).toContain('artículo 18');
+    expect(everywhere).not.toMatch(/no cobra lo que cuesta urbanizar|parte con ventaja|sale casi gratis/);
+  });
+  it('tells both things the public account leaves out: schools and taxes', () => {
+    for (const t of [says({}).supply, SCHOOLS.urban.missing, sheet]) {
+      expect(t).toMatch(/colegios/);
+      expect(t).toMatch(/impuestos|IVA/);
+    }
+    expect(sheet.match(/href="#new-homes"/g)).toHaveLength(2);
+    expect(sheet).toContain('id="new-homes"');
   });
 });

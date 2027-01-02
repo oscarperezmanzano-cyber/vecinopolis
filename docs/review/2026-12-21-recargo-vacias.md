@@ -59,10 +59,10 @@ los tres que más pesan. Los demás resultados no cambian respecto a la nota del
 ## Quién paga cada medida
 
 Cada palanca lleva una línea «Quién lo paga», igual para todas (`src/burden.ts`). Cuando el modelo tiene la cifra, la da: lo que deja de cobrar un casero frente a no hacer nada, el recibo por
-vivienda, el gasto anual del bono y de la vivienda pública. En «Suelo y licencias» dice que el modelo **no** cuenta lo que cuesta urbanizar.
+vivienda, el gasto anual del bono y de la vivienda pública. En «Suelo y licencias» dice que las calles las paga quien urbaniza y que el modelo **no** cuenta colegios ni impuestos de la obra nueva.
 
 ## Para quien revise
 
 1. ¿Hay un dato mejor de cuántas vacías son de grandes propietarios? El Catastro lo tendría.
 2. ¿Es razonable que el recargo mueva a los dueños en proporción a la parte de vacías que lo paga? El modelo los trata a todos como un dueño medio.
-3. ¿Cuánto cuesta urbanizar, por vivienda? Mientras falte, construir más parte con ventaja.
+3. ¿Cuánto cuesta urbanizar, por vivienda? Contestada en la [nota del 2027-01-02](2027-01-02-barrios-nuevos-quien-paga.md): lo paga por ley quien urbaniza, así que no es un coste público ni da ventaja a construir.

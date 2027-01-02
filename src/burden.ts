@@ -33,7 +33,7 @@ export function whoPays(l: Levers, pack: Pack, zone: number, place: string, run:
     : `Los dueños de unas ${thousands(reached)} viviendas vacías${pack.zones.length > 1 ? ', contando todas las zonas' : ''}. En ${place}, unos ${eur(Math.round((l.vacancySurcharge * p.ibiRate * z.price) / 10) * 10)} más al año por cada una. El dinero es de los ayuntamientos.`;
 
   const bono = l.bono === 0 ? 'Los contribuyentes.' : `Los contribuyentes: unos ${millions(s.bonoYear)} al año, contando todas las zonas.`;
-  const supply = 'El modelo no cuenta lo que cuesta llevar calles, agua y colegios a un barrio nuevo. Lo pagarían ayuntamientos, promotores o compradores.';
+  const supply = 'Calles, agua y luz las paga por ley quien urbaniza, y van en el precio de la casa. El modelo no cuenta los colegios y centros de salud, que paga el sector público, ni los impuestos que deja cada casa nueva.';
   const social = l.social === 0 ? 'Los contribuyentes.' : `Los contribuyentes: unos ${millions(4 * l.social * p.socUnitCost)} al año.`;
   return { rentCap, strQuota, vacancySurcharge, bono, supply, social };
 }
